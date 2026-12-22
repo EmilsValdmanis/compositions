@@ -1,9 +1,10 @@
+import { useHydrated } from "@tanstack/react-router";
 import { useSelector } from "@tanstack/react-store";
 import { createStore } from "@tanstack/store";
+import { z } from "zod";
 
-type HandOrderState = {
-  orders: Record<string, string[]>;
-};
+const handOrderSchema = z.object({ orders: z.record(z.string(), z.array(z.string()).catch([])) });
+type HandOrderState = z.infer<typeof handOrderSchema>;
 
 const STORAGE_KEY = "compositions.game-hand-order:v1";
 const EMPTY_ORDER: string[] = [];
@@ -23,18 +24,7 @@ function readInitialState(): HandOrderState {
       return { orders: {} };
     }
 
-    const parsed = JSON.parse(stored);
-    if (!parsed || typeof parsed !== "object" || typeof parsed.orders !== "object") {
-      return { orders: {} };
-    }
-
-    const orders = Object.fromEntries(
-      Object.entries(parsed.orders).filter(
-        ([key, value]) => typeof key === "string" && Array.isArray(value),
-      ),
-    ) as Record<string, string[]>;
-
-    return { orders };
+    return handOrderSchema.parse(JSON.parse(stored));
   } catch {
     return { orders: {} };
   }
@@ -45,14 +35,20 @@ function persistState(state: HandOrderState) {
     return;
   }
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Keep the in-memory order when storage is disabled or full.
+  }
 }
 
 const handOrderStore = createStore(readInitialState());
 
 export function usePersistedHandOrder(scopeKey: string | null) {
+  // The server renders the dealt order without access to browser storage.
+  const hydrated = useHydrated();
   return useSelector(handOrderStore, (state) =>
-    scopeKey ? (state.orders[scopeKey] ?? EMPTY_ORDER) : EMPTY_ORDER,
+    hydrated && scopeKey ? (state.orders[scopeKey] ?? EMPTY_ORDER) : EMPTY_ORDER,
   );
 }
 
