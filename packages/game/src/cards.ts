@@ -1,0 +1,250 @@
+import type { CardSnapshot, CompositionSnapshot } from "@compositions/protocol";
+
+export type Card = CardSnapshot;
+export type Composition = CompositionSnapshot;
+export type Variant = Composition["type"];
+
+const suits = [0, 1, 2, 3];
+const naturals = suits.flatMap((suit) =>
+  Array.from({ length: 13 }, (_, i) => ({ rank: i + 1, suit })),
+);
+export const joker = { isJoker: true } as const;
+export const handSize = 12;
+export const minimumOpeningPoints = 40;
+
+export function shuffle(cards: Card[], random = Math.random) {
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [cards[i], cards[j]] = [cards[j]!, cards[i]!];
+  }
+  return cards;
+}
+
+export function newDeck() {
+  const deck = [...naturals, joker, joker];
+  return [...deck, ...deck];
+}
+
+export function cardsEqual(a: Card, b: Card) {
+  return a.isJoker ? !!b.isJoker : !b.isJoker && a.rank === b.rank && a.suit === b.suit;
+}
+
+export function rankPointValue(rank: number, aceLow = false) {
+  if (rank === 1) return aceLow ? 1 : 10;
+  return rank >= 2 && rank <= 13 ? Math.min(rank, 10) : 0;
+}
+
+export function handPoints(hand: Card[]) {
+  return hand.reduce(
+    (total, card) => total + (card.isJoker ? 20 : rankPointValue(card.rank, hand.length === 1)),
+    0,
+  );
+}
+
+export function specialWin(hand: Card[]) {
+  if (hand.length !== handSize) return null;
+  let suit: number | undefined;
+  let sameSuit = true;
+  const odd = new Set<number>();
+  let wild = 0;
+  for (const card of hand) {
+    if (card.isJoker) {
+      wild++;
+      continue;
+    }
+    suit ??= card.suit;
+    if (suit !== card.suit) sameSuit = false;
+    const id = card.suit * 13 + card.rank;
+    if (!odd.delete(id)) odd.add(id);
+  }
+  if (sameSuit) return "sameSuitWins";
+  return odd.size <= wild ? "sixPairsWins" : null;
+}
+
+function validCard(card: Partial<Card>): card is Card {
+  return (
+    card.isJoker ||
+    (card.rank !== undefined &&
+      Number.isInteger(card.rank) &&
+      card.rank >= 1 &&
+      card.rank <= 13 &&
+      card.suit !== undefined &&
+      Number.isInteger(card.suit) &&
+      card.suit >= 0 &&
+      card.suit < 4)
+  );
+}
+
+function asSet(cards: Card[]): Composition | null {
+  if (cards.length > 4) return null;
+  let rank: number | undefined;
+  let mask = 0;
+  let wild = false;
+  for (const card of cards) {
+    if (card.isJoker) {
+      wild = true;
+      continue;
+    }
+    rank ??= card.rank;
+    const bit = 1 << card.suit;
+    if (rank !== card.rank || mask & bit) return null;
+    mask |= bit;
+  }
+  const set: Composition = {
+    type: "set",
+    cards,
+    points: cards.length * rankPointValue(rank ?? 1),
+    complete: !wild && cards.length === 4,
+  };
+  if (wild) {
+    const missing =
+      rank === undefined
+        ? naturals
+        : suits.filter((suit) => !(mask & (1 << suit))).map((suit) => ({ rank, suit }));
+    set.jokerRepresentations = {};
+    for (const [i, card] of cards.entries())
+      if (card.isJoker) set.jokerRepresentations[i] = missing;
+  }
+  return set;
+}
+
+// Ranks 1 and 14 represent the two possible positions of an ace. Try high first,
+// then low. The order submitted by the player disambiguates boundary jokers.
+function asRun(cards: Card[], requireOrder: boolean): Composition | null {
+  const length = cards.length;
+  let suit: number | undefined;
+  let aces = 0;
+  let mask = 0;
+  let wild = 0;
+  for (const card of cards) {
+    if (card.isJoker) {
+      wild++;
+      continue;
+    }
+    suit ??= card.suit;
+    if (suit !== card.suit) return null;
+    const rank = card.rank;
+    if (rank === 1) {
+      if (++aces > 2) return null;
+      continue;
+    }
+    if (mask & (1 << rank)) return null;
+    mask |= 1 << rank;
+  }
+
+  let maxPoints = 0;
+  const candidates: Composition[] = [];
+  for (const aceMask of aces === 0
+    ? [0]
+    : aces === 1
+      ? [1 << 14, 1 << 1]
+      : [(1 << 14) | (1 << 1)]) {
+    const ranks = mask | aceMask;
+    const window = (1 << length) - 1;
+    for (let start = 1; start <= 15 - length; start++) {
+      if ((ranks & (window << start)) !== ranks) continue;
+      const ordered: Card[] = [];
+      const replacements: Record<number, Card[]> = {};
+      // Only explicitly typed runs may contain just jokers. Their historical
+      // fallback is A,2,3,... with ace valued at ten (inference prefers a set).
+      let points = 0;
+      for (let i = 0; i < length; i++) {
+        const position = start + i;
+        const rank = position === 14 ? 1 : position;
+        const card = { rank, suit: suit ?? 0 };
+        points += rankPointValue(rank, position === 1 && wild !== length);
+        if (ranks & (1 << position)) {
+          ordered.push(card);
+        } else {
+          ordered.push(joker);
+          replacements[i] = [card];
+        }
+      }
+      maxPoints = Math.max(maxPoints, points);
+      candidates.push({
+        type: "run",
+        cards: ordered,
+        points,
+        complete: length === 14 && !wild,
+        ...(wild ? { jokerRepresentations: replacements } : {}),
+      });
+      if (wild === length) break;
+    }
+  }
+  if (!candidates.length) return null;
+
+  // Match the existing normalization of sortable runs. Never invent a joker
+  // identity when two different arrangements match equally well.
+  function best(input: Card[]) {
+    let chosen: Composition | undefined;
+    let matches = -1;
+    for (const candidate of candidates) {
+      let count = 0;
+      for (let i = 0; i < length; i++) if (cardsEqual(input[i]!, candidate.cards[i]!)) count++;
+      if (count === length) return candidate;
+      if (count === matches) return undefined;
+      if (count > matches) {
+        chosen = candidate;
+        matches = count;
+      }
+    }
+    return chosen;
+  }
+  const result = best(cards) ?? best(cards.toReversed());
+  if (!result)
+    return requireOrder ? null : { type: "run", cards, points: maxPoints, complete: false };
+  if (wild && !best(result.cards)) {
+    if (requireOrder) return null;
+    delete result.jokerRepresentations;
+  }
+  result.points = maxPoints;
+  return result;
+}
+
+export function compose(cards: Card[], type?: Variant, requireOrder = false): Composition | null {
+  if (cards.length < 3 || cards.length > 14 || !cards.every(validCard)) return null;
+  if (type !== "run") {
+    const set = asSet(cards);
+    if (set || type === "set") return set;
+  }
+  return asRun(cards, requireOrder);
+}
+
+export function isValidDraftComposition(cards: Card[], type?: Variant) {
+  return compose(cards, type) !== null;
+}
+
+export function isCompleteDraftComposition(cards: Card[], type?: Variant) {
+  return compose(cards, type)?.complete ?? false;
+}
+
+export function draftCompositionPointTotal(cards: Partial<Card>[], type?: Variant) {
+  if (!cards.every(validCard) || cards.every((card) => card.isJoker)) return null;
+  const result = compose(cards, type);
+  if (result) return result.points;
+  if (cards.some((card) => card.isJoker)) return null;
+  return cards.reduce((sum, card) => sum + rankPointValue(card.rank ?? 0), 0);
+}
+
+export function jokerReclaimPointValue(
+  composition: Composition,
+  jokerIndex: number,
+  replacement: Card,
+) {
+  if (!composition.cards[jokerIndex]?.isJoker || replacement.rank === undefined) return null;
+  const next = composition.cards[jokerIndex + 1];
+  const nextRank = next?.isJoker
+    ? composition.jokerRepresentations?.[jokerIndex + 1]?.[0]?.rank
+    : next?.rank;
+  return rankPointValue(
+    replacement.rank,
+    composition.type === "run" && jokerIndex === 0 && nextRank === 2,
+  );
+}
+
+export function canReclaimJokerWithCard(composition: Composition, index: number, card: Card) {
+  const options = composition.jokerRepresentations?.[index];
+  return (
+    !!composition.cards[index]?.isJoker && options?.length === 1 && cardsEqual(options[0]!, card)
+  );
+}

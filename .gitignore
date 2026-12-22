@@ -1,5 +1,7 @@
 node_modules/
 .turbo/
-
-# Turborepo
-.turbo
+dist/
+.env
+.env.*.local
+coverage/
+*.out

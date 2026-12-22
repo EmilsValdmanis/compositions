@@ -1,108 +1,74 @@
 <p align="center">
-  <img src="frontend/public/favicon.svg" alt="Compositions joker logo" width="96" height="96">
+  <img src="apps/web/public/favicon.svg" alt="Compositions joker logo" width="96" height="96">
 </p>
 
 <h1 align="center">Compositions</h1>
 
-<p align="center">
-  A family card game brought online, with real-time rooms, server-backed game state, and careful joker handling.
-</p>
+A family card game for two to four players. Build sets and runs, open with 40 points and get rid of your cards. Quick games last one round. Full games count toward Elo.
 
-<p align="center">
-  <a href="RULES.md">Game Rules</a>
-  ·
-  <a href="frontend/README.md">Frontend</a>
-  ·
-  <a href="backend/README.md">Backend</a>
-</p>
+[Game rules](RULES.md) · [Statistics and ratings](packages/db/STATISTICS.md) · [Web app](apps/web/README.md)
 
-## The Game
+## Local development
 
-Compositions is a multi-round card game built around:
+Use Bun 1.5.0 and Docker Compose. Run commands from the repository root. Start with an empty Postgres database. The initial Drizzle migration creates a new schema.
 
-- forming valid sets and runs
-- hitting the initial 40-point requirement
-- managing jokers and high/low aces carefully
-- getting rid of your hand before everyone else
-
-The full rule set lives in [RULES.md](RULES.md).
-
-## Repository Layout
-
-- `frontend/`: the web app built with React, TanStack Start, and Vite+
-- `backend/`: the Go server and game logic module, including Postgres persistence via `pgx` + `sqlc`
-- `RULES.md`: the current written rules for the game
-
-## Current Status
-
-The base game is implemented and playable. Current focus areas:
-
-- improving the pre-game and post-game experience
-- refining in-game interactions, animations, and sound
-- adding social/statistics features now that persistence is in place
-
-## Working In This Repo
-
-Install Bun 1.4.2, Go 1.26.11 or newer, and Node.js 24.21.0 (pinned in `.node-version` and shared with CI). Run from the repository root:
-
-```bash
+```sh
 bun install --frozen-lockfile
-make -C backend db-up
-make -C backend migrate-up
+cp apps/web/.env.sample apps/web/.env
+bun -e 'const p="apps/server/.env"; if (await Bun.file(p).exists()) throw Error(p+" exists"); await Bun.write(p,(await Bun.file(p+".sample").text()).replace("BETTER_AUTH_SECRET=", "BETTER_AUTH_SECRET="+crypto.randomUUID()+crypto.randomUUID()))'
+bun run db:up
+bun run db:migrate
 bun run dev
 ```
 
-Configure `backend/.env` from `backend/.env.sample` first. The frontend listens on port 3000 and the backend on 8080. Docker is required for local Postgres and integration tests.
+Open [the web app](http://localhost:3000/en) or [the development game board](http://localhost:3000/en/dev-ui). The API listens on port 8080. Docker exposes Postgres on loopback port 55432. `bun run db:down` stops the container and keeps its volume.
 
-```bash
-bun run check
-bun run test
-bun run build
-bun run test-integration
-# Run only one application:
-bun run test --filter=frontend
-bun run build --filter=./backend
+The development board and [leaderboard](http://localhost:3000/en/dev-ui?view=elo) use local scenarios. Real multiplayer requires Google OAuth credentials in `apps/server/.env`. Register `http://localhost:8080/api/auth/callback/google` as the local redirect URI.
+
+## Workspace
+
+| Path | Responsibility |
+| --- | --- |
+| [apps/web](apps/web) | React, TanStack Start and Paraglide, built by Vite+ into a Nitro Bun server |
+| [apps/server](apps/server) | Bun.serve, Hono routes, WebSocket connections and room ownership |
+| [packages/protocol](packages/protocol) | Zod contracts and inferred types for HTTP and WebSocket messages |
+| [packages/game](packages/game) | Card rules, scoring, legal moves, snapshots and shared draft helpers |
+| [packages/db](packages/db) | Drizzle, Bun SQL, Postgres migrations, analytics, social data and Elo |
+| [packages/auth](packages/auth) | Better Auth, Google OAuth and database sessions |
+
+Turbo 2.11.13 orchestrates `dev` and `build`. Use `--filter=web` or `--filter=server` to select an app. Database migrations are explicit. Run `bun run db:generate` after editing the schema, review the SQL, then run `bun run db:check` and `bun run db:migrate`.
+
+## Verification
+
+```sh
+bun run check          # bun check, type-aware bun lint and bun fmt --check
+bun run format         # apply bun fmt
+bun run test           # Bun unit tests and DOM tests
+bun run build          # web and server
+bun run bench          # discard-pickup search
+bun audit --audit-level high
+
+export TEST_DATABASE_URL='postgres://postgres:postgres@127.0.0.1:55432/compositions?sslmode=disable'
+bun run test:integration
+bun run test:coverage
 ```
 
-Turborepo 2.11.4 orchestrates the Bun frontend workspace and the native Go module in `go.work`. Its Go workspace and command override features are experimental, so Turbo is pinned. Go must be available even for filtered frontend Turbo commands. The Go package name is `compositions`, derived from its module path; directory filters avoid confusion with the repository name.
+The coverage command includes the integration suite and enforces 100% line coverage on the loaded application modules, excluding test harnesses and the migration CLI. Database suites each create, migrate and remove a unique database. The test role needs `CREATEDB`. Tests exercise signed sessions and real sockets on ephemeral local ports. They never use a real Google account.
 
-Vite+ 1.0.0 provides the frontend builder, formatter, linter, type checker, and Vitest 5 test runner. Shared lint and format settings live in the root `vite.config.ts`; app plugins remain in `frontend/vite.config.ts`. Use direct `vp` commands inside `frontend/` only. Bun dependencies, toolchain catalog pins, and overrides are managed by the root `package.json` and `bun.lock`. For future upgrades, follow the [Vite+ migration guide](https://viteplus.dev/guide/migrate) and run the target migrator from the workspace root before changing dependencies, then review the diff and run `bun run check`, `bun run test`, and `bun run build`.
+## Railway
 
-Turbo caches backend binaries (`backend/dist/server`), checks, unit tests, and generated translations. Frontend builds deliberately run every time because the Sentry plugin can upload sourcemaps. Development, formatting, and integration tests are uncached. Backend build hashes include the Go toolchain and target; frontend build/test configuration tracks its `.env` files and build variables.
+Use a [shared monorepo](https://docs.railway.com/deployments/monorepo) with the repository root as the build context for both services and a fresh Postgres service. Install with `bun install --frozen-lockfile`. Use Bun 1.5.0 for build and runtime. These are service settings for a future deployment. CI only validates pull requests.
 
-Database lifecycle, migrations, benchmarks, and SQL generation remain explicit `make -C backend <target>` commands. Production Railway deployment still uses its standalone Go build and migration commands. For Vercel, keep `frontend` as the project root and enable access to files outside that directory so installation can use the root Bun workspace and lockfile.
+| Service | Build | Pre-deploy | Start | Health |
+| --- | --- | --- | --- | --- |
+| API | `bun run build --filter=server` | `bun run db:migrate` | `bun run --cwd apps/server start` | `/health` |
+| Web | `bun run build --filter=web` | | `bun run --cwd apps/web start` | `/favicon.svg` |
 
+- Run **one API replica**. Live connections and rooms belong to one process. Room revisions protect against stale writes. Keep the web and API hosts under a shared domain you control so SSR and the WebSocket handshake can read the same session.
+- For the API, use [the server environment sample](apps/server/.env.sample). Set `DATABASE_URL` to the Postgres private connection URL. Set `BASE_URL=https://api.example.com`, `FRONTEND_URL=https://play.example.com`, `COOKIE_DOMAIN=example.com` and a private random `BETTER_AUTH_SECRET` of at least 32 characters. Register `https://api.example.com/api/auth/callback/google` in Google OAuth and supply the client ID and secret. Both servers respect `PORT`.
+- For the web build **and** runtime, set `VITE_GAME_SERVER_URL` to the public API origin. The browser uses that URL for OAuth and WebSockets. The web server forwards cookies on private requests only.
+- Monitoring is optional. Set `SENTRY_DSN` and `SENTRY_ENVIRONMENT=production` on the API. Use `VITE_SENTRY_DSN` for the public web DSN and `SENTRY_AUTH_TOKEN` only during the web build if uploading source maps.
 
-## Remote Task Cache
+### Optional ahead-of-time build
 
-GitHub Actions uses [Vercel Remote Cache](https://github.com/vercel/setup-turborepo-remote-cache-action) for both frontend and backend Turbo tasks. The action exchanges GitHub's OIDC identity for a short-lived cache token and revokes it when the job finishes. No long-lived `TURBO_TOKEN` repository secret is needed.
-
-One-time account setup:
-
-1. In your Vercel team's **Settings → Build and Deployment → OIDC Policies for CLI Access**, add a **Turborepo CLI Policy** for GitHub repository `EmilsValdmanis/compositions`. Set **Workflow** to `PR Validation`, matching the workflow's `name:` and GitHub's OIDC `workflow` claim. This field takes the display name, not the filename `.github/workflows/pr-validation.yml`. Allow the PR refs you intend to validate, as well as any branches used for manual workflow runs.
-2. Set the GitHub Actions repository **variable** `TURBO_TEAM` to that team's slug or ID:
-
-   ```bash
-   gh variable set TURBO_TEAM --repo EmilsValdmanis/compositions --body YOUR_TEAM_SLUG
-   ```
-
-If the policy uses a custom audience, set repository variable `TURBO_OIDC_AUDIENCE` to that exact value. Set `TURBO_OIDC_POLICY` to the policy ID to select the intended policy explicitly (required when multiple policies match). Both values are passed to the cache action in each job.
-
-The cache setup runs for same-repository PRs and manual workflow runs. Fork PRs, Dependabot runs, and repositories without `TURBO_TEAM` continue with local task caching. Once `TURBO_TEAM` is configured, authentication failures fail the job so a broken connection is visible.
-
-For local access, run from the repository root and select the same team:
-
-```bash
-bunx turbo login
-bunx turbo link
-```
-
-The local link is stored in gitignored `.turbo/config.json`; credentials are stored outside the repository. To verify remote writes and reads independently of your local cache, run this twice:
-
-```bash
-bunx turbo run check --cache=remote:rw
-```
-
-Look for `Remote caching enabled` and cache hits on the second run. A first-run hit is also valid if another machine already populated the cache. Go cache reuse depends on matching toolchain and target settings, so different operating systems or Go versions can produce misses.
-
-Remote caching uses the existing task policies: checks, unit tests, translation generation, and backend builds are cached. Frontend builds, integration tests, development servers, and formatting remain uncached. Go coverage enforcement, race detection, static analysis, vulnerability scanning, and fuzzing in CI remain separate commands outside Turbo's cache.
+The API usually runs on Bun from its JavaScript bundle. To compare the experimental Bun 1.5 native build on the target OS and architecture, use `bun run --cwd apps/server build:aot` and `bun run --cwd apps/server start:aot`. Supply the same runtime environment. Run migrations separately in both cases. Local tests measured faster startup and lower memory use with AOT, with similar timings for authenticated turns.

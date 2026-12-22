@@ -1,0 +1,9 @@
+[install]
+exact = true
+
+[run]
+bun = true
+
+[test]
+coveragePathIgnorePatterns = ["apps/server/integration/**", "packages/db/src/migrate.ts"]
+coverageThreshold = { lines = 1.0, functions = 0.7 }

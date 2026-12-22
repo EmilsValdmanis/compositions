@@ -1,0 +1,12 @@
+{
+  "name": "@compositions/protocol",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./http": "./src/http.ts"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  }
+}

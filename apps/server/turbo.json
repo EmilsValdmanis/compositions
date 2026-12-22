@@ -1,0 +1,28 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "dev": {
+      "passThroughEnv": [
+        "PORT",
+        "BASE_URL",
+        "FRONTEND_URL",
+        "GOOGLE_CLIENT_*",
+        "DATABASE_URL",
+        "COOKIE_*",
+        "TRUST_PROXY_HEADERS",
+        "TRUSTED_PROXY_CIDRS",
+        "BETTER_AUTH_*",
+        "SENTRY_*"
+      ]
+    },
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/*/src/**",
+        "$TURBO_ROOT$/packages/*/package.json",
+        "$TURBO_ROOT$/tsconfig.base.json"
+      ],
+      "outputs": ["dist/**"]
+    }
+  }
+}

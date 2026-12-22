@@ -1,0 +1,380 @@
+import { afterEach, beforeEach, expect, it, spyOn } from "bun:test";
+import { eq } from "drizzle-orm";
+import { connect, gameHistory, requestFriend, respondFriend, schema } from "@compositions/db";
+import { Audience } from "../src/audience";
+import { Rooms } from "../src/rooms";
+import { Lobby } from "../src/lobby";
+import { Limits } from "../src/limits";
+import { Sockets, type Connection } from "../src/sockets";
+import { serve } from "../src/server";
+import { Client } from "./client";
+import { isolatedDatabase } from "./fixture";
+
+const { config, db, login, auth } = isolatedDatabase();
+let server: Awaited<ReturnType<typeof serve>>;
+let errors: unknown[];
+const report = (error: unknown) => {
+  errors.push(error);
+};
+const url = () => `ws://127.0.0.1:${server.port}/ws`;
+const open = (cookie: string) => Client.open(url(), cookie, config.FRONTEND_URL);
+
+beforeEach(async () => {
+  errors = [];
+  // Leave the test deck ordered so the opening hand cannot randomly win.
+  spyOn(Math, "random").mockReturnValue(0.9999);
+  server = await serve(config, db, report);
+});
+afterEach(async () => {
+  await server.stop();
+  spyOn(Math, "random").mockRestore();
+  expect(errors).toEqual([]);
+});
+
+async function player(name: string) {
+  const identity = await login(name);
+  const client = await open(identity.cookie);
+  const seat = await client.connect();
+  await client.next("social_state");
+  return { ...identity, ...seat, client };
+}
+
+async function start() {
+  const host = await player("Host");
+  const guest = await player("Guest");
+  host.client.send({ type: "create_room", data: {} });
+  const { room } = await host.client.next("room_state");
+  guest.client.send({ type: "join_room", data: { roomCode: " " + room.code.toLowerCase() + " " } });
+  await host.client.next("room_state", (data) => data.room.players.length === 2);
+  guest.client.send({ type: "start_game", data: { dealerIndex: 0, gameMode: "full" } });
+  expect((await guest.client.next("error")).code).toBe("host_only_start");
+  host.client.send({ type: "start_game", data: { dealerIndex: 0, gameMode: "full" } });
+  const pending = await guest.client.next("room_state", (data) => !!data.room.pendingDealChoice);
+  expect(pending.room.pendingDealChoice?.chooserPlayerId).toBe(guest.playerId);
+  guest.client.send({ type: "choose_dealing", data: { dealType: "round_robin", cutSize: 0 } });
+  const a = await host.client.next("game_state"),
+    b = await guest.client.next("game_state");
+  expect(a.game?.phase).toBe(1);
+  expect(a.game?.hand).toHaveLength(12);
+  expect(a.game?.players[1]?.hand).toBeUndefined();
+  expect(b.game?.turn.playerId).toBe(guest.playerId);
+  expect(b.game?.hand).toHaveLength(12);
+  return { host, guest, code: room.code };
+}
+
+it("enforces origins, connect order, signed sessions and live revocation", async () => {
+  await expect(Client.open(url(), "", "https://other.test")).rejects.toThrow("Upgrade failed");
+  const anonymous = await open("");
+  anonymous.send({ type: "create_room", data: {} });
+  expect((await anonymous.next("error")).code).toBe("connect_first");
+  anonymous.send({ type: "connect", data: {} });
+  expect((await anonymous.next("error")).code).toBe("auth_required");
+  expect(await anonymous.closed).toBe(1008);
+  const { cookie, client } = await player("Ana");
+  const response = await fetch(`http://127.0.0.1:${server.port}/auth/logout`, {
+    method: "POST",
+    headers: { cookie, origin: config.FRONTEND_URL },
+  });
+  expect(response.status).toBe(204);
+  expect(await client.closed).toBe(1008);
+  const expired = await player("Bea");
+  await db.delete(schema.session).where(eq(schema.session.id, expired.session.id));
+  expired.client.send({ type: "create_room", data: {} });
+  expect((await expired.client.next("error")).code).toBe("auth_required");
+  expect(await expired.client.closed).toBe(1008);
+});
+
+it("serializes frames, keeps seat ownership on reconnect, restores a drawn hand and commits a forfeit", async () => {
+  const { host, guest, code } = await start();
+  host.client.send({ type: "draw", data: { source: "deck" } });
+  expect((await host.client.next("error")).code).toBe("not_your_turn");
+  const draw = { type: "draw", data: { source: "deck" } } as const;
+  guest.client.send(draw);
+  guest.client.send(draw);
+  const drawn = await guest.client.next("game_state");
+  expect(drawn.game?.hand).toHaveLength(13);
+  expect((await guest.client.next("error")).code).toBe("already_drew");
+  const replacement = await open(guest.cookie);
+  expect(await replacement.connect(host.sessionId)).toEqual({
+    sessionId: guest.sessionId,
+    playerId: guest.playerId,
+  });
+  expect((await replacement.next("game_state")).game?.hand).toEqual(drawn.game!.hand);
+  guest.client.send({ type: "forfeit_game", requestId: "stale", data: {} });
+  expect(await guest.client.next("error")).toMatchObject({
+    code: "session_not_found",
+    requestId: "stale",
+  });
+  guest.client.socket.close();
+  await server.stop();
+  server = await serve(config, db, report);
+  const returning = await open(guest.cookie);
+  expect((await returning.connect()).playerId).toBe(guest.playerId);
+  const loaded = await returning.next("game_state");
+  expect(loaded.room?.code).toBe(code);
+  expect(loaded.game?.hand).toEqual(drawn.game!.hand);
+  expect(loaded.game?.turn.hasDrawn).toBe(true);
+  const other = await open(host.cookie);
+  expect((await other.connect()).playerId).toBe(host.playerId);
+  expect((await other.next("game_state")).game?.players[1]?.hand).toBeUndefined();
+  returning.send({
+    type: "discard",
+    requestId: "play1",
+    data: { cardIndex: 0, card: loaded.game!.hand[0]! },
+  });
+  expect(await returning.next("action_result")).toMatchObject({
+    requestId: "play1",
+    action: "discard",
+    ok: true,
+  });
+  expect((await other.next("game_state")).game?.turn.playerId).toBe(host.playerId);
+  returning.send({ type: "forfeit_game", data: {}, requestId: "resign" });
+  expect((await other.next("game_state", (d) => d.game?.phase === 3)).room?.conclusion?.kind).toBe(
+    "forfeit",
+  );
+  expect(
+    (await other.next("room_state", (d) => d.room.phase === "lobby")).room.players,
+  ).toHaveLength(1);
+  await returning.next("left_room");
+  expect(
+    (await gameHistory(db, host.user.id, "full", { page: 1, pageSize: 5 }))?.games[0],
+  ).toMatchObject({ won: true, status: "forfeit" });
+});
+
+it("routes friend requests and single-use invites only to their recipients", async () => {
+  const a = await player("Host");
+  const b = await player("Guest");
+  a.client.send({ type: "send_friend_request", data: { userId: b.user.id }, requestId: "1" });
+  const incoming = await b.client.next("social_state", (d) => !!d.incomingFriendRequests?.length);
+  b.client.send({
+    type: "respond_friend_request",
+    data: { requestId: incoming.incomingFriendRequests![0]!.id, accept: true },
+  });
+  await a.client.next("social_state", (d) => d.friends?.[0]?.id === b.user.id);
+  a.client.send({ type: "create_room", data: {} });
+  const { room } = await a.client.next("room_state");
+  a.client.send({ type: "send_game_invite", data: { userId: b.user.id } });
+  const declined = await b.client.next("social_state", (d) => !!d.gameInvites?.length);
+  b.client.send({
+    type: "respond_game_invite",
+    data: { inviteId: declined.gameInvites![0]!.id, accept: false },
+  });
+  await b.client.next("social_state", (d) => d.gameInvites?.length === 0);
+  a.client.send({ type: "send_game_invite", data: { userId: b.user.id } });
+  const invited = await b.client.next("social_state", (d) => !!d.gameInvites?.length);
+  const inviteId = invited.gameInvites![0]!.id;
+  b.client.send({ type: "respond_game_invite", data: { inviteId, accept: true } });
+  expect((await b.client.next("room_state")).room.code).toBe(room.code);
+  b.client.send({ type: "respond_game_invite", data: { inviteId, accept: true } });
+  expect((await b.client.next("error")).code).toBe("game_invite_not_found");
+  a.client.send({ type: "leave_room", data: {} });
+  await a.client.next("left_room");
+  expect((await b.client.next("room_state")).room.hostPlayerId).toBe(b.playerId);
+});
+
+it("keeps spectators out of hands, shows public drafts, records an abort and ends spectating", async () => {
+  const { host, guest, code } = await start();
+  const watcher = await player("Friend");
+  const watch = { type: "spectate_game", data: { userId: host.user.id } } as const;
+  watcher.client.send(watch);
+  expect((await watcher.client.next("error")).code).toBe("not_friends");
+  const req = await requestFriend(db, host.user.id, watcher.user.id);
+  await respondFriend(db, watcher.user.id, req.id, true);
+  watcher.client.send(watch);
+  const view = await watcher.client.next("game_state");
+  expect(view.spectating).toBe(true);
+  expect(view.room?.spectatorCount).toBe(1);
+  expect(view.game?.hand).toEqual([]);
+  expect(view.game?.players.every((p) => !p.hand)).toBe(true);
+  guest.client.send({ type: "draw", data: { source: "deck" } });
+  const drawn = await guest.client.next("game_state");
+  const card = drawn.game!.hand[0]!;
+  guest.client.send({
+    type: "draft_update",
+    data: { compositions: [{ id: "draft", cards: [card] }] },
+  });
+  const draft = await watcher.client.next(
+    "game_state",
+    (d) => !!d.game?.turnActivity?.draftCompositions?.length,
+  );
+  expect(draft.game?.turnActivity?.draftCompositions?.[0]?.cards).toEqual([card]);
+  expect(draft.game?.hand).toEqual([]);
+  guest.client.send({ type: "report_issue", data: { description: "Stuck", requestAbort: true } });
+  const proposal = await host.client.next("room_state", (d) => !!d.room.endProposal);
+  host.client.send({
+    type: "vote_end_game",
+    data: { proposalId: proposal.room.endProposal!.id, approve: true },
+  });
+  const result = await watcher.client.next("game_state", (d) => d.game?.phase === 3);
+  expect(result.room?.conclusion?.kind).toBe("technical_abort");
+  await watcher.client.next("spectating_ended");
+  const [record] = await db.select().from(schema.reports).where(eq(schema.reports.roomCode, code));
+  expect(record!.gameState.players[1]?.hand).toHaveLength(13);
+  expect((await gameHistory(db, host.user.id, "all", { page: 1, pageSize: 10 }))?.games).toEqual(
+    [],
+  );
+});
+
+it("handles emotes, leaving the last seat, invalid messages and room limits", async () => {
+  const { client } = await player("Host");
+  client.socket.send("{");
+  expect((await client.next("error")).code).toBe("invalid_data");
+  client.send({ type: "create_room", data: {} });
+  const { room } = await client.next("room_state");
+  client.send({ type: "send_emote", data: { emoji: "👋" } });
+  expect((await client.next("room_state")).room.players[0]?.activeEmote?.emoji).toBe("👋");
+  client.send({ type: "leave_room", data: {} });
+  await client.next("left_room");
+  expect(await db.select().from(schema.rooms).where(eq(schema.rooms.code, room.code))).toHaveLength(
+    0,
+  );
+  for (let i = 0; i < 11; i++) {
+    client.send({ type: "join_room", data: { roomCode: room.code } });
+    expect((await client.next("error")).code).toBe(
+      i === 10 ? "rate_limit_exceeded" : "room_not_found",
+    );
+  }
+  for (let i = 0; i < 2; i++) {
+    client.send({ type: "create_room", data: {} });
+    await client.next("room_state");
+    client.send({ type: "leave_room", data: {} });
+    await client.next("left_room");
+  }
+  client.send({ type: "create_room", data: {} });
+  expect((await client.next("error")).code).toBe("rate_limit_exceeded");
+  client.socket.send(new Uint8Array([0]));
+  expect(await client.closed).toBe(1003);
+});
+
+it("ends a spectator's access on stop and on removal by their friend", async () => {
+  const { host } = await start();
+  const watcher = await player("Friend");
+  const req = await requestFriend(db, host.user.id, watcher.user.id);
+  await respondFriend(db, watcher.user.id, req.id, true);
+  const watch = { type: "spectate_game", data: { userId: host.user.id } } as const;
+  watcher.client.send(watch);
+  await watcher.client.next("game_state");
+  watcher.client.send({ type: "stop_spectating", data: {} });
+  await watcher.client.next("spectating_ended");
+  watcher.client.send(watch);
+  await watcher.client.next("game_state");
+  host.client.send({ type: "remove_friend", data: { userId: watcher.user.id } });
+  await watcher.client.next("spectating_ended");
+  watcher.client.send(watch);
+  expect((await watcher.client.next("error")).code).toBe("not_friends");
+});
+
+it("rejects malformed upgrades, floods and connections exceeding the handshake bucket", async () => {
+  const api = url().replace("ws:", "http:");
+  const headers = { origin: config.FRONTEND_URL };
+  const { cookie } = await login("Excess");
+  const client = await open(cookie);
+  for (let i = 0; i < 100; i++) client.socket.send("{}");
+  expect(await client.closed).toBe(1008);
+  expect((await fetch(api, { headers })).status).toBe(400);
+  for (let i = 0; i < 11; i++) await (await fetch(api, { headers })).text();
+  expect((await fetch(api, { headers })).status).toBe(429);
+});
+
+it("revalidates idle sockets together and disconnects a revoked session without a new command", async () => {
+  const limits = new Limits();
+  const lobby = new Lobby(db, limits, report);
+  const verifier = connect(config.DATABASE_URL);
+  const failures: unknown[] = [];
+  const sockets = new Sockets(verifier, auth, lobby, limits, (e) => failures.push(e));
+  const local = Bun.serve<Connection>({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(req, server) {
+      return sockets.upgrade(server, req, "127.0.0.1");
+    },
+    websocket: sockets.handlers,
+  });
+  try {
+    await sockets.heartbeat();
+    const identity = await login("Connected");
+    const client = await Client.open(
+      "ws://127.0.0.1:" + local.port,
+      identity.cookie,
+      config.FRONTEND_URL,
+    );
+    await client.connect();
+    await client.next("social_state");
+    await sockets.heartbeat();
+    expect(client.socket.readyState).toBe(WebSocket.OPEN);
+    await db.delete(schema.session).where(eq(schema.session.id, identity.session.id));
+    await sockets.heartbeat();
+    expect(await client.closed).toBe(1008);
+    const second = await login("Verifier");
+    const connected = await Client.open(
+      "ws://127.0.0.1:" + local.port,
+      second.cookie,
+      config.FRONTEND_URL,
+    );
+    await connected.connect();
+    await connected.next("social_state");
+    await verifier.$client.close();
+    await sockets.heartbeat();
+    expect(await connected.closed).toBe(1008);
+    expect(failures).toHaveLength(1);
+  } finally {
+    await verifier.$client.close();
+    await sockets.shutdown();
+    await local.stop(true);
+  }
+});
+
+it("contains failures in the upgrade handler without returning the internal message", async () => {
+  const failure = new Error("private diagnostic");
+  using upgrade = spyOn(Sockets.prototype, "upgrade").mockImplementationOnce(() => {
+    throw failure;
+  });
+  const response = await fetch(url().replace("ws:", "http:"), {
+    headers: { origin: config.FRONTEND_URL },
+  });
+  expect(upgrade).toHaveBeenCalledTimes(1);
+  expect(response.status).toBe(500);
+  expect(await response.json()).toEqual({ code: "internal_error" });
+  expect(errors.splice(0)).toEqual([failure]);
+});
+
+it("retains live players and reports failures from either presence lookup", async () => {
+  const offline = connect(config.DATABASE_URL);
+  await offline.$client.close();
+  const failures: unknown[] = [];
+  const audience = new Audience(new Rooms(db), offline, (e) => failures.push(e));
+  const userId = crypto.randomUUID();
+  const peer = { userId, name: "Offline", imageUrl: "", send: () => {} };
+  const seat = { ...peer, playerId: crypto.randomUUID(), sessionId: crypto.randomUUID() };
+  audience.players.set(userId, { peer, seat });
+  await audience.changed([userId]);
+  await audience.refresh([userId]);
+  expect(failures).toHaveLength(2);
+  expect(audience.online(userId)).toBe(true);
+});
+
+it("releases an accepted handshake if shutdown starts before open", async () => {
+  const limits = new Limits();
+  const sockets = new Sockets(db, auth, new Lobby(db, limits, report), limits, report);
+  const local = Bun.serve<Connection>({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(req, server) {
+      return sockets.upgrade(server, req, "127.0.0.1");
+    },
+    websocket: {
+      ...sockets.handlers,
+      open(ws) {
+        void sockets.shutdown();
+        return sockets.handlers.open!(ws);
+      },
+    },
+  });
+  try {
+    const client = await Client.open("ws://127.0.0.1:" + local.port, "", config.FRONTEND_URL);
+    expect(await client.closed).toBe(1001);
+    expect((await fetch(local.url)).status).toBe(503);
+  } finally {
+    await local.stop(true);
+  }
+});

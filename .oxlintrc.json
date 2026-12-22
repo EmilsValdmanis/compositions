@@ -1,0 +1,23 @@
+{
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/.output/**",
+    "**/.tanstack/**",
+    "apps/web/src/paraglide/**",
+    "apps/web/src/routeTree.gen.ts",
+    "packages/db/drizzle/**"
+  ],
+  "overrides": [
+    {
+      "files": ["apps/server/**/*.ts", "packages/**/*.ts"],
+      "rules": {
+        "typescript/switch-exhaustiveness-check": [
+          "error",
+          {
+            "considerDefaultExhaustiveForUnions": true
+          }
+        ]
+      }
+    }
+  ]
+}

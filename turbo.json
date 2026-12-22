@@ -1,26 +1,13 @@
 {
-  "$schema": "https://turborepo.dev/schema.json",
-  "futureFlags": {
-    "experimentalGoWorkspaces": true,
-    "experimentalTaskCommand": true
-  },
+  "$schema": "https://turbo.build/schema.json",
   "tasks": {
     "build": {
-      "dependsOn": [
-        "^build"
-      ]
-    },
-    "check": {},
-    "test": {},
-    "format": {
-      "cache": false
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
     },
     "dev": {
       "cache": false,
       "persistent": true
-    },
-    "test-integration": {
-      "cache": false
     }
   }
 }

@@ -1,0 +1,23 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "apps/web"
+    },
+    {
+      "path": "apps/server"
+    },
+    {
+      "path": "packages/game"
+    },
+    {
+      "path": "packages/protocol"
+    },
+    {
+      "path": "packages/db"
+    },
+    {
+      "path": "packages/auth"
+    }
+  ]
+}

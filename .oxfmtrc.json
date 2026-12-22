@@ -1,0 +1,19 @@
+{
+  "printWidth": 100,
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/.output/**",
+    "**/.tanstack/**",
+    "**/.turbo/**",
+    "apps/web/src/paraglide/**",
+    "apps/web/src/routeTree.gen.ts",
+    "packages/db/drizzle/**",
+    "apps/web/public/**",
+    "**/*.md",
+    "apps/web/messages/**",
+    "apps/web/project.inlang/**",
+    "apps/web/.vscode/**",
+    "apps/web/.zed/**"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "paraglide:compile": {
+      "inputs": ["project.inlang/**", "messages/**", "package.json"],
+      "outputs": ["src/paraglide/**"]
+    },
+    "build": {
+      "dependsOn": ["paraglide:compile"],
+      "outputs": ["dist/**", ".output/**"],
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*", "$TURBO_ROOT$/packages/*/src/**"],
+      "env": ["VITE_*", "NODE_ENV", "NITRO_*", "SENTRY_*"],
+      "cache": false
+    },
+    "dev": {
+      "dependsOn": ["paraglide:compile"],
+      "passThroughEnv": ["VITE_*", "SENTRY_*", "NITRO_*"]
+    }
+  }
+}
