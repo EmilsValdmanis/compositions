@@ -10,6 +10,9 @@ if (sentry)
   Sentry.init({
     dsn: config.SENTRY_DSN,
     environment: config.SENTRY_ENVIRONMENT,
+    // app.onError already reports a sanitized error. Hono's automatic
+    // capture would additionally send the original query and its parameters.
+    integrations: [Sentry.honoIntegration({ shouldHandleError: () => false })],
     dataCollection: {
       userInfo: false,
       cookies: false,
