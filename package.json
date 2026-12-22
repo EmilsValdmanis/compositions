@@ -22,6 +22,7 @@
     "db:generate": "bun run --cwd packages/db db:generate",
     "db:check": "bun run --cwd packages/db db:check",
     "db:migrate": "bun run --cwd apps/server db:migrate",
+    "railway:stage-sleep": "railway environment edit --stage --service-config web deploy.sleepApplication true --service-config server deploy.sleepApplication true --service-config Postgres deploy.sleepApplication true",
     "bench": "bun packages/game/bench.ts",
     "test:coverage": "bun test --isolate --coverage --coverage-reporter=text --coverage-reporter=lcov ./packages ./apps/server/src ./apps/server/integration/*.integration.ts",
     "db:up": "docker compose up -d --wait postgres",

@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/bun";
+import { SQL } from "bun";
 import { DrizzleQueryError } from "drizzle-orm";
 import { connect } from "@compositions/db";
 import { readConfig } from "./config";
@@ -32,6 +33,8 @@ if (sentry)
   });
 
 function report(error: unknown) {
+  if (error instanceof SQL.PostgresError)
+    error = new Error(`Database error (${error.errno ?? error.code})`);
   // Better Auth wraps query errors (including the session token) in an APIError.
   const safe =
     error instanceof DrizzleQueryError ||

@@ -70,6 +70,14 @@ Use a [shared monorepo](https://docs.railway.com/deployments/monorepo) with the 
 - For the web build **and** runtime, set `VITE_GAME_SERVER_URL` to the public API origin. The browser uses that URL for OAuth and WebSockets. The web server forwards cookies on private requests only.
 - Monitoring is optional. Set `SENTRY_DSN` and `SENTRY_ENVIRONMENT=production` on the API. Use `VITE_SENTRY_DSN` for the public web DSN and `SENTRY_AUTH_TOKEN` only during the web build if uploading source maps.
 
+### Sleep and wake-up
+
+Name the services `web`, `server` (API) and `Postgres`. From a terminal [linked to the intended Railway environment](https://docs.railway.com/cli/link), run `bun run railway:stage-sleep` once. It [stages](https://docs.railway.com/cli/environment) only `deploy.sleepApplication=true` on those three services, including the Postgres template. Review the staged changes in Railway and deploy them when ready. With different service names, enable **Settings → Deploy → Serverless** on each service instead.
+
+[Railway Serverless](https://docs.railway.com/deployments/serverless) takes effect on the next deployment. Each service can sleep after 5–10 minutes without outbound traffic. Avoid external uptime polling. The API releases idle database connections after 30 seconds and defers hourly cleanup until there is traffic. An active game connection keeps the API and Postgres awake. Use a persistent volume for Postgres.
+
+The API and migration command retry transient Postgres connection failures before running any work. The web app retries reads on network errors and HTTP 502, 503 or 504. It never automatically resends writes, OAuth redirects or game moves. A gateway error on the very first page request can still require a reload because it happens before the app runs.
+
 ### API build and fallback
 
 The production API uses Bun 1.5 ahead-of-time compilation (AOT) by default. Build on the target OS and architecture. The build produces both the native executable (`apps/server/dist/compositions`) and the instrumented JavaScript bundle (`apps/server/dist/index.js`). Local development still runs TypeScript in watch mode.

@@ -11,9 +11,9 @@ export default function SignInButton({ returnTo }: { returnTo?: string }) {
   const [isPending, startTransition] = useTransition();
 
   const handleGoogleSignIn = () => {
-    startTransition(() => {
+    startTransition(async () => {
       try {
-        authClient.signInWithGoogle(returnTo);
+        await authClient.signInWithGoogle(returnTo);
       } catch {
         toast.error(m.error_sign_in_start());
       }

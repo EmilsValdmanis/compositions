@@ -1,4 +1,5 @@
 import { expect, it, spyOn } from "bun:test";
+import { SQL } from "bun";
 import {
   adminAnalyticsSchema,
   adminBugReportDetailSchema,
@@ -212,7 +213,17 @@ it("reports an unavailable Postgres connection without exposing the cause", asyn
   const profile = await check("/api/players/" + crypto.randomUUID());
   expect(profile.status).toBe(500);
   expect(await profile.json()).toEqual({ code: "internal_error", message: "internal error" });
-  expect(errors).toHaveLength(2);
+  using ready = spyOn(closed, "ready").mockRejectedValueOnce(
+    new SQL.PostgresError("private diagnostic", { code: "ERR_POSTGRES_CONNECTION_TIMEOUT" }),
+  );
+  const unavailable = await check("/auth/session");
+  expect(ready).toHaveBeenCalledTimes(1);
+  expect(unavailable.status).toBe(503);
+  expect(await unavailable.json()).toEqual({
+    code: "service_unavailable",
+    message: "service unavailable",
+  });
+  expect(errors).toHaveLength(3);
 });
 
 it("passes the verified peer address to Better Auth on both public entry points", async () => {

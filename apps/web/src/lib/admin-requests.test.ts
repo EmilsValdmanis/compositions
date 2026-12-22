@@ -6,11 +6,11 @@ await vi.mock("@tanstack/react-start", () => ({
   }),
 }));
 await vi.mock("@tanstack/react-start/server", () => ({
-  getRequestHeaders: vi.fn(),
+  getRequest: vi.fn(),
   setResponseHeader: vi.fn(),
 }));
 
-const { getRequestHeaders, setResponseHeader } = await import("@tanstack/react-start/server");
+const { getRequest, setResponseHeader } = await import("@tanstack/react-start/server");
 const { getAdminAnalytics } = await import("#/lib/admin-analytics");
 const { getAdminBugReports, getAdminBugReport, completeAdminBugReport } =
   await import("#/lib/admin-bug-reports");
@@ -89,11 +89,13 @@ describe("admin backend requests", () => {
     it.each(["session=first", undefined, "session=second"])(
       `${request.name} forwards only the current cookie (%s)`,
       async (cookie) => {
-        vi.mocked(getRequestHeaders).mockReturnValue(
-          new Headers({
-            ...(cookie ? { cookie } : {}),
-            authorization: "do-not-forward",
-            "x-unrelated": "private",
+        vi.mocked(getRequest).mockReturnValue(
+          new Request("https://play.example.com", {
+            headers: {
+              ...(cookie ? { cookie } : {}),
+              authorization: "do-not-forward",
+              "x-unrelated": "private",
+            },
           }),
         );
         fetchMock.mockResolvedValue(Response.json(request.response));
@@ -112,7 +114,7 @@ describe("admin backend requests", () => {
     );
 
     it(`${request.name} preserves backend errors`, async () => {
-      vi.mocked(getRequestHeaders).mockReturnValue(new Headers());
+      vi.mocked(getRequest).mockReturnValue(new Request("https://play.example.com"));
       fetchMock.mockResolvedValue(new Response(null, { status: 403 }));
       await expect(request.run()).rejects.toThrow(/403/);
     });

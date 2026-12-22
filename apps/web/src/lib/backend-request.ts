@@ -1,5 +1,6 @@
-import { getRequestHeaders } from "@tanstack/react-start/server";
+import { getRequest } from "@tanstack/react-start/server";
 import { backendURL } from "./backend-url";
+import { startupFetch } from "./startup-fetch";
 
 export function requestBackend(
   path: string,
@@ -8,11 +9,16 @@ export function requestBackend(
     method = "GET",
   }: { forwardSession?: boolean; method?: "GET" | "POST" } = {},
 ) {
+  const request = getRequest();
   const headers = new Headers({ accept: "application/json" });
   if (forwardSession) {
-    const cookie = getRequestHeaders().get("cookie");
+    const cookie = request.headers.get("cookie");
     if (cookie) headers.set("cookie", cookie);
   }
 
-  return fetch(backendURL(path, process.env.VITE_GAME_SERVER_URL), { headers, method });
+  return startupFetch(backendURL(path, process.env.VITE_GAME_SERVER_URL), {
+    headers,
+    method,
+    signal: request.signal,
+  });
 }

@@ -1,7 +1,8 @@
 import { migrate } from "drizzle-orm/bun-sql/migrator";
 import { connect, type Database } from "./client";
 
-export function migrateDatabase(db: Database) {
+export async function migrateDatabase(db: Database) {
+  await db.ready();
   return migrate(db, { migrationsFolder: `${import.meta.dir}/../drizzle` });
 }
 

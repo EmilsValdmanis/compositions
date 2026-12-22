@@ -76,6 +76,7 @@ export class Sockets {
 
   private async connect(ws: Socket) {
     const data = ws.data;
+    await this.db.ready();
     const current = await this.auth.api.getSession({
       headers: new Headers({ cookie: data.cookie }),
     });

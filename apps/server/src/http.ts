@@ -10,6 +10,7 @@ import {
   bugReports,
   completeReport,
   gameHistory,
+  isDatabaseUnavailable,
   leaderboard,
   parseCursor,
   playerProfile,
@@ -95,6 +96,7 @@ export function createHttp({ db, auth, config, limits, revoke, report }: Options
   app.onError((error, c) => {
     if (error instanceof HttpError) return c.json(problem(error.code), error.status);
     report(error);
+    if (isDatabaseUnavailable(error)) return c.json(problem("service_unavailable"), 503);
     return c.json(problem("internal_error"), 500);
   });
   app.notFound((c) => c.json(problem("not_found"), 404));
@@ -134,6 +136,7 @@ export function createHttp({ db, auth, config, limits, revoke, report }: Options
     const origin = c.req.header("origin");
     if (c.req.method === "POST" && origin !== undefined && origin !== config.FRONTEND_URL)
       throw new HttpError(403, "invalid_origin");
+    await db.ready();
     await next();
   });
 

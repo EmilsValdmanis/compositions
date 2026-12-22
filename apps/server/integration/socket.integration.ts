@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, spyOn } from "bun:test";
+import { afterEach, beforeEach, expect, it, spyOn, vi } from "bun:test";
 import { eq } from "drizzle-orm";
 import { connect, gameHistory, requestFriend, respondFriend, schema } from "@compositions/db";
 import { Audience } from "../src/audience";
@@ -427,6 +427,31 @@ it("rejects malformed upgrades, floods and connections exceeding the handshake b
   expect((await fetch(api, { headers })).status).toBe(400);
   for (let i = 0; i < 11; i++) await (await fetch(api, { headers })).text();
   expect((await fetch(api, { headers })).status).toBe(429);
+});
+
+it("keeps an idle API quiet and catches up on maintenance with returning traffic", async () => {
+  await server.stop();
+  vi.useFakeTimers({ toFake: ["performance", "setInterval", "clearInterval"] });
+  try {
+    server = await serve(config, db, report);
+    using ready = spyOn(db, "ready");
+    using remove = spyOn(db, "delete");
+    using heartbeat = spyOn(Sockets.prototype, "heartbeat");
+    await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
+    expect(ready).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+    expect(heartbeat).not.toHaveBeenCalled();
+
+    const { client } = await player("Returning");
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(3));
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(heartbeat).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledTimes(3);
+    client.socket.close();
+    await client.closed;
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("revalidates idle sockets together and disconnects a revoked session without a new command", async () => {
