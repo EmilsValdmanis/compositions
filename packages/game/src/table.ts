@@ -8,15 +8,15 @@ import {
   cardsEqual,
   compose,
   joker,
-  jokerReclaimPointValue,
   minimumOpeningPoints,
+  placedPoints,
   type Card,
   type Composition,
 } from "./cards";
 
 export function reclaim(target: Composition, index: number, card: Card) {
   if (!canReclaimJokerWithCard(target, index, card)) return null;
-  return compose(target.cards.with(index, card), target.type);
+  return compose(target.cards.with(index, { ...card }), target.type);
 }
 
 function removeCards(hand: Card[], cards: Card[]) {
@@ -65,7 +65,6 @@ export function planPlay(
       }
       invalid();
     }
-    points += jokerReclaimPointValue(target, index, replacement) ?? invalid();
     played.push(replacement);
     updated[i] = next;
   }
@@ -78,15 +77,18 @@ export function planPlay(
       if (pending.compositionIndex === i && at <= pending.jokerIndex)
         pending.jokerIndex += cards.length;
     }
-    const next = compose(target.cards.toSpliced(at, 0, ...cards), target.type) ?? invalid();
-    updated[i] = next;
+    const inserted = cards.map((card) => ({ ...card }));
+    const combined = target.cards.toSpliced(at, 0, ...inserted);
+    updated[i] = compose(combined, target.type) ?? invalid();
     played.push(...cards);
-    points += next.points - target.points;
   }
   for (const pending of deferred) replace(pending, false);
   if (!opened) {
     if (!created.some((group) => removeCards(hand, group.cards)))
       throw new ClientError("initial_own_composition");
+    for (const [i, group] of updated.entries()) {
+      if (group !== table[i]) points += placedPoints(group, table[i]!.cards) ?? invalid();
+    }
     if (points < minimumOpeningPoints) throw new ClientError("initial_points");
   }
   const remaining = removeCards([...hand, ...reclaims.map(() => joker)], played);

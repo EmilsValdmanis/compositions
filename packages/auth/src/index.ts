@@ -19,6 +19,8 @@ export function createAuth(db: Database, config: AuthConfig) {
     appName: "Compositions",
     baseURL: config.BASE_URL,
     secret: config.BETTER_AUTH_SECRET,
+    // The server reports sanitized errors. Adapter logs can include raw session tokens.
+    logger: { disabled: true },
     trustedOrigins: [config.FRONTEND_URL],
     database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
     socialProviders: {
@@ -30,6 +32,9 @@ export function createAuth(db: Database, config: AuthConfig) {
     },
     account: { encryptOAuthTokens: true, storeStateStrategy: "database" },
     user: {
+      validateUserInfo({ user }) {
+        if (user.emailVerified !== true) return { error: "email_not_verified" };
+      },
       additionalFields: {
         isAdmin: { type: "boolean", required: true, defaultValue: false, input: false },
         onboardingVersion: { type: "number", required: true, defaultValue: 0, input: false },

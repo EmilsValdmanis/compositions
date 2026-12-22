@@ -26,7 +26,6 @@ import { cardsWithTableDraft, draftPreviewForComposition } from "#/components/ga
 import {
   draftCompositionPointTotal,
   isCompleteDraftComposition,
-  jokerReclaimPointValue,
 } from "#/components/game/game-card-utils";
 import {
   spectatorCardEnter,
@@ -487,25 +486,12 @@ export function GameBoardTable({
   const additionPointTotals = visibleTableCompositions.flatMap(({ snapshot, draft }) => {
     if (!draft || (draft.additions.length === 0 && draft.reclaims.length === 0)) return [];
 
-    const previewPoints = draftCompositionPointTotal(
-      cardsWithTableDraft(snapshot, draft),
-      snapshot.type,
-    );
-    const reclaimPoints = draft.reclaims.reduce<number | null>((total, reclaim) => {
-      if (total === null) return null;
-
-      const points = jokerReclaimPointValue(
-        snapshot,
-        reclaim.jokerIndex,
-        reclaim.replacementEntry.card,
-      );
-      return points === null ? null : total + points;
-    }, 0);
-
     return [
-      previewPoints === null || reclaimPoints === null
-        ? null
-        : Math.max(0, previewPoints - snapshot.points) + reclaimPoints,
+      draftCompositionPointTotal(
+        cardsWithTableDraft(snapshot, draft),
+        snapshot.type,
+        snapshot.cards,
+      ),
     ];
   });
   const visibleDraftPointTotals = [

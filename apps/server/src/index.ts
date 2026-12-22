@@ -29,8 +29,12 @@ if (sentry)
   });
 
 function report(error: unknown) {
-  // Drizzle's message contains query arguments, including session tokens.
-  const safe = error instanceof DrizzleQueryError ? new Error("Database query failed") : error;
+  // Better Auth wraps query errors (including the session token) in an APIError.
+  const safe =
+    error instanceof DrizzleQueryError ||
+    (error instanceof Error && error.cause instanceof DrizzleQueryError)
+      ? new Error("Database query failed")
+      : error;
   console.error(safe);
   if (sentry) Sentry.captureException(safe);
 }

@@ -187,13 +187,88 @@ function runPoints(cards: Card[], candidates?: Composition[]) {
   return maxPoints || null;
 }
 
-// Caller supplies known cards and checks the length before scoring.
-export function groupPoints(cards: Card[], type?: Variant) {
-  if (type !== "run") {
-    const set = setShape(cards);
-    if (set || type === "set") return set?.points ?? null;
+// Match duplicate aces and jokers in their submitted order. Keep the actual
+// cards so an extension can distinguish new placements from old table cards.
+function orderedCards(input: Card[], order: Card[]) {
+  const remaining = input.slice();
+  return order.map((card) => {
+    const index = remaining.findIndex((other) => cardsEqual(card, other));
+    return remaining.splice(index, 1)[0]!;
+  });
+}
+
+// Unchanged table cards keep their object identity, even after sorting.
+// Only newly inserted cards and replacements count toward the opening.
+export function placedPoints(group: Composition, previous: Card[]) {
+  let total = 0;
+  for (const [i, card] of group.cards.entries()) {
+    if (previous.includes(card)) continue;
+    if (group.type === "set") total += group.points / group.cards.length;
+    else {
+      const rank = card.rank ?? group.jokerRepresentations?.[i]?.[0]?.rank;
+      if (rank === undefined) return null;
+      total += rankPointValue(rank, i === 0);
+    }
   }
-  return runPoints(cards);
+  return total;
+}
+
+// Search may choose the best legal order. A submitted play must instead
+// use the player's actual order. Only score the cards being placed.
+export function groupPoints(cards: Card[], target?: Composition) {
+  if (target?.type !== "run") {
+    const set = setShape(cards);
+    if (set) return (cards.length - (target?.cards.length ?? 0)) * rankPointValue(set.rank ?? 1);
+    if (target) return null;
+  }
+  if (!target) return runPoints(cards);
+  // Ordinary ranks have a fixed value even if an old joker shifts.
+  const fixed = (card: Card): card is Extract<Card, { rank: number }> =>
+    !card.isJoker && card.rank !== 1;
+  if (target.cards.every(fixed)) {
+    const points = runPoints(cards);
+    return points === null ? null : points - target.points;
+  }
+  const extra = cards.slice(target.cards.length);
+  if (extra.every(fixed))
+    return runPoints(cards)
+      ? extra.reduce((sum, card) => sum + rankPointValue(card.rank), 0)
+      : null;
+
+  return bestExtension(cards, target.cards);
+}
+
+// An extension may arrive in two batches, one at each edge. Score the
+// insertions that are actually possible without rearranging the old jokers.
+function bestExtension(cards: Card[], previous: Card[]) {
+  const variants: Composition[] = [];
+  if (!runPoints(cards, variants)) return null;
+  let best = 0;
+  let limit = 0;
+  for (const variant of variants) {
+    variant.cards = orderedCards(cards, variant.cards);
+    limit = Math.max(limit, placedPoints(variant, previous)!);
+  }
+  function insert(base: Card[], additions: Card[], then: Card[]) {
+    for (let at = base.length; at >= 0; at--) {
+      const result = asRun(base.toSpliced(at, 0, ...additions), false);
+      if (!result) continue;
+      if (then.length) insert(result.cards, then, []);
+      else best = Math.max(best, placedPoints(result, previous) ?? 0);
+      if (best === limit) return;
+    }
+  }
+  for (const variant of variants) {
+    const added = variant.cards.filter((card) => !previous.includes(card));
+    for (const order of [added, added.toReversed()]) {
+      for (let i = 0; i < order.length; i++) {
+        insert(previous, order.slice(i), order.slice(0, i));
+        if (best === limit) return best;
+      }
+      if (added.length === 1) break;
+    }
+  }
+  return best || null;
 }
 
 function asRun(cards: Card[], requireOrder: boolean): Composition | null {
@@ -219,6 +294,14 @@ function asRun(cards: Card[], requireOrder: boolean): Composition | null {
     }
     return chosen;
   }
+  // Check exact placements before a tie between other possible orders.
+  const exact = candidates.find((candidate) =>
+    cards.every((card, i) => cardsEqual(card, candidate.cards[i]!)),
+  );
+  if (exact) {
+    exact.cards = cards;
+    return exact;
+  }
   const result = best(cards) ?? best(cards.toReversed());
   if (!result)
     return requireOrder ? null : { type: "run", cards, points: maxPoints, complete: false };
@@ -226,7 +309,7 @@ function asRun(cards: Card[], requireOrder: boolean): Composition | null {
     if (requireOrder) return null;
     delete result.jokerRepresentations;
   }
-  result.points = maxPoints;
+  result.cards = orderedCards(cards, result.cards);
   return result;
 }
 
@@ -247,27 +330,18 @@ export function isCompleteDraftComposition(cards: Card[], type?: Variant) {
   return compose(cards, type)?.complete ?? false;
 }
 
-export function draftCompositionPointTotal(cards: Partial<Card>[], type?: Variant) {
+export function draftCompositionPointTotal(
+  cards: Partial<Card>[],
+  type?: Variant,
+  previous?: Card[],
+) {
   if (!cards.every(validCard) || cards.every((card) => card.isJoker)) return null;
   const result = compose(cards, type);
-  if (result) return result.points;
+  if (result) return previous ? placedPoints(result, previous) : result.points;
   if (cards.some((card) => card.isJoker)) return null;
-  return cards.reduce((sum, card) => sum + rankPointValue(card.rank ?? 0), 0);
-}
-
-export function jokerReclaimPointValue(
-  composition: Composition,
-  jokerIndex: number,
-  replacement: Card,
-) {
-  if (!composition.cards[jokerIndex]?.isJoker || replacement.rank === undefined) return null;
-  const next = composition.cards[jokerIndex + 1];
-  const nextRank = next?.isJoker
-    ? composition.jokerRepresentations?.[jokerIndex + 1]?.[0]?.rank
-    : next?.rank;
-  return rankPointValue(
-    replacement.rank,
-    composition.type === "run" && jokerIndex === 0 && nextRank === 2,
+  return cards.reduce(
+    (sum, card) => (previous?.includes(card) ? sum : sum + rankPointValue(card.rank ?? 0)),
+    0,
   );
 }
 

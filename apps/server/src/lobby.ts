@@ -108,7 +108,11 @@ export class Lobby {
           await this.rooms.run(existing.code, async (room) => {
             const next = trackTime(room, this.audience.online, Date.now());
             try {
-              if (room.match) await this.rooms.save(next);
+              if (room.match) {
+                // Disconnection is final even when the clock checkpoint fails.
+                this.rooms.updateLocal(next);
+                await this.rooms.save(next);
+              }
             } finally {
               this.audience.announce(next);
             }
@@ -126,7 +130,7 @@ export class Lobby {
       const { seat } = player;
       switch (cmd.type) {
         case "create_room": {
-          if (!this.limits.allow("create_room", seat.sessionId))
+          if (!this.limits.allow("create_room", peer.userId))
             throw new ClientError("rate_limit_exceeded");
           if (this.rooms.forUser(peer.userId)) throw new ClientError("already_in_room");
           const room = newRoom(this.rooms.generateCode(), seat);
@@ -136,7 +140,7 @@ export class Lobby {
           return;
         }
         case "join_room":
-          if (!this.limits.allow("join_room", seat.sessionId))
+          if (!this.limits.allow("join_room", peer.userId))
             throw new ClientError("rate_limit_exceeded");
           return this.enter(peer, seat, cmd.data.roomCode);
         case "send_friend_request":
@@ -172,7 +176,7 @@ export class Lobby {
       const now = Date.now();
       const { room, report } = transition(previous, seat, cmd, this.audience.online, now);
       if (cmd.type === "send_emote") {
-        this.rooms.emote(room);
+        this.rooms.updateLocal(room);
         this.audience.announce(room);
         return;
       }

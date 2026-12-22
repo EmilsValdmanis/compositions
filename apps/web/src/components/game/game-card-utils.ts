@@ -23,5 +23,4 @@ export {
   draftCompositionPointTotal,
   isCompleteDraftComposition,
   isValidDraftComposition,
-  jokerReclaimPointValue,
 } from "@compositions/game";

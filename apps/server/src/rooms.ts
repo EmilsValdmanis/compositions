@@ -82,7 +82,8 @@ export class Rooms {
     for (const p of remaining(room)) this.seats.set(p.userId, code);
   }
 
-  emote(room: Room) {
+  // Only transient presence and emotes may change without a new revision.
+  updateLocal(room: Room) {
     const entry = this.entries.get(room.code)!;
     entry.room = room;
   }

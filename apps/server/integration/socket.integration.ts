@@ -355,7 +355,7 @@ it("keeps spectators out of hands, shows public drafts, records an abort and end
 });
 
 it("handles emotes, leaving the last seat, invalid messages and room limits", async () => {
-  const { client } = await player("Host");
+  const { client, cookie } = await player("Host");
   client.socket.send("{");
   expect((await client.next("error")).code).toBe("invalid_data");
   client.socket.send(
@@ -391,6 +391,12 @@ it("handles emotes, leaving the last seat, invalid messages and room limits", as
   expect((await client.next("error")).code).toBe("rate_limit_exceeded");
   client.socket.send(new Uint8Array([0]));
   expect((await client.closed).code).toBe(1003);
+  const reconnected = await open(cookie);
+  await reconnected.connect();
+  reconnected.send({ type: "join_room", data: { roomCode: room.code } });
+  reconnected.send({ type: "create_room", data: {} });
+  for (const action of ["join_room", "create_room"])
+    expect(await reconnected.next("error")).toMatchObject({ action, code: "rate_limit_exceeded" });
 });
 
 it("ends a spectator's access on stop and on removal by their friend", async () => {

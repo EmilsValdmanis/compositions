@@ -64,7 +64,7 @@ it("starts a Google authorization flow with state and PKCE without following the
   expect((await request("/api/auth/sign-up/email", "", "POST")).status).toBe(404);
 });
 
-it("completes OAuth, reuses the linked account and preserves onboarding", async () => {
+it("requires a verified Google email and preserves onboarding on subsequent sign-ins", async () => {
   // Only the two external provider calls are test doubles. Exercise the real
   // callback, state cookie, account transaction and signed session end to end.
   const provider = (await auth.$context).socialProviders.find((p) => p.id === "google")!;
@@ -72,16 +72,17 @@ it("completes OAuth, reuses the linked account and preserves onboarding", async 
   using exchange = spyOn(provider, "validateAuthorizationCode").mockResolvedValue({
     accessToken: "test-provider-token",
   });
-  using profile = spyOn(provider, "getUserInfo").mockResolvedValue({
-    user: { name: "Anna", email, emailVerified: true },
+  let emailVerified = false;
+  using profile = spyOn(provider, "getUserInfo").mockImplementation(async () => ({
+    user: { name: "Anna", email, emailVerified },
     data: { sub: "local-google-account" },
-  });
+  }));
   const cookies = (response: Response) =>
     response.headers
       .getSetCookie()
       .map((c) => c.split(";", 1)[0])
       .join("; ");
-  async function loginWithGoogle() {
+  async function callbackWithGoogle() {
     const start = await request("/auth/google?returnTo=%2Flv");
     const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
     const callback = await request(
@@ -89,19 +90,29 @@ it("completes OAuth, reuses the linked account and preserves onboarding", async 
       cookies(start),
     );
     expect(callback.status).toBe(302);
+    return callback;
+  }
+  async function loginWithGoogle() {
+    const callback = await callbackWithGoogle();
     expect(callback.headers.get("location")).toBe(config.FRONTEND_URL + "/lv");
     const cookie = cookies(callback);
     const session = authSessionSchema.parse(await (await request("/auth/session", cookie)).json());
     expect(session?.user).toMatchObject({ name: "Anna", email, isAdmin: false });
     return { cookie, user: session!.user };
   }
+  const denied = await callbackWithGoogle();
+  expect(denied.headers.get("location")).toContain("email_not_verified");
+  expect(cookies(denied)).not.toContain("session_token=");
+  emailVerified = true;
   const first = await loginWithGoogle();
   expect(first.user.onboardingVersion).toBe(0);
   expect((await request("/auth/onboarding/complete", first.cookie, "POST")).status).toBe(204);
   const second = await loginWithGoogle();
   expect(second.user).toMatchObject({ id: first.user.id, onboardingVersion: 1 });
-  expect(exchange).toHaveBeenCalledTimes(2);
-  expect(profile).toHaveBeenCalledTimes(2);
+  emailVerified = false;
+  expect((await callbackWithGoogle()).headers.get("location")).toContain("email_not_verified");
+  expect(exchange).toHaveBeenCalledTimes(4);
+  expect(profile).toHaveBeenCalledTimes(4);
 });
 
 it("requires a signed cookie, enforces origins, persists onboarding and revokes sessions on logout", async () => {

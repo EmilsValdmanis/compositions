@@ -76,6 +76,7 @@ function Harness({ children }: { children?: ReactNode }) {
       <p data-testid="last-error-id">{state.lastErrorId}</p>
       <p data-testid="last-error-code">{state.lastErrorCode}</p>
       <p data-testid="completed-game-phase">{state.completedGame?.room.phase}</p>
+      <p data-testid="room-code">{state.room?.code}</p>
       <p data-testid="is-spectating">{String(state.isSpectating)}</p>
       <p data-testid="social-user-id">{state.social.userId}</p>
       <p data-testid="social-notification-count">
@@ -610,7 +611,7 @@ describe("GameWebSocketProvider", () => {
     expect(screen.getByTestId("social-notification-count").textContent).toBe("0");
   });
 
-  it("tracks spectator game state and clears it when watching ends", async () => {
+  it("clears spectator mode on reconnect, joining a lobby or stopping", async () => {
     render(
       <GameWebSocketProvider>
         <Harness />
@@ -620,33 +621,57 @@ describe("GameWebSocketProvider", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Connect" })));
     await waitFor(() => expect(sockets).toHaveLength(1));
     await act(async () => sockets[0]!.open());
-    await act(async () => {
-      sockets[0]!.message({
-        type: "game_state",
-        data: {
-          spectating: true,
-          room: {
-            code: "WATCH1",
-            hostPlayerId: "player-1",
-            phase: "in_progress",
-            players: [],
-            spectatorCount: 1,
+    const watch = () =>
+      act(async () => {
+        sockets[0]!.message({
+          type: "game_state",
+          data: {
+            spectating: true,
+            room: {
+              code: "WATCH1",
+              hostPlayerId: "player-1",
+              phase: "in_progress",
+              players: [],
+              spectatorCount: 1,
+            },
+            game: {
+              phase: 1,
+              round: 1,
+              dealerIndex: 0,
+              roundWinnerIndex: -1,
+              turn: { number: 1, playerIndex: 0, hasDrawn: false, mustUseDiscardDraw: false },
+              hand: [],
+              players: [],
+              drawPileCount: 80,
+              discardPile: [],
+              activeCompositions: [],
+            },
           },
-          game: {
-            phase: 1,
-            round: 1,
-            dealerIndex: 0,
-            roundWinnerIndex: -1,
-            turn: { number: 1, playerIndex: 0, hasDrawn: false, mustUseDiscardDraw: false },
-            hand: [],
-            players: [],
-            drawPileCount: 80,
-            discardPile: [],
-            activeCompositions: [],
-          },
-        },
+        });
       });
-    });
+    await watch();
+    const room = screen.getByTestId("room-code");
+    expect(room.textContent).toBe("WATCH1");
+    await act(async () =>
+      sockets[0]!.message({
+        type: "connected",
+        data: { sessionId: "new-session", playerId: "me" },
+      }),
+    );
+    expect(room.textContent).toBe("");
+    expect(screen.getByTestId("is-spectating").textContent).toBe("false");
+
+    await watch();
+    await act(async () =>
+      sockets[0]!.message({
+        type: "room_state",
+        data: { room: { code: "INVITE", hostPlayerId: "player-2", phase: "lobby", players: [] } },
+      }),
+    );
+    expect(room.textContent).toBe("INVITE");
+    expect(screen.getByTestId("is-spectating").textContent).toBe("false");
+
+    await watch();
     expect(screen.getByTestId("is-spectating").textContent).toBe("true");
 
     await act(async () => sockets[0]!.message({ type: "spectating_ended", data: {} }));

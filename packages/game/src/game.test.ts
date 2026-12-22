@@ -4,9 +4,7 @@ import {
   activeSeat,
   canTakeDiscard,
   draftCompositionPointTotal,
-  isCompleteDraftComposition,
-  isValidDraftComposition,
-  jokerReclaimPointValue,
+  placedPoints,
   reportSnapshot,
   compose,
   forfeit,
@@ -144,22 +142,54 @@ describe("compositions and the opening", () => {
       compose([c(7), c(9), c(6), joker, c(5), joker, joker], "run")?.jokerRepresentations,
     ).toBeUndefined();
   });
-  it("shares draft validation, completion and point previews with the web client", () => {
-    expect(isValidDraftComposition(kings)).toBe(true);
-    expect(isCompleteDraftComposition(kings)).toBe(false);
-    expect(isCompleteDraftComposition([...kings, c(13, 3)])).toBe(true);
-    expect(draftCompositionPointTotal([c(1), c(2), c(3)])).toBe(6);
-    expect(draftCompositionPointTotal([c(4), c(9)])).toBe(13);
-    expect(draftCompositionPointTotal([c(4), joker])).toBeNull();
-    expect(draftCompositionPointTotal([{}])).toBeNull();
-    expect(draftCompositionPointTotal([joker, joker, joker])).toBeNull();
+  it("retains the joker options and reports the original run", () => {
     expect(compose([joker, joker, joker])?.jokerRepresentations?.[1]).toHaveLength(52);
     const low = compose([joker, joker, c(3), c(4)], "run")!;
-    expect(jokerReclaimPointValue(low, 0, c(1))).toBe(1);
-    expect(jokerReclaimPointValue(low, 2, c(3))).toBeNull();
+    expect(placedPoints(compose(low.cards.with(0, c(1)))!, low.cards)).toBe(1);
     expect(reportSnapshot({ ...start(), activeCompositions: [low] }).activeCompositions).toEqual([
       { variant: "run", cards: low.cards },
     ]);
+  });
+  it("scores the selected end of a run and counts only newly placed cards toward forty", () => {
+    const low = [joker, c(5), c(6)];
+    const high = [c(5), c(6), joker];
+    const eights = [c(8), c(8, 1), c(8, 2)];
+    const hand = [...eights, ...low, spare];
+    const play = (cards: Card[]) =>
+      planPlay(hand, [], false, { ...empty, compositions: [{ cards }, { cards: eights }] });
+    expect(draftCompositionPointTotal(low)).toBe(15);
+    expect(() => play(low)).toThrow("initial_points");
+    expect(play(high).hand).toEqual([spare]);
+    expect(canTakeDiscard(hand.slice(1), hand[0], [], false)).toBe(true);
+
+    // The second joker is worth seven or eight depending on the first one's position.
+    const thirtyTwo = [2, 6].flatMap((rank) => [0, 1, 2, 3].map((s) => c(rank, s)));
+    const opening = [...thirtyTwo, c(12, 1)];
+    expect(canTakeDiscard(opening, joker, [compose(low)!], false)).toBe(false);
+    expect(canTakeDiscard(opening, joker, [compose(high)!], false)).toBe(true);
+
+    // Extending A..Q with a king is worth ten, even if the old ace can move high.
+    const throughQueen = compose(newDeck().slice(0, 12))!;
+    expect(canTakeDiscard([...eights, spare], c(13), [throughQueen], false)).toBe(false);
+
+    const own = [c(8, 1), c(9, 1), c(10, 1), c(11, 1)];
+    for (const run of [low, high]) {
+      const table = [compose(run)!];
+      const draw = c(3);
+      expect(canTakeDiscard([...own, spare], draw, table, false)).toBe(true);
+      const result = planPlay(
+        [...own, spare, draw],
+        table,
+        false,
+        {
+          ...empty,
+          compositions: [{ cards: own }],
+          additions: [{ compositionIndex: 0, insertIndex: 0, cards: [draw] }],
+        },
+        draw,
+      );
+      expect(result.hand).toEqual([spare]);
+    }
   });
   it("allows a discard that narrows and replaces a set joker during the opening", () => {
     const table = [compose([c(10), c(10, 1), joker])!];

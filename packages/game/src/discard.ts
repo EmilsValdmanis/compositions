@@ -3,7 +3,7 @@ import {
   compose,
   groupPoints,
   joker,
-  jokerReclaimPointValue,
+  placedPoints,
   minimumOpeningPoints,
   type Card,
   type Composition,
@@ -45,8 +45,8 @@ function candidates(cards: Card[], available: number) {
           for (let bits = mask; bits && group.length <= max; bits &= bits - 1)
             group.push(cards[31 - Math.clz32(bits & -bits)]!);
           if (group.length >= 3 && group.length <= max) {
-            const next = groupPoints(group, target?.type);
-            if (next !== null && accept(mask, next - (target?.points ?? 0))) return true;
+            const score = groupPoints(group, target);
+            if (score !== null && accept(mask, score)) return true;
           }
         }
         if (!subset) return false;
@@ -115,8 +115,7 @@ function canPlay(
   if (groups.size === 1 && !table.length) return false;
 
   // Once an own group exists, only the best score per used subset matters.
-  // At most 2^13 subsets are reachable. Total points fit in Int16, even
-  // when a change to the value of a table joker subtracts points.
+  // At most 2^13 subsets are reachable. Total points fit in Int16.
   const unseen = -32768;
   const best = new Int16Array(1 << cards.length).fill(unseen);
   const reachable: number[] = [];
@@ -146,7 +145,6 @@ function canPlay(
     let before: Int16Array | undefined;
     if (
       visit(target, 0, (mask, score) => {
-        if (score <= 0 && !(mask & required)) return false;
         before ??= best.slice();
         return combine(before, count, mask, score);
       })
@@ -163,7 +161,9 @@ export function canTakeDiscard(
   opened: boolean,
 ): boolean {
   if (!discard) return false;
-  const cards = [...hand, discard];
+  const cards = [...hand, discard].map((card) =>
+    card.isJoker || card.rank === 1 ? { ...card } : card,
+  );
   const required = 1 << hand.length;
   // A swap replaces exactly one hand slot. Track its origin so it cannot
   // become the only opening composition made from cards already in hand.
@@ -208,9 +208,8 @@ export function canTakeDiscard(
         const index = Number(key);
         const next = reclaim(group, index, replacement);
         if (!next) continue;
-        const gained =
-          group.points - target.points + jokerReclaimPointValue(group, index, replacement)!;
-        cards[slot] = joker;
+        const gained = placedPoints(next, target.cards)!;
+        cards[slot] = { ...joker };
         if (search(active.with(i, next), synthetic | (1 << slot), used, points + gained, i))
           return true;
         cards[slot] = replacement;

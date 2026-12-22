@@ -90,6 +90,7 @@ export function reduceIncomingMessage(current: LobbyState, event: GameEvent): Lo
         connectionStatus: "connected",
         sessionId: data?.sessionId ?? current.sessionId,
         playerId: data?.playerId ?? current.playerId,
+        ...(current.isSpectating && { room: null, game: null }),
         isSpectating: false,
       });
     case "room_state": {
@@ -102,6 +103,7 @@ export function reduceIncomingMessage(current: LobbyState, event: GameEvent): Lo
       return clearError(current, {
         room,
         game: room?.phase === "lobby" ? null : current.game,
+        isSpectating: current.isSpectating && room?.phase !== "lobby",
         completedGame,
       });
     }
@@ -118,6 +120,7 @@ export function reduceIncomingMessage(current: LobbyState, event: GameEvent): Lo
               : current.completedGame,
       });
     case "spectating_ended":
+      if (!current.isSpectating) return current;
       return clearError(current, {
         room: null,
         game: null,
