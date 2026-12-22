@@ -219,6 +219,14 @@ it("handles emotes, leaving the last seat, invalid messages and room limits", as
   const { client } = await player("Host");
   client.socket.send("{");
   expect((await client.next("error")).code).toBe("invalid_data");
+  client.socket.send(
+    JSON.stringify({ type: "draw", requestId: "malformed", data: { source: "other" } }),
+  );
+  expect(await client.next("error")).toMatchObject({
+    action: "draw",
+    requestId: "malformed",
+    code: "unknown_draw_source",
+  });
   client.send({ type: "create_room", data: {} });
   const { room } = await client.next("room_state");
   client.send({ type: "send_emote", data: { emoji: "👋" } });

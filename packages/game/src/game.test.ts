@@ -1,3 +1,4 @@
+import { pickups } from "../pickup-fixtures";
 import { describe, expect, it } from "bun:test";
 import {
   activeSeat,
@@ -253,6 +254,11 @@ describe("compositions and the opening", () => {
 });
 
 describe("draw, play, discard", () => {
+  for (const [name, hand, discard, table, opened, allowed] of pickups) {
+    it("checks the pickup for " + name, () => {
+      expect(canTakeDiscard([...hand], discard, [...table], opened)).toBe(allowed);
+    });
+  }
   it("enforces turns, draw order and the actual discard pickup on every submit", () => {
     const state = start();
     state.players[1]!.hand = [...kings, spare, c(9)];

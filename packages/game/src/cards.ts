@@ -75,7 +75,7 @@ function validCard(card: Partial<Card>): card is Card {
   );
 }
 
-function asSet(cards: Card[]): Composition | null {
+function setShape(cards: Card[]) {
   if (cards.length > 4) return null;
   let rank: number | undefined;
   let mask = 0;
@@ -90,10 +90,17 @@ function asSet(cards: Card[]): Composition | null {
     if (rank !== card.rank || mask & bit) return null;
     mask |= bit;
   }
+  return { rank, mask, wild, points: cards.length * rankPointValue(rank ?? 1) };
+}
+
+function asSet(cards: Card[]): Composition | null {
+  const shape = setShape(cards);
+  if (!shape) return null;
+  const { rank, mask, wild, points } = shape;
   const set: Composition = {
     type: "set",
     cards,
-    points: cards.length * rankPointValue(rank ?? 1),
+    points,
     complete: !wild && cards.length === 4,
   };
   if (wild) {
@@ -108,9 +115,16 @@ function asSet(cards: Card[]): Composition | null {
   return set;
 }
 
+// Prefix sums let the search score a possible run without constructing
+// cards or joker representations. The 14th position is a high ace.
+const runTotals = new Uint8Array(15);
+for (let position = 1; position <= 14; position++)
+  runTotals[position] =
+    runTotals[position - 1]! + rankPointValue(position === 14 ? 1 : position, position === 1);
+
 // Ranks 1 and 14 represent the two possible positions of an ace. Try high first,
 // then low. The order submitted by the player disambiguates boundary jokers.
-function asRun(cards: Card[], requireOrder: boolean): Composition | null {
+function runPoints(cards: Card[], candidates?: Composition[]) {
   const length = cards.length;
   let suit: number | undefined;
   let aces = 0;
@@ -133,7 +147,6 @@ function asRun(cards: Card[], requireOrder: boolean): Composition | null {
   }
 
   let maxPoints = 0;
-  const candidates: Composition[] = [];
   for (const aceMask of aces === 0
     ? [0]
     : aces === 1
@@ -141,18 +154,20 @@ function asRun(cards: Card[], requireOrder: boolean): Composition | null {
       : [(1 << 14) | (1 << 1)]) {
     const ranks = mask | aceMask;
     const window = (1 << length) - 1;
-    for (let start = 1; start <= 15 - length; start++) {
+    const lastStart = wild === length ? 1 : 15 - length;
+    for (let start = 1; start <= lastStart; start++) {
       if ((ranks & (window << start)) !== ranks) continue;
+      // An explicitly typed all-joker run starts A,2,3,... with the ace worth ten.
+      const points =
+        runTotals[start + length - 1]! - runTotals[start - 1]! + (wild === length ? 9 : 0);
+      maxPoints = Math.max(maxPoints, points);
+      if (!candidates) continue;
       const ordered: Card[] = [];
       const replacements: Record<number, Card[]> = {};
-      // Only explicitly typed runs may contain just jokers. Their historical
-      // fallback is A,2,3,... with ace valued at ten (inference prefers a set).
-      let points = 0;
       for (let i = 0; i < length; i++) {
         const position = start + i;
         const rank = position === 14 ? 1 : position;
         const card = { rank, suit: suit ?? 0 };
-        points += rankPointValue(rank, position === 1 && wild !== length);
         if (ranks & (1 << position)) {
           ordered.push(card);
         } else {
@@ -160,7 +175,6 @@ function asRun(cards: Card[], requireOrder: boolean): Composition | null {
           replacements[i] = [card];
         }
       }
-      maxPoints = Math.max(maxPoints, points);
       candidates.push({
         type: "run",
         cards: ordered,
@@ -168,10 +182,24 @@ function asRun(cards: Card[], requireOrder: boolean): Composition | null {
         complete: length === 14 && !wild,
         ...(wild ? { jokerRepresentations: replacements } : {}),
       });
-      if (wild === length) break;
     }
   }
-  if (!candidates.length) return null;
+  return maxPoints || null;
+}
+
+// Caller supplies known cards and checks the length before scoring.
+export function groupPoints(cards: Card[], type?: Variant) {
+  if (type !== "run") {
+    const set = setShape(cards);
+    if (set || type === "set") return set?.points ?? null;
+  }
+  return runPoints(cards);
+}
+
+function asRun(cards: Card[], requireOrder: boolean): Composition | null {
+  const candidates: Composition[] = [];
+  const maxPoints = runPoints(cards, candidates);
+  if (maxPoints === null) return null;
 
   // Match the existing normalization of sortable runs. Never invent a joker
   // identity when two different arrangements match equally well.
@@ -180,8 +208,9 @@ function asRun(cards: Card[], requireOrder: boolean): Composition | null {
     let matches = -1;
     for (const candidate of candidates) {
       let count = 0;
-      for (let i = 0; i < length; i++) if (cardsEqual(input[i]!, candidate.cards[i]!)) count++;
-      if (count === length) return candidate;
+      for (let i = 0; i < input.length; i++)
+        if (cardsEqual(input[i]!, candidate.cards[i]!)) count++;
+      if (count === input.length) return candidate;
       if (count === matches) return undefined;
       if (count > matches) {
         chosen = candidate;
@@ -193,7 +222,7 @@ function asRun(cards: Card[], requireOrder: boolean): Composition | null {
   const result = best(cards) ?? best(cards.toReversed());
   if (!result)
     return requireOrder ? null : { type: "run", cards, points: maxPoints, complete: false };
-  if (wild && !best(result.cards)) {
+  if (result.jokerRepresentations && !best(result.cards)) {
     if (requireOrder) return null;
     delete result.jokerRepresentations;
   }

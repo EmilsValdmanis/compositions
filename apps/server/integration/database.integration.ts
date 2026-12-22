@@ -189,6 +189,10 @@ it("counts Riga dates across the spring DST boundary with an equal preceding win
     newPlayers: 3,
   });
   expect(data.points[1]).toMatchObject({ date: "2026-03-30", inProgress: 1, returningPlayers: 2 });
+  const later = await analytics(db, { from: "2026-03-30", to: "2026-03-31" });
+  expect(later.points[0]).toEqual(data.points[1]!);
+  expect(later.points[1]).toMatchObject({ newPlayers: 0, returningPlayers: 0, activePlayers: 0 });
+  expect(later.previous.games).toBe(4);
 });
 
 it("stores the complete snapshot privately and retires reports exactly once", async () => {

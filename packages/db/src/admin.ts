@@ -99,13 +99,17 @@ export async function analytics(db: Database, { from, to }: AdminAnalyticsRange)
         from games where started_at >= ${lower} and started_at < ${upper}
       ), people as (
         select distinct day,r.user_id from selected s join game_results r on r.game_id=s.id
-      ), first_game as (
-        select r.user_id, (min(g.started_at) at time zone 'Europe/Riga')::date as day
-        from game_results r join games g on g.id=r.game_id
-        where r.user_id in (select user_id from people) group by r.user_id
+      ), first_day as (
+        -- First day in this window. A single earlier game is enough
+        -- to exclude a player from the newcomer count.
+        select user_id, min(day) as day from people group by user_id
+      ), newcomers as (
+        select f.day, count(*)::int as total from first_day f where not exists (
+          select 1 from game_results r join games g on g.id=r.game_id
+          where r.user_id=f.user_id and g.started_at < ${lower}
+        ) group by f.day
       ), players as (
-        select p.day, count(*)::int as active, count(*) filter(where f.day=p.day)::int as newcomers
-        from people p join first_game f using (user_id) group by p.day
+        select day,count(*)::int as active from people group by day
       ), reported as (
         select (created_at at time zone 'Europe/Riga')::date as day,count(*)::int as total
         from game_bug_reports where created_at >= ${lower} and created_at < ${upper} group by day
@@ -114,8 +118,8 @@ export async function analytics(db: Database, { from, to }: AdminAnalyticsRange)
         from game_bug_reports where completed_at >= ${lower} and completed_at < ${upper} group by day
       )
       select c.day::text as date,count(s.id)::int as games,
-        coalesce(p.active,0) as "activePlayers",coalesce(p.newcomers,0) as "newPlayers",
-        coalesce(p.active-p.newcomers,0) as "returningPlayers",
+        coalesce(p.active,0) as "activePlayers",coalesce(n.total,0) as "newPlayers",
+        coalesce(p.active,0)-coalesce(n.total,0) as "returningPlayers",
         count(*) filter(where s.status='completed')::int as completed,
         count(*) filter(where s.status='forfeit')::int as forfeit,
         count(*) filter(where s.status='mutual_end')::int as "mutualEnd",
@@ -124,8 +128,10 @@ export async function analytics(db: Database, { from, to }: AdminAnalyticsRange)
         count(*) filter(where s.status='in_progress')::int as "inProgress",
         coalesce(b.total,0) as "bugReports", coalesce(r.total,0) as "bugsResolved"
       from calendar c left join selected s using (day) left join players p using (day)
-      left join reported b using (day) left join resolved r using (day)
-      group by c.day,p.active,p.newcomers,b.total,r.total order by c.day
+      left join newcomers n using (day)
+      left join reported b using (day)
+      left join resolved r using (day)
+      group by c.day,p.active,n.total,b.total,r.total order by c.day
     `),
   ]);
   return adminAnalyticsSchema.parse({ from, to, current, previous, points });

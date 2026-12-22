@@ -74,7 +74,7 @@ export type Command = {
 export type SocialCommand = Extract<Command, { type: keyof typeof social }>;
 const envelope = z.object({
   type: z.string().max(64),
-  data: z.unknown(),
+  data: z.unknown().optional(),
   requestId: z.string().max(128).optional(),
 });
 export class ClientError extends Error {
@@ -86,6 +86,31 @@ export class ClientError extends Error {
   }
 }
 
+// Keep the game-specific errors used by the localized client. Other schema
+// failures (including malformed envelopes) have one generic response.
+function invalidCommand(type: string, path: PropertyKey[]) {
+  if (path.includes("card") || path.includes("replacementCard") || path.includes("cards"))
+    return "invalid_card";
+  if (type === "draft_update") return "invalid_draft";
+  switch (path[0]) {
+    case "gameMode":
+      return "invalid_game_mode";
+    case "order":
+    case "dealerIndex":
+      return "invalid_dealing_order";
+    case "cutSize":
+      return "invalid_cut_size";
+    case "dealType":
+      return "invalid_dealing_type";
+    case "source":
+      return "unknown_draw_source";
+    case "kind":
+      return "unknown_end_request";
+    default:
+      return "invalid_data";
+  }
+}
+
 export function parseCommand(value: unknown): Command {
   const message = envelope.safeParse(value);
   if (!message.success) throw new ClientError("invalid_data");
@@ -93,7 +118,7 @@ export function parseCommand(value: unknown): Command {
   if (!Object.hasOwn(commands, type)) throw new ClientError("unknown_message_type");
   if (data === undefined) throw new ClientError("missing_data");
   const result = commands[type as CommandName].safeParse(data);
-  if (!result.success) throw new ClientError("invalid_data");
+  if (!result.success) throw new ClientError(invalidCommand(type, result.error.issues[0]!.path));
   // The key selected the parser. TypeScript loses that correlation on indexed access.
   return { type, data: result.data, requestId } as Command;
 }

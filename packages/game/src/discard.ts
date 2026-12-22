@@ -1,6 +1,7 @@
 import {
   cardsEqual,
   compose,
+  groupPoints,
   joker,
   jokerReclaimPointValue,
   minimumOpeningPoints,
@@ -9,72 +10,67 @@ import {
 } from "./cards";
 import { reclaim } from "./table";
 
-type Candidate = { mask: number; points: number; target: number; own: boolean };
+type Visit = (mask: number, points: number) => boolean;
 
-// A hand has at most 13 slots after drawing. Generate only subsets that share a
-// rank or a suit. Slot masks keep duplicate cards from the two decks distinct.
-function visitCandidates(
-  cards: Card[],
-  table: Composition[],
-  required: number,
-  synthetic: number,
-  spent: number,
-  visit: (move: Candidate) => boolean,
-) {
-  const available = ((1 << cards.length) - 1) & ~spent;
+// Slot masks distinguish physical copies from the two decks. Only cards of
+// the same rank or suit can join a particular group.
+function candidates(cards: Card[], available: number) {
   let wild = 0;
-  const rankMasks = new Int32Array(14);
-  const suitMasks = new Int32Array(4);
+  const ranks = new Int32Array(14);
+  const suits = new Int32Array(4);
   for (const [i, card] of cards.entries()) {
-    if (spent & (1 << i)) continue;
-    if (card.isJoker) wild |= 1 << i;
+    const bit = 1 << i;
+    if (!(available & bit)) continue;
+    if (card.isJoker) wild |= bit;
     else {
-      rankMasks[card.rank] = rankMasks[card.rank]! | (1 << i);
-      suitMasks[card.suit] = suitMasks[card.suit]! | (1 << i);
+      ranks[card.rank] = ranks[card.rank]! | bit;
+      suits[card.suit] = suits[card.suit]! | bit;
     }
   }
 
-  function collect(pool: number, target?: Composition, index = -1) {
-    if ((required & pool) !== required) return false;
-    const free = pool ^ required;
-    let subset = 0;
-    do {
-      const mask = subset | required;
-      subset = (subset - free) & free;
-      if (!mask || mask === available) continue;
-      if (!target) {
-        const twoOrMore = mask & (mask - 1);
-        if (!(twoOrMore & (twoOrMore - 1))) continue;
+  return function visit(target: Composition | undefined, required: number, accept: Visit) {
+    const group = target ? target.cards.slice() : [];
+    const size = group.length;
+    const max = target?.type === "set" ? 4 : 14;
+    if (size >= max) return false;
+
+    function collect(pool: number) {
+      if ((pool & required) !== required) return false;
+      const free = pool ^ required;
+      // Try larger groups first, which often open immediately.
+      for (let subset = free; ; subset = (subset - 1) & free) {
+        const mask = subset | required;
+        if (mask && mask !== available) {
+          group.length = size;
+          for (let bits = mask; bits && group.length <= max; bits &= bits - 1)
+            group.push(cards[31 - Math.clz32(bits & -bits)]!);
+          if (group.length >= 3 && group.length <= max) {
+            const next = groupPoints(group, target?.type);
+            if (next !== null && accept(mask, next - (target?.points ?? 0))) return true;
+          }
+        }
+        if (!subset) return false;
       }
-      const group: Card[] = target ? target.cards.slice() : [];
-      for (let bits = mask; bits; bits &= bits - 1)
-        group.push(cards[31 - Math.clz32(bits & -bits)]!);
-      const next = compose(group, target?.type);
-      if (!next) continue;
-      if (
-        visit({
-          mask,
-          points: next.points - (target?.points ?? 0),
-          target: index,
-          own: !target && !(mask & synthetic),
-        })
-      )
-        return true;
-    } while (subset);
+    }
+
+    if (target) {
+      const natural = target.cards.find((card) => !card.isJoker);
+      if (natural)
+        return collect(
+          (target.type === "set" ? ranks[natural.rank]! : suits[natural.suit]!) | wild,
+        );
+      // A set of three jokers can only accept one more card.
+      if (target.type === "set") {
+        for (let bits = available; bits; bits &= bits - 1) if (collect(bits & -bits)) return true;
+        return false;
+      }
+    }
+    const pools = new Set<number>([wild]);
+    if (!target) for (const mask of ranks) if (mask) pools.add(mask | wild);
+    for (const mask of suits) if (mask) pools.add(mask | wild);
+    for (const pool of pools) if (collect(pool)) return true;
     return false;
-  }
-  for (const [i, target] of table.entries()) {
-    const natural = target.cards.find((card) => !card.isJoker);
-    const pool = !natural
-      ? available
-      : (target.type === "set" ? rankMasks[natural.rank]! : suitMasks[natural.suit]!) | wild;
-    if (collect(pool, target, i)) return true;
-  }
-  const pools = new Set<number>([wild]);
-  for (const mask of rankMasks) if (mask) pools.add(mask | wild);
-  for (const mask of suitMasks) if (mask) pools.add(mask | wild);
-  for (const pool of pools) if (collect(pool)) return true;
-  return false;
+  };
 }
 
 function canPlay(
@@ -86,50 +82,78 @@ function canPlay(
   spent: number,
   points: number,
 ) {
-  if (opened && !required) return true;
-  const all = (1 << cards.length) - 1;
-  // Most allowed pickups can be decided by a single group. Only keep
-  // candidates for the multi-group search when one group is not enough.
-  const first: Candidate[] = [];
+  const available = ((1 << cards.length) - 1) & ~spent;
+  const visit = candidates(cards, available);
+  if (opened) {
+    const any = () => true;
+    return (
+      !required ||
+      table.some((group) => visit(group, required, any)) ||
+      visit(undefined, required, any)
+    );
+  }
+
+  // Seed the search with exactly one group made from the original hand.
+  // Reclaims can never create one if none is possible now.
+  const groups = new Map<number, number>();
+  const enough = (mask: number, total: number) =>
+    (mask & required) === required && total >= minimumOpeningPoints;
+  let hasOwn = false;
+  let hasPickup = !required;
   if (
-    visitCandidates(cards, table, required, synthetic, spent, (play) => {
-      if (opened || (play.own && points + play.points >= minimumOpeningPoints)) return true;
-      first.push(play);
-      return false;
+    visit(undefined, 0, (mask, score) => {
+      groups.set(mask, score);
+      if (mask & required) hasPickup = true;
+      if (mask & synthetic) return false;
+      hasOwn = true;
+      return enough(mask, points + score);
     })
   )
     return true;
-  if (opened || !first.length) return false;
-  const usedTargets = new Set<number>();
-  // Other groups cannot spend the picked-up card a second time.
-  const support = required ? [] : first;
-  if (required)
-    visitCandidates(cards, table, 0, synthetic, spent | required, (play) => {
-      support.push(play);
-      return false;
-    });
-  // All additions to the same composition can be combined in a single move.
-  // Reserve one slot for the final discard even if that card is a reclaimed joker.
-  function accepts(
-    play: Candidate,
-    used: number,
-    total: number,
-    own: boolean,
-    from: number,
-  ): boolean {
-    if (used & play.mask || (used | play.mask) === all) return false;
-    if (usedTargets.has(play.target)) return false;
-    const next = total + play.points;
-    const hasOwn = own || play.own;
-    if (hasOwn && next >= minimumOpeningPoints) return true;
-    if (play.target >= 0) usedTargets.add(play.target);
-    for (let i = from; i < support.length; i++) {
-      if (accepts(support[i]!, used | play.mask, next, hasOwn, i + 1)) return true;
+  if (!hasOwn) return "no_opening";
+  if (!hasPickup && !table.some((group) => visit(group, required, () => true))) return false;
+  if (groups.size === 1 && !table.length) return false;
+
+  // Once an own group exists, only the best score per used subset matters.
+  // At most 2^13 subsets are reachable. Total points fit in Int16, even
+  // when a change to the value of a table joker subtracts points.
+  const unseen = -32768;
+  const best = new Int16Array(1 << cards.length).fill(unseen);
+  const reachable: number[] = [];
+  for (const [mask, score] of groups) {
+    if (mask & synthetic) continue;
+    best[mask] = points + score;
+    reachable.push(mask);
+  }
+
+  function combine(scores: Int16Array, count: number, mask: number, score: number) {
+    for (let i = 0; i < count; i++) {
+      const used = reachable[i]!;
+      if (used & mask || (used | mask) === available) continue;
+      const next = used | mask;
+      const total = scores[used]! + score;
+      if (enough(next, total)) return true;
+      if (best[next] === unseen) reachable.push(next);
+      if (total > best[next]!) best[next] = total;
     }
-    usedTargets.delete(play.target);
     return false;
   }
-  return first.some((play, i) => accepts(play, spent, points, false, required ? 0 : i + 1));
+  for (const [mask, score] of groups) if (combine(best, reachable.length, mask, score)) return true;
+  for (const target of table) {
+    // All additions to one table group must form a single legal update.
+    // Read the scores from before that group, so it cannot be used twice.
+    const count = reachable.length;
+    let before: Int16Array | undefined;
+    if (
+      visit(target, 0, (mask, score) => {
+        if (score <= 0 && !(mask & required)) return false;
+        before ??= best.slice();
+        return combine(before, count, mask, score);
+      })
+    )
+      return true;
+  }
+  return false;
 }
 
 export function canTakeDiscard(
@@ -150,8 +174,17 @@ export function canTakeDiscard(
     points: number,
     from: number,
   ): boolean {
-    if (canPlay(cards, active, opened, required & ~(synthetic | spent), synthetic, spent, points))
-      return true;
+    const result = canPlay(
+      cards,
+      active,
+      opened,
+      required & ~(synthetic | spent),
+      synthetic,
+      spent,
+      points,
+    );
+    if (result === "no_opening") return false;
+    if (result) return true;
     const find = (value: Card) =>
       cards.findLastIndex((card, i) => !(spent & (1 << i)) && cardsEqual(card, value));
     for (let i = from; i < active.length; i++) {
