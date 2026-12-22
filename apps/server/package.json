@@ -4,10 +4,10 @@
   "type": "module",
   "scripts": {
     "dev": "NODE_ENV=development bun --watch src/index.ts",
-    "build": "bun build src/index.ts --target=bun --outdir=dist --sourcemap=linked",
+    "build": "bun run build.ts",
     "start": "NODE_ENV=production bun dist/index.js",
     "db:migrate": "bun ../../packages/db/src/migrate.ts",
-    "build:aot": "bun compile src/index.ts --outfile=dist/compositions",
+    "build:aot": "bun run build && bun compile dist/index.js --outfile=dist/compositions",
     "start:aot": "NODE_ENV=production ./dist/compositions"
   },
   "dependencies": {

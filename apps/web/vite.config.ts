@@ -7,6 +7,7 @@ import { nitro } from "nitro/vite";
 import { sentryTanstackStart } from "@sentry/tanstackstart-react/vite";
 import { paraglideVitePlugin } from "@inlang/paraglide-js";
 
+const sentryAuthToken = process.env.SENTRY_AUTH_TOKEN;
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
@@ -39,15 +40,14 @@ const config = defineConfig({
     tailwindcss(),
     tanstackStart(),
     viteReact({ compiler: true }),
-    sentryTanstackStart({
-      org: "emils-valdmanis",
-      project: "frontend",
-      sourcemaps: {
-        disable: !process.env.SENTRY_AUTH_TOKEN,
-      },
-      telemetry: false,
-      authToken: process.env.SENTRY_AUTH_TOKEN,
-    }),
+    Boolean(sentryAuthToken || process.env.VITE_SENTRY_DSN) &&
+      sentryTanstackStart({
+        org: "emils-valdmanis",
+        project: "frontend",
+        sourcemaps: { upload: Boolean(sentryAuthToken) },
+        telemetry: false,
+        authToken: sentryAuthToken,
+      }),
   ],
 });
 
