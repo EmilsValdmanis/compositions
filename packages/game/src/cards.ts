@@ -238,36 +238,46 @@ export function groupPoints(cards: Card[], target?: Composition) {
   return bestExtension(cards, target.cards);
 }
 
-// An extension may arrive in two batches, one at each edge. Score the
-// insertions that are actually possible without rearranging the old jokers.
+// The web always appends one batch before prepending the other. Try the
+// highest scoring order first. Stop as soon as the best possible score is
+// reached or any original-hand composition (at least six points) will open.
 function bestExtension(cards: Card[], previous: Card[]) {
   const variants: Composition[] = [];
   if (!runPoints(cards, variants)) return null;
-  let best = 0;
+  let order: Card[] = [];
   let limit = 0;
   for (const variant of variants) {
     variant.cards = orderedCards(cards, variant.cards);
-    limit = Math.max(limit, placedPoints(variant, previous)!);
-  }
-  function insert(base: Card[], additions: Card[], then: Card[]) {
-    for (let at = base.length; at >= 0; at--) {
-      const result = asRun(base.toSpliced(at, 0, ...additions), false);
-      if (!result) continue;
-      if (then.length) insert(result.cards, then, []);
-      else best = Math.max(best, placedPoints(result, previous) ?? 0);
-      if (best === limit) return;
+    const points = placedPoints(variant, previous)!;
+    if (points > limit) {
+      limit = points;
+      order = variant.cards.filter((card) => !previous.includes(card));
     }
   }
-  for (const variant of variants) {
-    const added = variant.cards.filter((card) => !previous.includes(card));
-    for (const order of [added, added.toReversed()]) {
-      for (let i = 0; i < order.length; i++) {
-        insert(previous, order.slice(i), order.slice(0, i));
-        if (best === limit) return best;
+  let best = 0;
+  function search(start: number): boolean {
+    if (start < order.length) {
+      for (let i = start; i < order.length; i++) {
+        if (i !== start && cardsEqual(order[start]!, order[i]!)) continue;
+        [order[start], order[i]] = [order[i]!, order[start]!];
+        if (search(start + 1)) return true;
+        [order[start], order[i]] = [order[i]!, order[start]!];
       }
-      if (added.length === 1) break;
+      return false;
     }
+    for (let split = 0; split <= order.length; split++) {
+      const right =
+        split < order.length ? asRun([...previous, ...order.slice(split)], false) : undefined;
+      if (right === null) continue;
+      const result = split
+        ? asRun([...order.slice(0, split), ...(right?.cards ?? previous)], false)
+        : right;
+      best = Math.max(best, placedPoints(result!, previous) ?? 0);
+      if (best === limit || best >= minimumOpeningPoints - 6) return true;
+    }
+    return false;
   }
+  search(0);
   return best || null;
 }
 
@@ -294,15 +304,18 @@ function asRun(cards: Card[], requireOrder: boolean): Composition | null {
     }
     return chosen;
   }
-  // Check exact placements before a tie between other possible orders.
-  const exact = candidates.find((candidate) =>
-    cards.every((card, i) => cardsEqual(card, candidate.cards[i]!)),
-  );
-  if (exact) {
-    exact.cards = cards;
-    return exact;
+  // A submitted run in either direction takes priority over a partial match.
+  const reverse = cards.toReversed();
+  for (const input of [cards, reverse]) {
+    const exact = candidates.find((candidate) =>
+      input.every((card, i) => cardsEqual(card, candidate.cards[i]!)),
+    );
+    if (exact) {
+      exact.cards = input;
+      return exact;
+    }
   }
-  const result = best(cards) ?? best(cards.toReversed());
+  const result = best(cards) ?? best(reverse);
   if (!result)
     return requireOrder ? null : { type: "run", cards, points: maxPoints, complete: false };
   if (result.jokerRepresentations && !best(result.cards)) {

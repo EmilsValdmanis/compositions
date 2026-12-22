@@ -162,6 +162,10 @@ describe("compositions and the opening", () => {
     expect(play(high).hand).toEqual([spare]);
     expect(canTakeDiscard(hand.slice(1), hand[0], [], false)).toBe(true);
 
+    const descending = [c(6), c(5), c(4), joker];
+    expect(draftCompositionPointTotal(descending)).toBe(18);
+    expect(draftCompositionPointTotal([joker, c(6), c(5), c(4)])).toBe(22);
+
     // The second joker is worth seven or eight depending on the first one's position.
     const thirtyTwo = [2, 6].flatMap((rank) => [0, 1, 2, 3].map((s) => c(rank, s)));
     const opening = [...thirtyTwo, c(12, 1)];
@@ -190,6 +194,12 @@ describe("compositions and the opening", () => {
       );
       expect(result.hand).toEqual([spare]);
     }
+  });
+  it("only offers a pickup if the opening works at the edges the player can use", () => {
+    const run = compose([joker, c(2), c(3), c(4), c(5), c(6)])!;
+    const pairs = [c(2, 1), c(3, 2), c(4, 3), c(12, 1)];
+    const hand = [c(8, 1), c(8, 2), c(8, 3), joker, ...pairs, ...pairs];
+    expect(canTakeDiscard(hand, c(7), [run], false)).toBe(false);
   });
   it("allows a discard that narrows and replaces a set joker during the opening", () => {
     const table = [compose([c(10), c(10, 1), joker])!];

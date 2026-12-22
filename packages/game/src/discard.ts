@@ -28,7 +28,7 @@ function candidates(cards: Card[], available: number) {
     }
   }
 
-  return function visit(target: Composition | undefined, required: number, accept: Visit) {
+  return function visit(target: Composition | undefined, required: number, accept?: Visit) {
     const group = target ? target.cards.slice() : [];
     const size = group.length;
     const max = target?.type === "set" ? 4 : 14;
@@ -45,8 +45,11 @@ function candidates(cards: Card[], available: number) {
           for (let bits = mask; bits && group.length <= max; bits &= bits - 1)
             group.push(cards[31 - Math.clz32(bits & -bits)]!);
           if (group.length >= 3 && group.length <= max) {
-            const score = groupPoints(group, target);
-            if (score !== null && accept(mask, score)) return true;
+            // Only search for the best joker placements when scoring an opening.
+            const score = accept
+              ? groupPoints(group, target)
+              : compose(group, target?.type)?.points;
+            if (score != null && (!accept || accept(mask, score))) return true;
           }
         }
         if (!subset) return false;
@@ -84,14 +87,8 @@ function canPlay(
 ) {
   const available = ((1 << cards.length) - 1) & ~spent;
   const visit = candidates(cards, available);
-  if (opened) {
-    const any = () => true;
-    return (
-      !required ||
-      table.some((group) => visit(group, required, any)) ||
-      visit(undefined, required, any)
-    );
-  }
+  const canAdd = () => table.some((group) => visit(group, required));
+  if (opened) return !required || canAdd() || visit(undefined, required);
 
   // Seed the search with exactly one group made from the original hand.
   // Reclaims can never create one if none is possible now.
@@ -111,7 +108,7 @@ function canPlay(
   )
     return true;
   if (!hasOwn) return "no_opening";
-  if (!hasPickup && !table.some((group) => visit(group, required, () => true))) return false;
+  if (!hasPickup && !canAdd()) return false;
   if (groups.size === 1 && !table.length) return false;
 
   // Once an own group exists, only the best score per used subset matters.

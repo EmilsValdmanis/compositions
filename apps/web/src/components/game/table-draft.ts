@@ -1,3 +1,4 @@
+import { compose } from "@compositions/game";
 import { buildHandEntries, cardsEqual, type HandEntry } from "#/components/game/card";
 import {
   type CardSnapshot,
@@ -165,8 +166,14 @@ export function cardsWithTableDraft(composition: CompositionSnapshot, draft: Tab
   const replacements = new Map(
     draft.reclaims.map(({ jokerIndex, replacementEntry }) => [jokerIndex, replacementEntry.card]),
   );
-  const cards = composition.cards.map((card, index) => replacements.get(index) ?? card);
-  for (const { insertIndex, entries } of draft.additions) {
+  let cards = composition.cards.map((card, index) => replacements.get(index) ?? card);
+  for (const [i, { insertIndex, entries }] of draft.additions.entries()) {
+    // The server normalizes the right edge before applying the left.
+    if (i > 0) {
+      const current = compose(cards, composition.type);
+      if (!current) return cards;
+      cards = current.cards;
+    }
     cards.splice(insertIndex, 0, ...entries.map((entry) => entry.card));
   }
   return cards;
