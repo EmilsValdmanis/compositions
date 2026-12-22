@@ -6,7 +6,7 @@ type Payload<K extends GameEvent["type"]> = Extract<GameEvent, { type: K }>["dat
 // a room, a private game snapshot, and a reset before the test resumes.
 export class Client {
   readonly socket: WebSocket;
-  readonly closed: Promise<number>;
+  readonly closed: Promise<CloseEvent>;
   private frames: GameEvent[] = [];
   private wake?: () => void;
   private constructor(url: string, headers: Record<string, string>) {
@@ -18,8 +18,8 @@ export class Client {
       this.wake?.();
     };
     this.closed = new Promise((resolve) => {
-      this.socket.onclose = ({ code }) => {
-        resolve(code);
+      this.socket.onclose = (event) => {
+        resolve(event);
         this.wake?.();
       };
     });

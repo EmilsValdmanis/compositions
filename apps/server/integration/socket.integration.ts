@@ -69,19 +69,19 @@ it("enforces origins, connect order, signed sessions and live revocation", async
   expect((await anonymous.next("error")).code).toBe("connect_first");
   anonymous.send({ type: "connect", data: {} });
   expect((await anonymous.next("error")).code).toBe("auth_required");
-  expect(await anonymous.closed).toBe(1008);
+  expect((await anonymous.closed).code).toBe(1008);
   const { cookie, client } = await player("Ana");
   const response = await fetch(`http://127.0.0.1:${server.port}/auth/logout`, {
     method: "POST",
     headers: { cookie, origin: config.FRONTEND_URL },
   });
   expect(response.status).toBe(204);
-  expect(await client.closed).toBe(1008);
+  expect((await client.closed).code).toBe(1008);
   const expired = await player("Bea");
   await db.delete(schema.session).where(eq(schema.session.id, expired.session.id));
   expired.client.send({ type: "create_room", data: {} });
   expect((await expired.client.next("error")).code).toBe("auth_required");
-  expect(await expired.client.closed).toBe(1008);
+  expect((await expired.client.closed).code).toBe(1008);
 });
 
 it("serializes frames, keeps seat ownership on reconnect, restores a drawn hand and commits a forfeit", async () => {
@@ -390,7 +390,7 @@ it("handles emotes, leaving the last seat, invalid messages and room limits", as
   client.send({ type: "create_room", data: {} });
   expect((await client.next("error")).code).toBe("rate_limit_exceeded");
   client.socket.send(new Uint8Array([0]));
-  expect(await client.closed).toBe(1003);
+  expect((await client.closed).code).toBe(1003);
 });
 
 it("ends a spectator's access on stop and on removal by their friend", async () => {
@@ -417,7 +417,7 @@ it("rejects malformed upgrades, floods and connections exceeding the handshake b
   const { cookie } = await login("Excess");
   const client = await open(cookie);
   for (let i = 0; i < 100; i++) client.socket.send("{}");
-  expect(await client.closed).toBe(1008);
+  expect((await client.closed).code).toBe(1008);
   expect((await fetch(api, { headers })).status).toBe(400);
   for (let i = 0; i < 11; i++) await (await fetch(api, { headers })).text();
   expect((await fetch(api, { headers })).status).toBe(429);
@@ -451,7 +451,7 @@ it("revalidates idle sockets together and disconnects a revoked session without 
     expect(client.socket.readyState).toBe(WebSocket.OPEN);
     await db.delete(schema.session).where(eq(schema.session.id, identity.session.id));
     await sockets.heartbeat();
-    expect(await client.closed).toBe(1008);
+    expect(await client.closed).toMatchObject({ code: 1008, reason: "auth_required" });
     const second = await login("Verifier");
     const connected = await Client.open(
       "ws://127.0.0.1:" + local.port,
@@ -462,7 +462,7 @@ it("revalidates idle sockets together and disconnects a revoked session without 
     await connected.next("social_state");
     await verifier.$client.close();
     await sockets.heartbeat();
-    expect(await connected.closed).toBe(1008);
+    expect(await connected.closed).toMatchObject({ code: 1008, reason: "internal_error" });
     expect(failures).toHaveLength(1);
   } finally {
     await verifier.$client.close();
@@ -519,7 +519,7 @@ it("releases an accepted handshake if shutdown starts before open", async () => 
   });
   try {
     const client = await Client.open("ws://127.0.0.1:" + local.port, "", config.FRONTEND_URL);
-    expect(await client.closed).toBe(1001);
+    expect((await client.closed).code).toBe(1001);
     expect((await fetch(local.url)).status).toBe(503);
   } finally {
     await local.stop(true);

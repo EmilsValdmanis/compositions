@@ -507,7 +507,9 @@ describe("GameWebSocketProvider", () => {
     );
     const lastErrorId = screen.getByTestId("last-error-id").textContent;
 
-    await act(async () => sockets[0]!.close());
+    await act(async () => {
+      sockets[0]!.onclose?.({ code: 1008, reason: "internal_error" } as CloseEvent);
+    });
     await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 1500 });
     await act(async () => {
       sockets[1]!.open();

@@ -203,6 +203,9 @@ export class Sockets {
       for (const row of rows) active.add(row.id);
     } catch (error) {
       this.report(error);
+      // Fail closed, but let clients retry when verification is available again.
+      for (const ws of connected) ws.close(1008, "internal_error");
+      return;
     }
     for (const ws of connected) {
       const login = ws.data.login!;
