@@ -44,7 +44,7 @@ import {
   type TablePlayRequest,
   type TurnActivitySnapshot,
 } from "@compositions/protocol";
-import { useGameWebSocket } from "#/components/game-websocket-provider";
+import { useGameCommands } from "#/components/game-websocket-provider";
 import { GameBoardHand } from "#/components/game/game-board-hand";
 import { GameBoardPiles } from "#/components/game/game-board-piles";
 import { GameBoardPlayers } from "#/components/game/game-board-players";
@@ -505,7 +505,7 @@ function useGameBoardController({
   | "draftSyncMode"
   | "guidance"
 >): GameBoardController {
-  const { updateTurnDrafts } = useGameWebSocket();
+  const { updateTurnDrafts } = useGameCommands();
   const handOrderScopeKey = roomCode && playerId ? `${roomCode}:${playerId}` : null;
   const persistedHandOrder = usePersistedHandOrder(handOrderScopeKey);
   const [handOrderState, setHandOrderState] = useState<HandOrderState>({

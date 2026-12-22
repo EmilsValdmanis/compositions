@@ -10,7 +10,11 @@ import { P } from "#/components/typography";
 import { m } from "#/paraglide/messages.js";
 
 export function EndGameProposalAlert() {
-  const { state, voteEndGame } = useGameWebSocket();
+  const { state, voteEndGame } = useGameWebSocket(({ room, playerId, isSpectating }) => ({
+    room,
+    playerId,
+    isSpectating,
+  }));
   const proposal = state.room?.endProposal;
   const [isVoting, setIsVoting] = useState(false);
   const [expiredProposalId, setExpiredProposalId] = useState<string | null>(null);

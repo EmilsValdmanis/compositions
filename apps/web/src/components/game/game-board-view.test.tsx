@@ -24,7 +24,7 @@ let dragOverlayProps: {
 let sortableContextItems: string[][] = [];
 
 await vi.mock("#/components/game-websocket-provider", () => ({
-  useGameWebSocket: () => ({
+  useGameCommands: () => ({
     updateTurnDrafts: vi.fn(),
   }),
 }));

@@ -69,6 +69,7 @@ export function withError(
 }
 
 export function clearError(current: LobbyState, partial?: Partial<LobbyState>): LobbyState {
+  if (!partial && current.lastError === null && current.lastErrorCode === null) return current;
   return {
     ...current,
     ...partial,

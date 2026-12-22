@@ -38,7 +38,9 @@ import { m } from "#/paraglide/messages.js";
 type OpenDialog = "forfeit" | "end" | "report" | null;
 
 export function GameControlsMenu() {
-  const { state, forfeitGame, requestEndGame, reportIssue } = useGameWebSocket();
+  const { state, forfeitGame, requestEndGame, reportIssue } = useGameWebSocket(
+    ({ room, playerId }) => ({ room, playerId }),
+  );
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
   const [description, setDescription] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);

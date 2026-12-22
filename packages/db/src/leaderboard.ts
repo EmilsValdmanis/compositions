@@ -82,10 +82,15 @@ export async function leaderboard(
         row_number() over(order by ${score} desc, p.user_id) as rank
       from ${careers} p ${members} where p.game_mode='full'
     ), version as (
-      select md5(coalesce(string_agg("playerId"::text || ':' || score::text, ',' order by "playerId"),'')) as revision from ranked
+      -- A fixed-size change token for pagination. Aggregate typed pairs
+      -- without sorting or concatenating every row on the leaderboard.
+      select md5(concat(count(*), ':',
+        bit_xor(hash_record_extended(row("playerId", score), 0)), ':',
+        bit_xor(hash_record_extended(row("playerId", score), 1)))) as revision
+      from ranked
     ), page as (
       select ranked.* from ranked cross join version ${after}
-      order by score desc,"playerId" limit ${limit + 1}
+      order by rank limit ${limit + 1}
     ), visible as (
       select * from page union select * from ranked where "playerId"=${viewer}
     ), details as (

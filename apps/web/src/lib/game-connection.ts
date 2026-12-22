@@ -1,5 +1,4 @@
 import { createStore } from "@tanstack/store";
-import { hasGameSession } from "#/lib/game-auth";
 import {
   isSocialAction,
   parseGameEvent,
@@ -23,7 +22,7 @@ import {
 } from "#/lib/game-lobby-state";
 
 type GameCommands = {
-  connect: () => Promise<void>;
+  connect: () => void;
   disconnect: () => void;
   dismissError: () => void;
   dismissCompletedGame: () => void;
@@ -82,7 +81,6 @@ export function createGameConnection() {
   const store = createStore(initialLobbyState());
   const pendingActions = new Map<string, PendingAction>();
   let socket: WebSocket | null = null;
-  let authAttempt: symbol | undefined;
   let reconnectTimer: number | undefined;
   let reconnectAttempt = 0;
 
@@ -164,7 +162,7 @@ export function createGameConnection() {
     reconnectAttempt += 1;
     reconnectTimer = window.setTimeout(() => {
       reconnectTimer = undefined;
-      void connect();
+      connect();
     }, delay);
   }
 
@@ -176,9 +174,9 @@ export function createGameConnection() {
     store.setState((state) => ({ ...state, connectionStatus: "disconnected" }));
   }
 
-  async function connect() {
+  function connect() {
     clearReconnectTimer();
-    if (authAttempt || socket) return;
+    if (socket) return;
 
     const serverURL = import.meta.env.VITE_GAME_SERVER_URL;
     if (!serverURL) {
@@ -186,31 +184,14 @@ export function createGameConnection() {
       return;
     }
 
-    const attempt = Symbol();
-    authAttempt = attempt;
     store.setState((state) =>
       clearError(state, {
         connectionStatus: state.connectionStatus === "disconnected" ? "disconnected" : "connecting",
       }),
     );
 
-    try {
-      const authenticated = await hasGameSession();
-      if (authAttempt !== attempt) return;
-      if (!authenticated) {
-        setConnectionError("auth_required");
-        return;
-      }
-    } catch {
-      if (authAttempt === attempt) {
-        markDisconnected();
-        scheduleReconnect();
-      }
-      return;
-    } finally {
-      if (authAttempt === attempt) authAttempt = undefined;
-    }
-
+    // The WebSocket handshake verifies the signed session. Repeating the
+    // same check through the web server would delay every reconnect.
     let current: WebSocket;
     try {
       current = new WebSocket(new URL("/ws", serverURL).toString());
@@ -227,6 +208,12 @@ export function createGameConnection() {
       rejectPendingActions(error);
       markDisconnected();
       scheduleReconnect();
+    }
+
+    function expiredSession() {
+      if (socket !== current) return;
+      stop();
+      setConnectionError("auth_required");
     }
 
     current.onopen = () => {
@@ -252,7 +239,10 @@ export function createGameConnection() {
           resolveReply(event.data);
           break;
         case "error": {
-          const { requestId, action, message, code } = event.data ?? {};
+          const { requestId, action, message, code } = event.data;
+          if (code === "auth_required") return expiredSession();
+          if (action === "connect" && code === "internal_error")
+            return handleConnectionLoss("connection_failed");
           if (requestId && pendingActions.get(requestId)?.action === action) {
             rejectPendingAction(requestId, message ?? code ?? "internal_error");
           }
@@ -263,13 +253,15 @@ export function createGameConnection() {
     };
 
     current.onerror = () => handleConnectionLoss("connection_failed");
-    current.onclose = () => handleConnectionLoss("connection_lost");
+    current.onclose = ({ code, reason }) => {
+      if (code === 1008 && reason === "auth_required") return expiredSession();
+      handleConnectionLoss("connection_lost");
+    };
   }
 
   function stop() {
     clearReconnectTimer();
     reconnectAttempt = 0;
-    authAttempt = undefined;
     const previous = socket;
     socket = null;
     previous?.close();

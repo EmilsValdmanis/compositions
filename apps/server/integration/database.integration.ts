@@ -153,12 +153,17 @@ it("paginates a stable leaderboard, returns the viewer and resets stale cursors"
   const last = await leaderboard(db, c, "elo", "global", 1);
   expect(last.players.map((p) => p.playerId)).toEqual([a]);
   expect(last.placement).toMatchObject({ playerId: c, rank: 3 });
+  const secondCursor = parseCursor(last.nextCursor!, "elo", "global")!;
+  await db.update(schema.careers).set({ rating: 1200 }).where(eq(schema.careers.userId, c));
+  const moved = await leaderboard(db, c, "elo", "global", 1, secondCursor);
+  expect(moved.reset).toBe(true);
+  expect(moved.players[0]?.playerId).toBe(c);
   const firstFriend = await requestFriend(db, c, b);
   await respondFriend(db, b, firstFriend.id, true);
   const secondFriend = await requestFriend(db, a, c);
   await respondFriend(db, c, secondFriend.id, true);
   const friends = await leaderboard(db, c, "elo", "friends", 10);
-  expect(friends.players.map((p) => p.playerId)).toEqual([a, b, c]);
+  expect(friends.players.map((p) => p.playerId)).toEqual([c, a, b]);
   for (const metric of ["wins", "games", "playtime", "rounds", "points"] as const) {
     const board = await leaderboard(db, b, metric, "global", 3);
     expect(board.players).toHaveLength(3);

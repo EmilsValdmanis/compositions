@@ -40,6 +40,9 @@ export class Client {
   clear() {
     this.frames = [];
   }
+  pending() {
+    return this.frames.map((frame) => frame.type);
+  }
 
   async next<K extends GameEvent["type"]>(
     type: K,

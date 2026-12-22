@@ -186,8 +186,7 @@ export class Sockets {
   }
 
   revoke = (id: string) => {
-    for (const ws of this.clients)
-      if (ws.data.login?.id === id) ws.close(1008, "Authentication required");
+    for (const ws of this.clients) if (ws.data.login?.id === id) ws.close(1008, "auth_required");
   };
 
   async heartbeat() {
@@ -207,8 +206,7 @@ export class Sockets {
     }
     for (const ws of connected) {
       const login = ws.data.login!;
-      if (!active.has(login.id) || login.expiresAt <= Date.now())
-        ws.close(1008, "Authentication required");
+      if (!active.has(login.id) || login.expiresAt <= Date.now()) ws.close(1008, "auth_required");
       else if (ws.readyState === 1) ws.ping();
     }
   }
@@ -220,5 +218,6 @@ export class Sockets {
       this.disconnect(ws);
     }
     await Promise.all(this.closing);
+    await this.lobby.drain();
   }
 }

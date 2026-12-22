@@ -40,7 +40,9 @@ import { getUserInitials } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 
 export function NotificationsDropdown() {
-  const { state, respondFriendRequest, respondGameInvite } = useGameWebSocket();
+  const { state, respondFriendRequest, respondGameInvite } = useGameWebSocket(({ social }) => ({
+    social,
+  }));
   const navigate = useNavigate();
   const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
   const [currentTime, setCurrentTime] = useState(() => Date.now());

@@ -45,7 +45,7 @@ export function ConnectionRecoveryDialog({
 }
 
 export function GlobalConnectionRecoveryDialog() {
-  const { state } = useGameWebSocket();
+  const { state } = useGameWebSocket(({ connectionStatus }) => ({ connectionStatus }));
 
   return <ConnectionRecoveryDialog connectionStatus={state.connectionStatus} />;
 }

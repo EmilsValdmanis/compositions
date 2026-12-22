@@ -5,16 +5,12 @@ const { act, cleanup, fireEvent, render, screen, waitFor, within } =
   await import("@testing-library/react");
 const { afterEach, beforeEach, describe, expect, it, vi } = await import("bun:test");
 
-await vi.mock("#/lib/game-auth", () => ({
-  hasGameSession: vi.fn(),
-}));
 await vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
 }));
 
-const { GameWebSocketProvider, useGameWebSocket } =
+const { GameWebSocketProvider, useGameWebSocket, useGameCommands } =
   await import("#/components/game-websocket-provider");
-const { hasGameSession } = await import("#/lib/game-auth");
 const { NotificationsDropdown } = await import("#/components/social/notifications-dropdown");
 
 const sockets: FakeWebSocket[] = [];
@@ -85,7 +81,7 @@ function Harness({ children }: { children?: ReactNode }) {
       <p data-testid="social-notification-count">
         {state.social.incomingFriendRequests.length + state.social.gameInvites.length}
       </p>
-      <button type="button" onClick={() => void connect()}>
+      <button type="button" onClick={connect}>
         Connect
       </button>
       <button type="button" onClick={disconnect}>
@@ -129,7 +125,6 @@ describe("GameWebSocketProvider", () => {
   beforeEach(() => {
     cleanup();
     sockets.splice(0);
-    vi.mocked(hasGameSession).mockReset().mockResolvedValue(true);
     process.env.VITE_GAME_SERVER_URL = "ws://localhost:8080";
     Object.defineProperty(globalThis, "WebSocket", {
       value: FakeWebSocket,
@@ -139,6 +134,57 @@ describe("GameWebSocketProvider", () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it("only updates subscribers whose selected state changed", async () => {
+    const renders = { commands: 0, connection: 0, all: 0 };
+    function Commands() {
+      const { connect, updateTurnDrafts } = useGameCommands();
+      renders.commands++;
+      return (
+        <>
+          <button onClick={connect}>Connect</button>
+          <button onClick={() => updateTurnDrafts({ compositions: [] })}>Sync</button>
+        </>
+      );
+    }
+    function Connection() {
+      const { state } = useGameWebSocket(({ connectionStatus }) => ({ connectionStatus }));
+      renders.connection++;
+      return <p>{state.connectionStatus}</p>;
+    }
+    function Everything() {
+      useGameWebSocket();
+      renders.all++;
+      return null;
+    }
+    render(
+      <GameWebSocketProvider>
+        <Commands />
+        <Connection />
+        <Everything />
+      </GameWebSocketProvider>,
+    );
+    fireEvent.click(screen.getByText("Connect"));
+    await act(async () => {
+      sockets[0]!.open();
+      sockets[0]!.message({
+        type: "connected",
+        data: { sessionId: "session", playerId: "player" },
+      });
+    });
+    expect(screen.getByText("connected")).toBeTruthy();
+    const before = { ...renders };
+    fireEvent.click(screen.getByText("Sync"));
+    await act(async () =>
+      sockets[0]!.message({
+        type: "action_result",
+        data: { action: "discard", ok: true, playerId: "player" },
+      }),
+    );
+    expect(renders).toEqual(before);
+    await act(async () => sockets[0]!.message({ type: "social_state", data: { userId: "user" } }));
+    expect(renders).toEqual({ commands: 1, connection: before.connection, all: before.all + 1 });
   });
 
   it("correlates replies by request ID and ignores other players and unrelated broadcasts", async () => {
@@ -153,7 +199,7 @@ describe("GameWebSocketProvider", () => {
       </GameWebSocketProvider>,
     );
     await act(async () => {
-      await controller!.connect();
+      controller!.connect();
     });
     await act(async () => {
       sockets[0]!.open();
@@ -259,7 +305,7 @@ describe("GameWebSocketProvider", () => {
       </GameWebSocketProvider>,
     );
     await act(async () => {
-      await controller!.connect();
+      controller!.connect();
       sockets[0]!.open();
     });
     vi.useFakeTimers();
@@ -438,11 +484,6 @@ describe("GameWebSocketProvider", () => {
   });
 
   it("keeps retrying when session verification is temporarily unavailable", async () => {
-    vi.mocked(hasGameSession)
-      .mockResolvedValueOnce(true)
-      .mockRejectedValueOnce(new Error("server unavailable"))
-      .mockResolvedValue(true);
-
     render(
       <GameWebSocketProvider>
         <Harness />
@@ -467,18 +508,19 @@ describe("GameWebSocketProvider", () => {
     const lastErrorId = screen.getByTestId("last-error-id").textContent;
 
     await act(async () => sockets[0]!.close());
-    await waitFor(() => expect(hasGameSession).toHaveBeenCalledTimes(2), {
-      timeout: 1_500,
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 1500 });
+    await act(async () => {
+      sockets[1]!.open();
+      sockets[1]!.message({ type: "error", data: { action: "connect", code: "internal_error" } });
     });
-    await act(async () => Promise.resolve());
     expect(screen.getByTestId("connection-status").textContent).toBe("disconnected");
     expect(screen.getByTestId("last-error-id").textContent).toBe(lastErrorId);
     expect(screen.getByTestId("last-error-code").textContent).toBe("");
-    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 2_000 });
+    await waitFor(() => expect(sockets).toHaveLength(3), { timeout: 2_000 });
 
     await act(async () => {
-      sockets[1]!.open();
-      sockets[1]!.message({
+      sockets[2]!.open();
+      sockets[2]!.message({
         type: "connected",
         data: { sessionId: "session-1", playerId: "player-1" },
       });
@@ -486,6 +528,33 @@ describe("GameWebSocketProvider", () => {
     await waitFor(() =>
       expect(screen.getByTestId("connection-status").textContent).toBe("connected"),
     );
+  });
+
+  it("stops reconnecting on missing or revoked sessions", async () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <GameWebSocketProvider>
+          <Harness />
+        </GameWebSocketProvider>,
+      );
+      for (const [i, rejected] of [true, false].entries()) {
+        await act(async () => {
+          fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+          const socket = sockets[i]!;
+          socket.open();
+          if (rejected)
+            socket.message({ type: "error", data: { action: "connect", code: "auth_required" } });
+          else socket.onclose?.({ code: 1008, reason: "auth_required" } as CloseEvent);
+          vi.advanceTimersByTime(6000);
+        });
+        expect(sockets).toHaveLength(i + 1);
+        expect(screen.getByTestId("connection-status").textContent).toBe("disconnected");
+        expect(screen.getByTestId("last-error-code").textContent).toBe("auth_required");
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("clears social data on a manual disconnect", async () => {

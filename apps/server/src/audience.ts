@@ -1,5 +1,6 @@
 import { friendIds, socialStates, type Database } from "@compositions/db";
-import { ClientError, type GameEvent, type RoomSnapshot } from "@compositions/protocol";
+import { gameOver } from "@compositions/game";
+import { ClientError, type GameEvent } from "@compositions/protocol";
 import { gameView, publicRoom, remaining, type Room, type Seat } from "./room";
 import type { Rooms } from "./rooms";
 
@@ -80,10 +81,14 @@ export class Audience {
     }
   }
 
-  announce(room: Room) {
-    const watching = this.spectators.get(room.code);
-    const snapshot = publicRoom(room, this.online, watching?.size ?? 0);
-    broadcast([...this.participants(room), ...(watching ?? [])], {
+  private snapshot(room: Room) {
+    return publicRoom(room, this.online, this.spectators.get(room.code)?.size ?? 0);
+  }
+
+  announce(room: Room, except?: Peer) {
+    const snapshot = this.snapshot(room);
+    const peers = [...this.participants(room), ...(this.spectators.get(room.code) ?? [])];
+    broadcast(except ? peers.filter((peer) => peer !== except) : peers, {
       type: "room_state",
       data: { room: snapshot },
     });
@@ -92,10 +97,23 @@ export class Audience {
 
   // Build each private hand separately. The spectator payload has no
   // viewer id and can be serialized once for the entire audience.
-  game(room: Room, snapshot: RoomSnapshot, target?: Peer) {
+  game(room: Room, { target, draft }: { target?: Peer; draft?: boolean } = {}) {
     const { match, code } = room;
-    if (!match) return;
+    if (!match) {
+      this.announce(room);
+      return;
+    }
+    // On reconnect and spectate, only the other peers need a separate room
+    // update. A draft changes neither the room nor the author's own view.
+    // Keep the terminal room notification as a fallback if a client disconnects
+    // before receiving the final game snapshot.
+    const snapshot = draft
+      ? undefined
+      : target || match.game.phase === gameOver
+        ? this.announce(room, target)
+        : this.snapshot(room);
     for (const seat of remaining(room)) {
+      if (draft && seat.playerId === match.activity?.playerId) continue;
       const peer = this.players.get(seat.userId)?.peer;
       if (peer && (!target || peer === target))
         send(peer, {
@@ -120,7 +138,7 @@ export class Audience {
     spectators.add(peer);
     this.spectators.set(room.code, spectators);
     this.watching.set(peer, { code: room.code, friendId });
-    this.game(room, this.announce(room), peer);
+    this.game(room, { target: peer });
   }
 
   stop(peer: Peer) {

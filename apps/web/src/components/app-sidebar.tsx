@@ -29,7 +29,12 @@ const rootRouteApi = getRouteApi("__root__");
 export function AppSidebar() {
   const { session } = rootRouteApi.useRouteContext();
   const { state, dismissCompletedGame, removeFriend, sendGameInvite, spectateGame } =
-    useGameWebSocket();
+    useGameWebSocket(({ room, social, isSpectating, connectionStatus }) => ({
+      room,
+      social,
+      isSpectating,
+      connectionStatus,
+    }));
   const { setOpenMobile } = useSidebar();
   const players = state.room?.players ?? [];
   const canInvite = Boolean(

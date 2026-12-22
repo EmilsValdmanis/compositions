@@ -29,6 +29,7 @@ export class Lobby {
   private readonly users = new Serial();
   private readonly rooms: Rooms;
   private readonly audience: Audience;
+  private readonly notifications = new Set<Promise<void>>();
   constructor(
     private readonly db: Database,
     private readonly limits: Limits,
@@ -40,6 +41,18 @@ export class Lobby {
 
   restore() {
     return this.rooms.restore();
+  }
+
+  // Presence is derived from committed state. A friend's social queries
+  // should never hold up a reconnect or a first draw on this socket.
+  private notify(ids: string[], includeSelf = false) {
+    const task = this.audience.changed(ids, includeSelf);
+    this.notifications.add(task);
+    void task.then(() => this.notifications.delete(task));
+  }
+
+  async drain() {
+    await Promise.all(this.notifications);
   }
 
   connect(peer: Peer) {
@@ -76,10 +89,10 @@ export class Lobby {
           );
           await this.rooms.save(next);
           register();
-          this.audience.game(next, this.audience.announce(next), peer);
+          this.audience.game(next, { target: peer });
         });
       } else register();
-      await this.audience.changed([userId], true);
+      this.notify([userId], true);
     });
   }
 
@@ -101,7 +114,7 @@ export class Lobby {
             }
           });
       } finally {
-        await this.audience.changed([userId]);
+        this.notify([userId]);
       }
     });
   }
@@ -163,6 +176,11 @@ export class Lobby {
         this.audience.announce(room);
         return;
       }
+      if (
+        cmd.type === "draft_update" &&
+        Bun.deepEquals(previous.match?.activity?.draftCompositions ?? [], cmd.data.compositions)
+      )
+        return;
       const result = trackTime(room, this.audience.online, now);
       const phase = result.match?.game.phase;
       const checkpoint =
@@ -183,16 +201,27 @@ export class Lobby {
         for (const target of new Set([peer, ...this.audience.participants(result)]))
           success(target, cmd, seat.playerId);
       }
-      this.audience.game(result, this.audience.announce(result));
+      if (
+        phase !== gameOver &&
+        (cmd.type === "request_end_game" ||
+          cmd.type === "report_issue" ||
+          cmd.type === "vote_end_game")
+      )
+        this.audience.announce(result);
+      else this.audience.game(result, { draft: cmd.type === "draft_update" });
       if (phase === gameOver) {
         this.audience.finish(room.code);
         this.audience.announce(next);
       }
       if (cmd.type === "forfeit_game") send(peer, { type: "left_room", data: {} });
-      if (phase === gameOver || cmd.type === "choose_dealing" || cmd.type === "forfeit_game")
+      if (
+        phase === gameOver ||
+        (cmd.type === "choose_dealing" && !previous.match) ||
+        cmd.type === "forfeit_game"
+      )
         return room.players.map((p) => p.userId);
     });
-    if (friends) await this.audience.changed(friends);
+    if (friends) this.notify(friends);
   }
 
   private async social(peer: Peer, seat: Seat, cmd: SocialCommand) {

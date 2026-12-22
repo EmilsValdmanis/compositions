@@ -141,6 +141,54 @@ it("serializes frames, keeps seat ownership on reconnect, restores a drawn hand 
   ).toMatchObject({ won: true, status: "forfeit" });
 });
 
+it("sends one update per changed draft to other players and restores it on restart", async () => {
+  const { host, guest, code } = await start();
+  const revision = async () => {
+    const [row] = await db
+      .select({ revision: schema.rooms.revision })
+      .from(schema.rooms)
+      .where(eq(schema.rooms.code, code));
+    return row!.revision;
+  };
+  host.client.clear();
+  guest.client.clear();
+  const before = await revision();
+  guest.client.send({ type: "draft_update", data: { compositions: [] } });
+  guest.client.send({ type: "draw", data: { source: "deck" } });
+  const { game } = await guest.client.next("game_state");
+  await host.client.next("game_state");
+  expect(host.client.pending()).toEqual(["action_result"]);
+  expect(guest.client.pending()).toEqual(["action_result"]);
+  guest.client.clear();
+  host.client.clear();
+  const compositions = [{ id: "drag", cards: [game!.hand[0]!] }];
+  for (let i = 0; i < 3; i++) guest.client.send({ type: "draft_update", data: { compositions } });
+  // An emote is queued after all three previews. It doesn't write to Postgres.
+  guest.client.send({ type: "send_emote", data: { emoji: "👋" } });
+  await guest.client.next("room_state");
+  await host.client.next("room_state");
+  expect(guest.client.pending()).toEqual([]);
+  expect(host.client.pending()).toEqual(["game_state"]);
+  expect((await host.client.next("game_state")).room).toBeUndefined();
+  expect(await revision()).toBe(before + 2);
+  await server.stop();
+  server = await serve(config, db, report);
+  const returning = await open(host.cookie);
+  await returning.connect();
+  const loaded = await returning.next("game_state");
+  expect(loaded.game?.turnActivity?.draftCompositions).toEqual(compositions);
+  expect(loaded.game?.players[1]?.hand).toBeUndefined();
+});
+
+it("restores a waiting lobby without sending a game", async () => {
+  const { client, cookie, playerId } = await player("Waiting");
+  client.send({ type: "create_room", data: {} });
+  const { room } = await client.next("room_state");
+  const replacement = await open(cookie);
+  expect((await replacement.connect()).playerId).toBe(playerId);
+  expect((await replacement.next("room_state")).room).toEqual(room);
+});
+
 it("routes friend requests and single-use invites only to their recipients", async () => {
   const a = await player("Host");
   const b = await player("Guest");
