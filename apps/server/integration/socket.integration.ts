@@ -141,6 +141,97 @@ it("serializes frames, keeps seat ownership on reconnect, restores a drawn hand 
   ).toMatchObject({ won: true, status: "forfeit" });
 });
 
+it("plays a four-player match through two tapped deals, scoring, Elo and lobby reset", async () => {
+  const [host, winner, third, fourth] = await Promise.all([
+    player("Dealer"),
+    player("Winner"),
+    player("Third"),
+    player("Fourth"),
+  ]);
+  const seats = [host, winner, third, fourth];
+  host.client.send({ type: "create_room", data: {} });
+  const { room } = await host.client.next("room_state");
+  for (const seat of [winner, third, fourth]) {
+    seat.client.send({ type: "join_room", data: { roomCode: room.code } });
+    await seat.client.next("room_state");
+  }
+  await winner.client.next("room_state", (d) => d.room.players.length === 4);
+  for (const round of [1, 2]) {
+    const chooser = round === 1 ? fourth : host;
+    host.client.send(
+      round === 1
+        ? { type: "start_game", data: { dealerIndex: 0, gameMode: "full" } }
+        : { type: "start_next_round", data: {} },
+    );
+    const pending = await chooser.client.next(
+      "room_state",
+      (d) => d.room.pendingDealChoice?.chooserPlayerId === chooser.playerId,
+    );
+    expect(pending.room.pendingDealChoice?.dealerIndex).toBe(round - 1);
+    // The ordered deck and cut leave seat 1 two runs, 9-K and A-7.
+    chooser.client.send({
+      type: "choose_dealing",
+      data: { dealType: "tap", cutSize: 8, order: [1, 0, 2, 3] },
+    });
+    for (const seat of seats) {
+      const { game } = await seat.client.next("game_state", (d) => d.game?.round === round);
+      expect(game?.turn.playerIndex).toBe(round);
+      expect(game?.hand).toHaveLength(12);
+    }
+    for (const seat of round === 1 ? [winner] : [third, fourth, host, winner]) {
+      seat.client.send({ type: "draw", data: { source: "deck" } });
+      const { game } = await seat.client.next(
+        "game_state",
+        (d) => d.game?.turn.playerId === seat.playerId && d.game.turn.hasDrawn,
+      );
+      const hand = game!.hand;
+      const discard = { cardIndex: 12, card: hand[12]! };
+      seat.client.send(
+        seat === winner
+          ? {
+              type: "play_and_discard",
+              data: {
+                ...discard,
+                compositions: [{ cards: hand.slice(0, 5) }, { cards: hand.slice(5, 12) }],
+                additions: [],
+                reclaims: [],
+              },
+            }
+          : { type: "discard", data: discard },
+      );
+      await seat.client.next(
+        "action_result",
+        (d) => d.playerId === seat.playerId && d.action !== "draw",
+      );
+    }
+    for (const seat of seats) {
+      const { game } = await seat.client.next(
+        "game_state",
+        (d) => d.game?.phase === (round === 1 ? 2 : 3),
+      );
+      expect(game?.roundWinnerIndex).toBe(1);
+      expect(game?.players.map((p) => p.totalPoints)).toEqual(
+        round === 1 ? [87, 0, 88, 88] : [174, 0, 176, 210],
+      );
+    }
+  }
+  const reset = await winner.client.next(
+    "room_state",
+    (d) => d.room.phase === "lobby" && d.room.players.length === 4 && !d.room.pendingDealChoice,
+  );
+  expect(reset.room.code).toBe(room.code);
+  const history = await gameHistory(db, winner.user.id, "full", { page: 1, pageSize: 5 });
+  expect(history?.games).toMatchObject([
+    { ranked: true, won: true, roundsPlayed: 2, roundsWon: 2, playerCount: 4 },
+  ]);
+  const ratings = await db
+    .select()
+    .from(schema.ratingChanges)
+    .where(eq(schema.ratingChanges.gameId, history!.games[0]!.id));
+  expect(ratings).toHaveLength(4);
+  expect(ratings.find((r) => r.userId === winner.user.id)?.ratingAfter).toBe(1016);
+});
+
 it("sends one update per changed draft to other players and restores it on restart", async () => {
   const { host, guest, code } = await start();
   const revision = async () => {
