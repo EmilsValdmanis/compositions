@@ -139,8 +139,13 @@ export function createHttp({ db, auth, config, limits, revoke, report }: Options
 
   // Expose just the OAuth callback and the endpoints used by the app.
   app.get("/auth/google", (c) => signIn(auth, config.FRONTEND_URL, c.req.query("returnTo")));
-  app.get("/api/auth/callback/google", (c) => auth.handler(c.req.raw));
-  app.get("/api/auth/error", (c) => auth.handler(c.req.raw));
+  app.on("GET", ["/api/auth/callback/google", "/api/auth/error"], (c) => {
+    // Better Auth cannot see the TCP peer. Forward only the address our
+    // trusted-proxy policy resolved, replacing client-supplied values.
+    const headers = new Headers(c.req.raw.headers);
+    headers.set("x-forwarded-for", c.env.ip);
+    return auth.handler(new Request(c.req.raw, { headers }));
+  });
   app.get("/auth/session", async (c) => {
     const current = await session(c);
     return c.json(current ? sessionResponse(current) : null);

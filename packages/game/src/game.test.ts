@@ -291,6 +291,9 @@ describe("draw, play, discard", () => {
     expect(canTakeDiscard(kings, c(10), [run], false)).toBe(false);
     expect(canTakeDiscard([spare], c(10), [run], false)).toBe(false);
     expect(canTakeDiscard([spare], c(10), [run], true)).toBe(true);
+    const allWild = compose([joker, joker, joker])!;
+    expect(canTakeDiscard([spare], c(13), [allWild], true)).toBe(true);
+    expect(canTakeDiscard([], c(13), [allWild], true)).toBe(false);
     expect(canTakeDiscard([c(1), c(2), spare], c(3), [], false)).toBe(false);
     expect(canTakeDiscard([c(1), c(2), spare], c(3), [], true)).toBe(true);
     expect(canTakeDiscard([c(1), c(2)], c(3), [], true)).toBe(false);

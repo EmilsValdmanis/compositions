@@ -57,14 +57,19 @@ export async function leaderboard(
   cursor?: Cursor,
 ): Promise<LeaderboardPage> {
   const score = metrics[metric];
+  // The friendship pair is unique in either direction and cannot be self.
+  // Limit candidates before ranking instead of probing for every player.
   const members =
     scope === "global"
       ? sql.empty()
-      : sql`and (p.user_id=${viewer} or exists(
-    select 1 from ${friendships} f where f.accepted and (
-      (f.sender_id=${viewer} and f.recipient_id=p.user_id) or (f.recipient_id=${viewer} and f.sender_id=p.user_id)
-    )
-  ))`;
+      : sql`
+      inner join (
+        select ${viewer}::uuid as user_id
+        union all
+        select case when sender_id=${viewer} then recipient_id else sender_id end
+        from ${friendships}
+        where accepted and (sender_id=${viewer} or recipient_id=${viewer})
+      ) friends on friends.user_id=p.user_id`;
   // Rank, page and fingerprint must come from the same SQL snapshot. A
   // changed score or membership restarts pagination even across tied ranks.
   const reset = cursor ? sql`revision <> ${cursor.revision}` : sql`false`;
@@ -73,19 +78,26 @@ export async function leaderboard(
     : sql.empty();
   const [row] = await db.execute(sql`
     with ranked as (
-      select row_number() over(order by ${score} desc, p.user_id) as rank, ${score} as score,
-        u.id as "playerId", u.name, coalesce(u.image,'') as "imageUrl",
-        ${metrics.wins} as wins, ${metrics.games} as "gamesPlayed", ${metrics.rounds} as "roundsWon",
-        ${metrics.points} as "pointsInflicted", ${metrics.playtime} as "totalPlaytimeSeconds"
-      from ${careers} p join ${user} u on u.id=p.user_id where p.game_mode='full' ${members}
+      select p.user_id as "playerId", ${score} as score,
+        row_number() over(order by ${score} desc, p.user_id) as rank
+      from ${careers} p ${members} where p.game_mode='full'
     ), version as (
       select md5(coalesce(string_agg("playerId"::text || ':' || score::text, ',' order by "playerId"),'')) as revision from ranked
     ), page as (
       select ranked.* from ranked cross join version ${after}
       order by score desc,"playerId" limit ${limit + 1}
+    ), visible as (
+      select * from page union select * from ranked where "playerId"=${viewer}
+    ), details as (
+      select v.*, u.name, coalesce(u.image,'') as "imageUrl",
+        ${metrics.wins} as wins, ${metrics.games} as "gamesPlayed", ${metrics.rounds} as "roundsWon",
+        ${metrics.points} as "pointsInflicted", ${metrics.playtime} as "totalPlaytimeSeconds"
+      from visible v join ${user} u on u.id=v."playerId"
+      join ${careers} p on p.user_id=u.id and p.game_mode='full'
     )
-    select revision,${reset} as reset,coalesce((select jsonb_agg(page order by rank) from page),'[]') as players,
-      (select to_jsonb(ranked) from ranked where "playerId"=${viewer}) as placement
+    select revision, ${reset} as reset, coalesce(
+      (select jsonb_agg(d order by d.rank) from details d join page using ("playerId")), '[]'
+    ) as players, (select to_jsonb(d) from details d where "playerId"=${viewer}) as placement
     from version
   `);
   const result = pageRow.parse(row);

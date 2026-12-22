@@ -39,6 +39,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await db.delete(schema.games);
   await db.delete(schema.careers);
+  await db.delete(schema.friendships);
 });
 
 function fixture(mode: "full" | "quick" = "full", userIds = [a, b]): Checkpoint {
@@ -149,6 +150,15 @@ it("paginates a stable leaderboard, returns the viewer and resets stale cursors"
   const reset = await leaderboard(db, b, "elo", "global", 1, cursor);
   expect(reset.reset).toBe(true);
   expect(reset.players[0]?.rank).toBe(1);
+  const last = await leaderboard(db, c, "elo", "global", 1);
+  expect(last.players.map((p) => p.playerId)).toEqual([a]);
+  expect(last.placement).toMatchObject({ playerId: c, rank: 3 });
+  const firstFriend = await requestFriend(db, c, b);
+  await respondFriend(db, b, firstFriend.id, true);
+  const secondFriend = await requestFriend(db, a, c);
+  await respondFriend(db, c, secondFriend.id, true);
+  const friends = await leaderboard(db, c, "elo", "friends", 10);
+  expect(friends.players.map((p) => p.playerId)).toEqual([a, b, c]);
   for (const metric of ["wins", "games", "playtime", "rounds", "points"] as const) {
     const board = await leaderboard(db, b, metric, "global", 3);
     expect(board.players).toHaveLength(3);

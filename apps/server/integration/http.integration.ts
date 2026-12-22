@@ -1,4 +1,4 @@
-import { expect, it } from "bun:test";
+import { expect, it, spyOn } from "bun:test";
 import {
   adminAnalyticsSchema,
   adminBugReportDetailSchema,
@@ -162,4 +162,19 @@ it("reports an unavailable Postgres connection without exposing the cause", asyn
   expect(profile.status).toBe(500);
   expect(await profile.json()).toEqual({ code: "internal_error", message: "internal error" });
   expect(errors).toHaveLength(2);
+});
+
+it("passes the verified peer address to Better Auth on both public entry points", async () => {
+  using handler = spyOn(auth, "handler").mockImplementation(
+    async (request) => new Response(request.headers.get("x-forwarded-for")),
+  );
+  for (const path of ["/api/auth/callback/google", "/api/auth/error"]) {
+    const res = await app.request(
+      config.BASE_URL + path,
+      { headers: { "x-forwarded-for": "192.0.2.1" } },
+      { ip: "192.0.2.2" },
+    );
+    expect(await res.text()).toBe("192.0.2.2");
+  }
+  expect(handler).toHaveBeenCalledTimes(2);
 });

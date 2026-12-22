@@ -13,14 +13,15 @@ type Candidate = { mask: number; points: number; target: number; own: boolean };
 
 // A hand has at most 13 slots after drawing. Generate only subsets that share a
 // rank or a suit. Slot masks keep duplicate cards from the two decks distinct.
-function candidates(
+function visitCandidates(
   cards: Card[],
   table: Composition[],
   required: number,
   synthetic: number,
   spent: number,
+  visit: (move: Candidate) => boolean,
 ) {
-  const found: Candidate[] = [];
+  const available = ((1 << cards.length) - 1) & ~spent;
   let wild = 0;
   const rankMasks = new Int32Array(14);
   const suitMasks = new Int32Array(4);
@@ -34,13 +35,13 @@ function candidates(
   }
 
   function collect(pool: number, target?: Composition, index = -1) {
-    if ((required & pool) !== required) return;
+    if ((required & pool) !== required) return false;
     const free = pool ^ required;
     let subset = 0;
     do {
       const mask = subset | required;
       subset = (subset - free) & free;
-      if (!mask) continue;
+      if (!mask || mask === available) continue;
       if (!target) {
         const twoOrMore = mask & (mask - 1);
         if (!(twoOrMore & (twoOrMore - 1))) continue;
@@ -50,29 +51,30 @@ function candidates(
         group.push(cards[31 - Math.clz32(bits & -bits)]!);
       const next = compose(group, target?.type);
       if (!next) continue;
-      found.push({
-        mask,
-        points: next.points - (target?.points ?? 0),
-        target: index,
-        own: !target && !(mask & synthetic),
-      });
+      if (
+        visit({
+          mask,
+          points: next.points - (target?.points ?? 0),
+          target: index,
+          own: !target && !(mask & synthetic),
+        })
+      )
+        return true;
     } while (subset);
+    return false;
   }
   for (const [i, target] of table.entries()) {
     const natural = target.cards.find((card) => !card.isJoker);
-    if (!natural) collect(((1 << cards.length) - 1) & ~spent, target, i);
-    else
-      collect(
-        (target.type === "set" ? rankMasks[natural.rank]! : suitMasks[natural.suit]!) | wild,
-        target,
-        i,
-      );
+    const pool = !natural
+      ? available
+      : (target.type === "set" ? rankMasks[natural.rank]! : suitMasks[natural.suit]!) | wild;
+    if (collect(pool, target, i)) return true;
   }
   const pools = new Set<number>([wild]);
   for (const mask of rankMasks) if (mask) pools.add(mask | wild);
   for (const mask of suitMasks) if (mask) pools.add(mask | wild);
-  for (const pool of pools) collect(pool);
-  return found;
+  for (const pool of pools) if (collect(pool)) return true;
+  return false;
 }
 
 function canPlay(
@@ -86,11 +88,26 @@ function canPlay(
 ) {
   if (opened && !required) return true;
   const all = (1 << cards.length) - 1;
-  const first = candidates(cards, table, required, synthetic, spent);
-  if (opened) return first.some((play) => (play.mask | spent) !== all);
-  if (!first.length) return false;
+  // Most allowed pickups can be decided by a single group. Only keep
+  // candidates for the multi-group search when one group is not enough.
+  const first: Candidate[] = [];
+  if (
+    visitCandidates(cards, table, required, synthetic, spent, (play) => {
+      if (opened || (play.own && points + play.points >= minimumOpeningPoints)) return true;
+      first.push(play);
+      return false;
+    })
+  )
+    return true;
+  if (opened || !first.length) return false;
   const usedTargets = new Set<number>();
-  let support: Candidate[] | undefined;
+  // Other groups cannot spend the picked-up card a second time.
+  const support = required ? [] : first;
+  if (required)
+    visitCandidates(cards, table, 0, synthetic, spent | required, (play) => {
+      support.push(play);
+      return false;
+    });
   // All additions to the same composition can be combined in a single move.
   // Reserve one slot for the final discard even if that card is a reclaimed joker.
   function accepts(
@@ -105,9 +122,6 @@ function canPlay(
     const next = total + play.points;
     const hasOwn = own || play.own;
     if (hasOwn && next >= minimumOpeningPoints) return true;
-    support ??= required
-      ? candidates(cards, table, 0, synthetic, spent).filter((move) => !(move.mask & required))
-      : first;
     if (play.target >= 0) usedTargets.add(play.target);
     for (let i = from; i < support.length; i++) {
       if (accepts(support[i]!, used | play.mask, next, hasOwn, i + 1)) return true;

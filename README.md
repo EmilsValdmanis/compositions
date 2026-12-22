@@ -66,6 +66,7 @@ Use a [shared monorepo](https://docs.railway.com/deployments/monorepo) with the 
 
 - Run **one API replica**. Live connections and rooms belong to one process. Room revisions protect against stale writes. Keep the web and API hosts under a shared domain you control so SSR and the WebSocket handshake can read the same session.
 - For the API, use [the server environment sample](apps/server/.env.sample). Set `DATABASE_URL` to the Postgres private connection URL. Set `BASE_URL=https://api.example.com`, `FRONTEND_URL=https://play.example.com`, `COOKIE_DOMAIN=example.com` and a private random `BETTER_AUTH_SECRET` of at least 32 characters. Register `https://api.example.com/api/auth/callback/google` in Google OAuth and supply the client ID and secret. Both servers respect `PORT`.
+- Set `TRUST_PROXY_HEADERS=true` only when the API receives exclusively trusted [Railway edge requests](https://docs.railway.com/networking/public-networking/specs-and-limits) with a replaced `X-Real-IP` header. Otherwise leave it disabled or specify trusted reverse proxy networks via `TRUSTED_PROXY_CIDRS`.
 - For the web build **and** runtime, set `VITE_GAME_SERVER_URL` to the public API origin. The browser uses that URL for OAuth and WebSockets. The web server forwards cookies on private requests only.
 - Monitoring is optional. Set `SENTRY_DSN` and `SENTRY_ENVIRONMENT=production` on the API. Use `VITE_SENTRY_DSN` for the public web DSN and `SENTRY_AUTH_TOKEN` only during the web build if uploading source maps.
 
