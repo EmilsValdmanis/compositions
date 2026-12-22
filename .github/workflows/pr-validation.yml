@@ -55,4 +55,18 @@ jobs:
         run: bun run test:coverage
 
       - run: bun run build
-      - run: bun run --cwd apps/server build:aot
+
+      - name: Smoke-test the compiled API
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+          BASE_URL: http://127.0.0.1:8080
+          FRONTEND_URL: http://127.0.0.1:3000
+          GOOGLE_CLIENT_ID: test-client
+          GOOGLE_CLIENT_SECRET: test-secret
+        run: |
+          bun run db:migrate
+          test -x apps/server/dist/compositions
+          BETTER_AUTH_SECRET="$(bun -e 'console.log(crypto.randomUUID())')" bun run --cwd apps/server start &
+          pid=$!
+          trap 'kill "$pid"; wait "$pid"' EXIT
+          curl --fail --silent --show-error --max-time 5 --retry 5 --retry-connrefused --retry-delay 1 "$BASE_URL/health"

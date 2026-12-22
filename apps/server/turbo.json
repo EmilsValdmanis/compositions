@@ -16,6 +16,7 @@
       ]
     },
     "build": {
+      "cache": false,
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/*/src/**",

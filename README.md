@@ -70,6 +70,8 @@ Use a [shared monorepo](https://docs.railway.com/deployments/monorepo) with the 
 - For the web build **and** runtime, set `VITE_GAME_SERVER_URL` to the public API origin. The browser uses that URL for OAuth and WebSockets. The web server forwards cookies on private requests only.
 - Monitoring is optional. Set `SENTRY_DSN` and `SENTRY_ENVIRONMENT=production` on the API. Use `VITE_SENTRY_DSN` for the public web DSN and `SENTRY_AUTH_TOKEN` only during the web build if uploading source maps.
 
-### Optional ahead-of-time build
+### API build and fallback
 
-The API usually runs on Bun from its JavaScript bundle. To compare the experimental Bun 1.5 native build on the target OS and architecture, use `bun run --cwd apps/server build:aot` and `bun run --cwd apps/server start:aot`. Supply the same runtime environment. Run migrations separately in both cases. Local tests measured faster startup and lower memory use with AOT, with similar timings for authenticated turns.
+The production API uses Bun 1.5 ahead-of-time compilation (AOT) by default. Build on the target OS and architecture. The build produces both the native executable (`apps/server/dist/compositions`) and the instrumented JavaScript bundle (`apps/server/dist/index.js`). Local development still runs TypeScript in watch mode.
+
+Bun's AOT compiler is experimental. To fall back to JavaScript, change the API start command to `bun run --cwd apps/server start:js`. If native compilation itself fails, use `bun run --cwd apps/server build:js` as the build command too. Both paths use the same environment and pre-deploy migration.
