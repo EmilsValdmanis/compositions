@@ -16,7 +16,11 @@ export function RootDocument({ children }: { children: React.ReactNode }) {
       <head>
         <HeadContent />
         {import.meta.env.DEV && (
-          <script crossOrigin="anonymous" defer src="//unpkg.com/react-scan/dist/auto.global.js" />
+          <script
+            crossOrigin="anonymous"
+            defer
+            src="https://unpkg.com/react-scan@0.5.7/dist/auto.global.js"
+          />
         )}
       </head>
       <body>

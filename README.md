@@ -10,7 +10,7 @@ A family card game for two to four players. Build sets and runs, open with 40 po
 
 ## Local development
 
-Use Bun 1.5.0 and Docker Compose. Run commands from the repository root. Start with an empty Postgres database. The initial Drizzle migration creates a new schema.
+Use Bun 1.5.0 and Docker Compose. Run commands from the repository root. Local development and CI use PostgreSQL 19.0. Start with an empty database. The initial Drizzle migration creates a new schema.
 
 ```sh
 bun install --frozen-lockfile
@@ -36,7 +36,7 @@ The development board and [leaderboard](http://localhost:3000/en/dev-ui?view=elo
 | [packages/db](packages/db) | Drizzle, Bun SQL, Postgres migrations, analytics, social data and Elo |
 | [packages/auth](packages/auth) | Better Auth, Google OAuth and database sessions |
 
-Turbo 2.11.13 orchestrates `dev` and `build`. Use `--filter=web` or `--filter=server` to select an app. Database migrations are explicit. Run `bun run db:generate` after editing the schema, review the SQL, then run `bun run db:check` and `bun run db:migrate`.
+Turbo 2.11.17 orchestrates `dev` and `build`. Use `--filter=web` or `--filter=server` to select an app. Database migrations are explicit. Run `bun run db:generate` after editing the schema, review the SQL, then run `bun run db:check` and `bun run db:migrate`.
 
 ## Verification
 
