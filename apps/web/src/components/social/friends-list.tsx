@@ -37,17 +37,16 @@ import {
   useSidebar,
 } from "#/components/ui/sidebar";
 import { Skeleton } from "#/components/ui/skeleton";
+import { formatPlaytime } from "#/lib/format-playtime";
 import { cn, getUserInitials } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 
-export function formatGameDuration(startedAt: string, now = Date.now()) {
+export function formatGameDuration(startedAt: string, now = Date.now()): string {
   const startedAtMs = Date.parse(startedAt);
   const totalMinutes = Number.isFinite(startedAtMs)
     ? Math.max(0, Math.floor((now - startedAtMs) / 60_000))
     : 0;
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+  return formatPlaytime(totalMinutes * 60);
 }
 
 export function SidebarFriendsList({

@@ -178,7 +178,7 @@ describe("GameResultsView score reveal", () => {
     expect(flyingScore?.textContent).toContain("89");
     expect(flyingScore?.textContent).not.toContain("Flew");
     expect(
-      flyingScore?.querySelector('[title="Over 100: adjusted from 107 to 89 points"]'),
+      flyingScore?.querySelector('[title="Over 100 — reset from 107 to 89 pts"]'),
     ).not.toBeNull();
     expect(flyingScore?.querySelector("[data-flying-icon]")?.classList.contains("size-4")).toBe(
       true,

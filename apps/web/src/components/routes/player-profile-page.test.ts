@@ -155,7 +155,7 @@ describe("PlayerProfilePage", () => {
     const quickButton = screen.getByRole("button", { name: "Quick" });
     fireEvent.click(quickButton);
 
-    expect(screen.getByText("Quick record")).toBeTruthy();
-    expect(screen.getByText("Casual quick finishes")).toBeTruthy();
+    expect(screen.getByText("Quick-game record")).toBeTruthy();
+    expect(screen.getByText("Quick games")).toBeTruthy();
   });
 });

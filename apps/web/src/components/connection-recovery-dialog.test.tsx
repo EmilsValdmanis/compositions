@@ -22,7 +22,7 @@ describe("ConnectionRecoveryDialog", () => {
     expect(screen.queryByText("Waiting for the game server…")).toBeNull();
     expect(
       screen.getByText(
-        "Still reconnecting after a few minutes? The server may be unavailable. Please try again later.",
+        "Taking more than a few minutes? The server might be down — try again shortly.",
       ),
     ).toBeTruthy();
 

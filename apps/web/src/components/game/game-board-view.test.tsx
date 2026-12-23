@@ -851,7 +851,7 @@ describe("GameBoardView discard drops", () => {
       />,
     );
 
-    expect(view.getByLabelText("Avery's turn")).toBeTruthy();
+    expect(view.getByLabelText("Avery’s turn")).toBeTruthy();
 
     await act(async () => {
       dragStart("1-0-1", 0);

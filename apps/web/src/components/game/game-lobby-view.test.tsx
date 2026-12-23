@@ -415,7 +415,7 @@ describe("GameLobbyView", () => {
     fireEvent.click(view.getByRole("button", { name: "Back" }));
     fireEvent.input(view.getByLabelText("Cut size"), { target: { value: "4" } });
     fireEvent.click(view.getByRole("button", { name: /Continue/ }));
-    fireEvent.click(view.getByRole("button", { name: "Tap order" }));
+    fireEvent.click(view.getByRole("button", { name: "Custom order" }));
     act(() => {
       dndContextProps.onDragEnd?.({
         active: { id: "deal-player-1" },

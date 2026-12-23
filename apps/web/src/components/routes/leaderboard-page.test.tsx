@@ -92,7 +92,7 @@ it.each([
   ["platinum", "Platinum", "Platīns"],
   ["diamond", "Diamond", "Dimants"],
   ["master", "Master", "Meistars"],
-  ["grandmaster", "Grand Master", "Lielmeistars"],
+  ["grandmaster", "Grandmaster", "Lielmeistars"],
 ])("translates %s in both supported languages", (tier, en, lv) => {
   for (const locale of ["en", "lv"] as const) {
     overwriteGetLocale(() => locale);
