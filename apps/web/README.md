@@ -6,4 +6,12 @@ Vite+ runs `vp dev` and `vp build` inside this workspace. The production build u
 
 Bun runs the DOM tests with jsdom. Run `bun test ./apps/web` from the root. The dev-only [game board](http://localhost:3000/en/dev-ui) and [leaderboard](http://localhost:3000/en/dev-ui?view=elo) use local data. Replace `en` with `lv` to test Latvian.
 
+## UI components
+
+Use the shared components in `#/components/ui`. They use the shadcn `ui-sdk-luma` preset and UI SDK primitives. Prefer the built-in sizes and variants. Put page layout on wrappers and pass measured positions through CSS custom properties.
+
+Run `bun run check` at the repository root. CI runs the same command, including all six `@shadcn/lint` rules in Bun’s type-aware lint step. Shared component definitions own their styles. Raw colors, inline styles and unknown classes are still checked there.
+
+## Generated files and shared code
+
 Edit translations in `messages`. The workspace postinstall and Vite+ plugin generate `src/paraglide`. TanStack Router generates `src/routeTree.gen.ts`. Import shared request and response types from `@compositions/protocol` and card helpers from `@compositions/game`.

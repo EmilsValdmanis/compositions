@@ -23,12 +23,6 @@ let dragOverlayProps: {
 } = {};
 let sortableContextItems: string[][] = [];
 
-await vi.mock("#/components/game-websocket-provider", () => ({
-  useGameCommands: () => ({
-    updateTurnDrafts: vi.fn(),
-  }),
-}));
-
 await vi.mock("@dnd-kit/core", () => ({
   KeyboardSensor: class KeyboardSensor {},
   MouseSensor: class MouseSensor {},
@@ -49,7 +43,6 @@ await vi.mock("@dnd-kit/core", () => ({
   },
   closestCenter: () => [],
   pointerWithin: () => [],
-  useDndContext: () => ({ active: null, over: null }),
   useDraggable: () => ({
     attributes: {},
     listeners: {},
@@ -58,6 +51,8 @@ await vi.mock("@dnd-kit/core", () => ({
     isDragging: false,
   }),
   useDroppable: () => ({
+    active: null,
+    over: null,
     setNodeRef: vi.fn(),
     isOver: false,
   }),
@@ -93,7 +88,7 @@ await vi.mock("@dnd-kit/sortable", () => ({
 }));
 
 const toastInfoMock = vi.fn();
-await vi.doMock("sonner", () => ({
+await vi.doMock("#/components/ui/toast", () => ({
   toast: {
     error: vi.fn(),
     info: toastInfoMock,
@@ -179,16 +174,12 @@ describe("GameBoardView drag sensors", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: true,
-          turnPlayerName: "Avery",
         }}
-        topDiscardCard={{ rank: 2, suit: 0 }}
         onDiscardCard={vi.fn()}
         onDrawFromDeck={vi.fn()}
         onDrawFromDiscard={vi.fn()}
-        onPlayTable={vi.fn()}
         onPlayTableAndDiscard={vi.fn()}
         onSendEmote={vi.fn()}
-        draftSyncMode="disabled"
       />,
     );
 
@@ -213,7 +204,8 @@ describe("GameBoardView drag sensors", () => {
     });
     const handCards = view.container.querySelector('[data-onboarding-target="hand-cards"]');
     expect(handCards?.className).toContain("w-max");
-    expect(handCards?.parentElement?.className).toContain("justify-center");
+    expect(handCards?.className).toContain("mx-auto");
+    expect(handCards?.parentElement?.className).toContain("overflow-x-auto");
   });
 });
 
@@ -241,16 +233,12 @@ describe("GameBoardView guided interaction callbacks", () => {
         canDrawDiscard: false,
         canDiscard: false,
         isMyTurn: true,
-        turnPlayerName: "Avery",
       },
-      topDiscardCard: { rank: 2, suit: 0 },
       onDiscardCard: vi.fn(),
       onDrawFromDeck,
       onDrawFromDiscard: vi.fn(),
-      onPlayTable: vi.fn(),
       onPlayTableAndDiscard: vi.fn(),
       onSendEmote: vi.fn(),
-      draftSyncMode: "disabled",
       guidance: {
         stage: "draw",
         onDrawDragStateChange,
@@ -316,16 +304,12 @@ describe("GameBoardView guided interaction callbacks", () => {
         canDrawDiscard: false,
         canDiscard: false,
         isMyTurn: true,
-        turnPlayerName: "Avery",
       },
-      topDiscardCard: { rank: 2, suit: 0 },
       onDiscardCard: vi.fn(),
       onDrawFromDeck: vi.fn(),
       onDrawFromDiscard: vi.fn(),
-      onPlayTable: vi.fn(),
       onPlayTableAndDiscard: vi.fn(),
       onSendEmote: vi.fn(),
-      draftSyncMode: "disabled",
       guidance: {
         stage: "draw",
         onDrawDragStateChange,
@@ -378,16 +362,12 @@ describe("GameBoardView guided interaction callbacks", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: true,
-          turnPlayerName: "Avery",
         }}
-        topDiscardCard={{ rank: 2, suit: 0 }}
         onDiscardCard={vi.fn()}
         onDrawFromDeck={vi.fn()}
         onDrawFromDiscard={vi.fn()}
-        onPlayTable={vi.fn()}
         onPlayTableAndDiscard={vi.fn()}
         onSendEmote={vi.fn()}
-        draftSyncMode="disabled"
         guidance={{
           stage: "compose",
           onDrawDragStateChange: vi.fn(),
@@ -397,12 +377,12 @@ describe("GameBoardView guided interaction callbacks", () => {
       />,
     );
 
-    await act(async () => dragStart("5-3-1", 0));
-    await act(async () => dragEnd("5-3-1", "new-composition-drop-zone", 0));
-    await act(async () => dragStart("6-3-1", 1));
-    await act(async () => dragEnd("6-3-1", "5-3-1", 1));
-    await act(async () => dragStart("7-3-1", 2));
-    await act(async () => dragEnd("7-3-1", "6-3-1", 2));
+    await act(async () => dragStart("5-3-1"));
+    await act(async () => dragEnd("5-3-1", "new-composition-drop-zone"));
+    await act(async () => dragStart("6-3-1"));
+    await act(async () => dragEnd("6-3-1", "5-3-1"));
+    await act(async () => dragStart("7-3-1"));
+    await act(async () => dragEnd("7-3-1", "6-3-1"));
 
     await waitFor(() =>
       expect(onDraftStateChange).toHaveBeenCalledWith(
@@ -425,33 +405,12 @@ describe("GameBoardView guided interaction callbacks", () => {
   });
 });
 
-function dragStart(handKey: string, cardIndex: number) {
-  dndContextProps.onDragStart?.({
-    active: {
-      id: handKey,
-      data: {
-        current: {
-          cardIndex,
-        },
-      },
-    },
-  });
+function dragStart(handKey: string) {
+  dndContextProps.onDragStart?.({ active: { id: handKey, data: { current: {} } } });
 }
 
-function dragEnd(handKey: string, overId: string, cardIndex: number) {
-  dndContextProps.onDragEnd?.({
-    active: {
-      id: handKey,
-      data: {
-        current: {
-          cardIndex,
-        },
-      },
-    },
-    over: {
-      id: overId,
-    },
-  });
+function dragEnd(handKey: string, overId: string) {
+  dndContextProps.onDragEnd?.({ active: { id: handKey }, over: { id: overId } });
 }
 
 function dragOver(handKey: string, overId: string) {
@@ -482,35 +441,31 @@ describe("GameBoardView draft returns", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: true,
-          turnPlayerName: "Avery",
         }}
-        topDiscardCard={{ rank: 4, suit: 0 }}
         onDiscardCard={vi.fn()}
         onDrawFromDeck={vi.fn()}
         onDrawFromDiscard={vi.fn()}
-        onPlayTable={vi.fn()}
         onPlayTableAndDiscard={vi.fn()}
         onSendEmote={vi.fn()}
-        draftSyncMode="disabled"
       />,
     );
 
     await act(async () => {
-      dragStart("2-0-1", 1);
+      dragStart("2-0-1");
     });
     await act(async () => {
-      dragEnd("2-0-1", "new-composition-drop-zone", 1);
+      dragEnd("2-0-1", "new-composition-drop-zone");
     });
     await act(async () => {
-      dragStart("3-0-1", 2);
+      dragStart("3-0-1");
     });
     await act(async () => {
-      dragEnd("3-0-1", "2-0-1", 2);
+      dragEnd("3-0-1", "2-0-1");
     });
 
     sortableContextItems = [];
     await act(async () => {
-      dragStart("2-0-1", 1);
+      dragStart("2-0-1");
     });
     await act(async () => {
       dragOver("2-0-1", "1-0-1");
@@ -519,7 +474,7 @@ describe("GameBoardView draft returns", () => {
     expect(sortableContextItems.at(-1)).toEqual(["2-0-1", "1-0-1"]);
 
     await act(async () => {
-      dragEnd("2-0-1", "1-0-1", 1);
+      dragEnd("2-0-1", "1-0-1");
     });
     expect(sortableContextItems.at(-1)).toEqual(["2-0-1", "1-0-1"]);
 
@@ -529,10 +484,65 @@ describe("GameBoardView draft returns", () => {
   });
 });
 
+describe("GameBoardView draft synchronization", () => {
+  it("syncs only changed previews and clears them for the next turn", async () => {
+    const game = makeGame([
+      { rank: 5, suit: 1 },
+      { rank: 6, suit: 1 },
+      { rank: 7, suit: 1 },
+    ]);
+    const onUpdateTurnDrafts = vi.fn();
+    const props = {
+      roomCode: "SYNC",
+      playerId: "player-1",
+      players,
+      turnState: { canDrawDeck: false, canDrawDiscard: false, canDiscard: true, isMyTurn: true },
+      onDrawFromDeck: vi.fn(),
+      onDrawFromDiscard: vi.fn(),
+      onPlayTableAndDiscard: vi.fn(),
+      onSendEmote: vi.fn(),
+      onDiscardCard: vi.fn(),
+      onUpdateTurnDrafts,
+    };
+    const view = render(<GameBoardView {...props} game={game} />);
+    expect(onUpdateTurnDrafts).toHaveBeenCalledExactlyOnceWith({ compositions: [] });
+    await act(async () => dragStart("5-1-1"));
+    await act(async () => dragEnd("5-1-1", "new-composition-drop-zone"));
+    expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({
+      compositions: [expect.objectContaining({ cards: [game.hand[0]] })],
+    });
+    view.rerender(<GameBoardView {...props} game={structuredClone(game)} />);
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(2);
+    await act(async () => dragStart("6-1-1"));
+    await act(async () => dragOver("6-1-1", "5-1-1"));
+    expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({
+      compositions: [expect.objectContaining({ cards: [game.hand[1], game.hand[0]] })],
+    });
+    await act(async () => dndContextProps.onDragCancel?.({}));
+    expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({
+      compositions: [expect.objectContaining({ cards: [game.hand[0]] })],
+    });
+    view.rerender(
+      <GameBoardView
+        {...props}
+        game={game}
+        turnState={{ ...props.turnState, isMyTurn: false, canDiscard: false }}
+      />,
+    );
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(4);
+    view.rerender(
+      <GameBoardView {...props} game={{ ...game, turn: { ...game.turn, number: 3 } }} />,
+    );
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(5);
+    expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({ compositions: [] });
+    expect(view.queryByRole("button", { name: "Reset" })).toBeNull();
+  });
+});
+
 describe("GameBoardView hand ordering", () => {
   it("restores hand order when a reordered card is dropped outside the board", async () => {
     const onDiscardCard = vi.fn();
-    const onPlayTable = vi.fn();
+    const onPlayTableAndDiscard = vi.fn();
     render(
       <GameBoardView
         game={makeGame([
@@ -548,20 +558,16 @@ describe("GameBoardView hand ordering", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: true,
-          turnPlayerName: "Avery",
         }}
-        topDiscardCard={null}
         onDiscardCard={onDiscardCard}
-        onPlayTable={onPlayTable}
         onDrawFromDeck={vi.fn()}
         onDrawFromDiscard={vi.fn()}
-        onPlayTableAndDiscard={vi.fn()}
+        onPlayTableAndDiscard={onPlayTableAndDiscard}
         onSendEmote={vi.fn()}
-        draftSyncMode="disabled"
       />,
     );
     await act(async () => {
-      dragStart("2-0-1", 1);
+      dragStart("2-0-1");
     });
     await act(async () => {
       dragOver("2-0-1", "1-0-1");
@@ -569,13 +575,13 @@ describe("GameBoardView hand ordering", () => {
     expect(sortableContextItems.at(-1)).toEqual(["2-0-1", "1-0-1", "3-0-1"]);
     await act(async () => {
       dndContextProps.onDragEnd?.({
-        active: { id: "2-0-1", data: { current: { cardIndex: 1 } } },
+        active: { id: "2-0-1" },
         over: null,
       });
     });
     expect(sortableContextItems.at(-1)).toEqual(["1-0-1", "2-0-1", "3-0-1"]);
     expect(onDiscardCard).not.toHaveBeenCalled();
-    expect(onPlayTable).not.toHaveBeenCalled();
+    expect(onPlayTableAndDiscard).not.toHaveBeenCalled();
   });
 
   it("reorders a joker while it is dragged across the hand", async () => {
@@ -590,20 +596,16 @@ describe("GameBoardView hand ordering", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: true,
-          turnPlayerName: "Avery",
         }}
-        topDiscardCard={{ rank: 7, suit: 0 }}
         onDiscardCard={vi.fn()}
         onDrawFromDeck={vi.fn()}
         onDrawFromDiscard={vi.fn()}
-        onPlayTable={vi.fn()}
         onPlayTableAndDiscard={vi.fn()}
         onSendEmote={vi.fn()}
-        draftSyncMode="disabled"
       />,
     );
 
-    await act(async () => dragStart("joker-1", 1));
+    await act(async () => dragStart("joker-1"));
     await act(async () => dragOver("joker-1", "6-0-1"));
     await act(async () => dragOver("joker-1", "6-0-1"));
 
@@ -628,16 +630,12 @@ describe("GameBoardView hand ordering", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: true,
-          turnPlayerName: "Avery",
         }}
-        topDiscardCard={{ rank: 8, suit: 3 }}
         onDiscardCard={vi.fn()}
         onDrawFromDeck={vi.fn()}
         onDrawFromDiscard={vi.fn()}
-        onPlayTable={vi.fn()}
         onPlayTableAndDiscard={vi.fn()}
         onSendEmote={vi.fn()}
-        draftSyncMode="disabled"
         guidance={{
           stage: "compose",
           onDrawDragStateChange: vi.fn(),
@@ -647,15 +645,15 @@ describe("GameBoardView hand ordering", () => {
       />,
     );
 
-    await act(async () => dragStart("5-3-1", 0));
-    await act(async () => dragEnd("5-3-1", "new-composition-drop-zone", 0));
-    await act(async () => dragStart("6-3-1", 1));
-    await act(async () => dragEnd("6-3-1", "5-3-1", 1));
+    await act(async () => dragStart("5-3-1"));
+    await act(async () => dragEnd("5-3-1", "new-composition-drop-zone"));
+    await act(async () => dragStart("6-3-1"));
+    await act(async () => dragEnd("6-3-1", "5-3-1"));
 
     onDraftStateChange.mockClear();
     sortableContextItems = [];
 
-    await act(async () => dragStart("7-3-1", 2));
+    await act(async () => dragStart("7-3-1"));
     await act(async () => dragOver("7-3-1", "5-3-1"));
 
     expect(onDraftStateChange).toHaveBeenCalledTimes(1);
@@ -689,16 +687,12 @@ describe("GameBoardView hand ordering", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: true,
-          turnPlayerName: "Avery",
         }}
-        topDiscardCard={{ rank: 8, suit: 3 }}
         onDiscardCard={vi.fn()}
         onDrawFromDeck={vi.fn()}
         onDrawFromDiscard={vi.fn()}
-        onPlayTable={vi.fn()}
         onPlayTableAndDiscard={vi.fn()}
         onSendEmote={vi.fn()}
-        draftSyncMode="disabled"
         guidance={{
           stage: "compose",
           onDrawDragStateChange: vi.fn(),
@@ -708,22 +702,22 @@ describe("GameBoardView hand ordering", () => {
       />,
     );
 
-    await act(async () => dragStart("5-3-1", 0));
-    await act(async () => dragEnd("5-3-1", "new-composition-drop-zone", 0));
-    await act(async () => dragStart("6-3-1", 1));
-    await act(async () => dragEnd("6-3-1", "5-3-1", 1));
-    await act(async () => dragStart("7-3-1", 2));
-    await act(async () => dragEnd("7-3-1", "6-3-1", 2));
+    await act(async () => dragStart("5-3-1"));
+    await act(async () => dragEnd("5-3-1", "new-composition-drop-zone"));
+    await act(async () => dragStart("6-3-1"));
+    await act(async () => dragEnd("6-3-1", "5-3-1"));
+    await act(async () => dragStart("7-3-1"));
+    await act(async () => dragEnd("7-3-1", "6-3-1"));
 
     onDraftStateChange.mockClear();
-    await act(async () => dragStart("5-3-1", 0));
+    await act(async () => dragStart("5-3-1"));
     await act(async () => dragOver("5-3-1", "7-3-1"));
     await act(async () => dragOver("5-3-1", "6-3-1"));
     await act(async () => dragOver("5-3-1", "7-3-1"));
 
     expect(onDraftStateChange).not.toHaveBeenCalled();
 
-    await act(async () => dragEnd("5-3-1", "7-3-1", 0));
+    await act(async () => dragEnd("5-3-1", "7-3-1"));
 
     expect(onDraftStateChange).toHaveBeenCalledTimes(1);
     expect(onDraftStateChange.mock.calls[0]?.[0].draftCompositions[0]?.cards).toEqual([
@@ -741,14 +735,11 @@ describe("GameBoardView discard drops", () => {
       roomCode: "ROOM",
       playerId: "player-1",
       players,
-      topDiscardCard: { rank: 2, suit: 0 },
       onDiscardCard: vi.fn(),
       onDrawFromDeck: vi.fn(),
       onDrawFromDiscard: vi.fn(),
-      onPlayTable: vi.fn(),
       onPlayTableAndDiscard: vi.fn(),
       onSendEmote: vi.fn(),
-      draftSyncMode: "disabled",
     } satisfies Omit<ComponentProps<typeof GameBoardView>, "turnState">;
     const view = render(
       <GameBoardView
@@ -758,7 +749,6 @@ describe("GameBoardView discard drops", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: false,
-          turnPlayerName: "Avery",
         }}
       />,
     );
@@ -773,7 +763,6 @@ describe("GameBoardView discard drops", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: true,
-          turnPlayerName: "Avery",
         }}
       />,
     );
@@ -793,7 +782,6 @@ describe("GameBoardView discard drops", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: true,
-          turnPlayerName: "Avery",
         }}
       />,
     );
@@ -806,11 +794,6 @@ describe("GameBoardView discard drops", () => {
       action: "discard_card",
       playerId: "player-1",
       ok: true,
-    });
-    const onPlayTable = vi.fn<() => Promise<ActionResult>>().mockResolvedValue({
-      action: "play_table",
-      playerId: "player-1",
-      ok: false,
     });
     const onPlayTableAndDiscard = vi
       .fn<
@@ -838,38 +821,33 @@ describe("GameBoardView discard drops", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: true,
-          turnPlayerName: "Avery",
         }}
-        topDiscardCard={{ rank: 2, suit: 0 }}
         onDiscardCard={onDiscardCard}
         onDrawFromDeck={vi.fn()}
         onDrawFromDiscard={vi.fn()}
-        onPlayTable={onPlayTable}
         onPlayTableAndDiscard={onPlayTableAndDiscard}
         onSendEmote={vi.fn()}
-        draftSyncMode="disabled"
       />,
     );
 
     expect(view.getByLabelText("Avery’s turn")).toBeTruthy();
 
     await act(async () => {
-      dragStart("1-0-1", 0);
+      dragStart("1-0-1");
     });
     await act(async () => {
-      dragEnd("1-0-1", "new-composition-drop-zone", 0);
+      dragEnd("1-0-1", "new-composition-drop-zone");
     });
     await act(async () => {
-      dragStart("12-2-1", 2);
+      dragStart("12-2-1");
     });
     await act(async () => {
-      dragEnd("12-2-1", "discard-pile", 2);
+      dragEnd("12-2-1", "discard-pile");
     });
 
     await waitFor(() => expect(onPlayTableAndDiscard).toHaveBeenCalledTimes(1));
     expect(onPlayTableAndDiscard.mock.calls[0]?.[1]).toBe(1);
     expect(onPlayTableAndDiscard.mock.calls[0]?.[2]).toEqual({ rank: 12, suit: 2 });
-    expect(onPlayTable).not.toHaveBeenCalled();
     expect(onDiscardCard).not.toHaveBeenCalled();
   });
 
@@ -895,30 +873,26 @@ describe("GameBoardView discard drops", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: true,
-          turnPlayerName: "Avery",
         }}
-        topDiscardCard={{ rank: 3, suit: 0 }}
         onDiscardCard={vi.fn()}
         onDrawFromDeck={vi.fn()}
         onDrawFromDiscard={vi.fn()}
-        onPlayTable={vi.fn()}
         onPlayTableAndDiscard={onPlayTableAndDiscard}
         onSendEmote={vi.fn()}
-        draftSyncMode="disabled"
       />,
     );
 
-    for (const [handKey, cardIndex, target] of [
-      ["5-0-1", 0, "new-composition-drop-zone"],
-      ["7-0-1", 1, "5-0-1"],
-      ["8-0-1", 2, "5-0-1"],
+    for (const [handKey, target] of [
+      ["5-0-1", "new-composition-drop-zone"],
+      ["7-0-1", "5-0-1"],
+      ["8-0-1", "5-0-1"],
     ] as const) {
-      await act(async () => dragStart(handKey, cardIndex));
-      await act(async () => dragEnd(handKey, target, cardIndex));
+      await act(async () => dragStart(handKey));
+      await act(async () => dragEnd(handKey, target));
     }
 
-    await act(async () => dragStart("2-1-1", 3));
-    await act(async () => dragEnd("2-1-1", "discard-pile", 3));
+    await act(async () => dragStart("2-1-1"));
+    await act(async () => dragEnd("2-1-1", "discard-pile"));
 
     await waitFor(() => expect(onPlayTableAndDiscard).toHaveBeenCalledTimes(1));
     await waitFor(() =>
@@ -926,16 +900,16 @@ describe("GameBoardView discard drops", () => {
     );
   });
 
-  it("does not discard an unopened player's reclaim-only draft", async () => {
+  it("keeps an unopened player’s discard staged when the server rejects a reclaim-only play", async () => {
     const onDiscardCard = vi.fn<() => Promise<ActionResult>>().mockResolvedValue({
       action: "discard_card",
       playerId: "player-1",
       ok: true,
     });
-    const onPlayTable = vi.fn<() => Promise<ActionResult>>().mockResolvedValue({
-      action: "play_table",
+    const onPlayTableAndDiscard = vi.fn<() => Promise<ActionResult>>().mockResolvedValue({
+      action: "play_and_discard",
       playerId: "player-1",
-      ok: true,
+      ok: false,
     });
 
     render(
@@ -976,33 +950,29 @@ describe("GameBoardView discard drops", () => {
           canDrawDiscard: false,
           canDiscard: true,
           isMyTurn: true,
-          turnPlayerName: "Avery",
         }}
-        topDiscardCard={{ rank: 2, suit: 0 }}
         onDiscardCard={onDiscardCard}
         onDrawFromDeck={vi.fn()}
         onDrawFromDiscard={vi.fn()}
-        onPlayTable={onPlayTable}
-        onPlayTableAndDiscard={vi.fn()}
+        onPlayTableAndDiscard={onPlayTableAndDiscard}
         onSendEmote={vi.fn()}
-        draftSyncMode="disabled"
       />,
     );
 
     await act(async () => {
-      dragStart("6-0-1", 0);
+      dragStart("6-0-1");
     });
     await act(async () => {
-      dragEnd("6-0-1", "table-composition-joker-0-1", 0);
+      dragEnd("6-0-1", "table-composition-joker-0-1");
     });
     await act(async () => {
-      dragStart("2-3-1", 1);
+      dragStart("2-3-1");
     });
     await act(async () => {
-      dragEnd("2-3-1", "discard-pile", 1);
+      dragEnd("2-3-1", "discard-pile");
     });
 
-    expect(onPlayTable).not.toHaveBeenCalled();
+    expect(onPlayTableAndDiscard).toHaveBeenCalledTimes(1);
     expect(onDiscardCard).not.toHaveBeenCalled();
   });
 });
@@ -1086,16 +1056,12 @@ describe("GameBoardView spectator turn drafts", () => {
           canDrawDiscard: false,
           canDiscard: false,
           isMyTurn: false,
-          turnPlayerName: "Blair",
         }}
-        topDiscardCard={{ rank: 2, suit: 0 }}
         onDiscardCard={vi.fn()}
         onDrawFromDeck={vi.fn()}
         onDrawFromDiscard={vi.fn()}
-        onPlayTable={vi.fn()}
         onPlayTableAndDiscard={vi.fn()}
         onSendEmote={vi.fn()}
-        draftSyncMode="disabled"
       />,
     );
 
@@ -1125,13 +1091,10 @@ describe("GameBoardView collection handoff", () => {
         canDrawDiscard: false,
         canDiscard: false,
         isMyTurn: false,
-        turnPlayerName: "Avery",
       },
-      topDiscardCard: discarded,
       onDiscardCard: vi.fn(),
       onDrawFromDeck: vi.fn(),
       onDrawFromDiscard: vi.fn(),
-      onPlayTable: vi.fn(),
       onPlayTableAndDiscard: vi.fn(),
       onSendEmote: vi.fn(),
       onCollectionSettled,

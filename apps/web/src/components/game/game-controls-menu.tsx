@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Agreement01Icon, Bug01Icon, Flag02Icon, Logout02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { toast } from "sonner";
+import { toast } from "#/components/ui/toast";
 import { useGameWebSocket } from "#/components/game-websocket-provider";
 import {
   AlertDialog,
@@ -36,6 +36,7 @@ import { Textarea } from "#/components/ui/textarea";
 import { m } from "#/paraglide/messages.js";
 
 type OpenDialog = "forfeit" | "end" | "report" | null;
+const dialogLayout = "max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain";
 
 export function GameControlsMenu() {
   const { state, forfeitGame, requestEndGame, reportIssue } = useGameWebSocket(
@@ -105,18 +106,18 @@ export function GameControlsMenu() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" side="bottom" className="w-56">
           <DropdownMenuGroup>
-            <DropdownMenuItem disabled={hasActiveProposal} onClick={() => setOpenDialog("end")}>
+            <DropdownMenuItem disabled={hasActiveProposal} onSelect={() => setOpenDialog("end")}>
               <HugeiconsIcon icon={Agreement01Icon} />
               {m.ask_end_game()}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setOpenDialog("report")}>
+            <DropdownMenuItem onSelect={() => setOpenDialog("report")}>
               <HugeiconsIcon icon={Bug01Icon} />
               {m.report_problem()}
             </DropdownMenuItem>
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
-            <DropdownMenuItem variant="destructive" onClick={() => setOpenDialog("forfeit")}>
+            <DropdownMenuItem variant="destructive" onSelect={() => setOpenDialog("forfeit")}>
               <HugeiconsIcon icon={Logout02Icon} />
               {m.forfeit_and_leave()}
             </DropdownMenuItem>
@@ -128,9 +129,9 @@ export function GameControlsMenu() {
         open={openDialog === "forfeit"}
         onOpenChange={(open) => setOpenDialog(open ? "forfeit" : null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className={dialogLayout}>
           <AlertDialogHeader>
-            <AlertDialogMedia>
+            <AlertDialogMedia className="max-sm:[@media(max-height:24rem)]:hidden">
               <HugeiconsIcon icon={Logout02Icon} />
             </AlertDialogMedia>
             <AlertDialogTitle>{m.forfeit_title()}</AlertDialogTitle>
@@ -155,9 +156,9 @@ export function GameControlsMenu() {
         open={openDialog === "end"}
         onOpenChange={(open) => setOpenDialog(open ? "end" : null)}
       >
-        <AlertDialogContent>
+        <AlertDialogContent className={dialogLayout}>
           <AlertDialogHeader>
-            <AlertDialogMedia>
+            <AlertDialogMedia className="max-sm:[@media(max-height:24rem)]:hidden">
               <HugeiconsIcon icon={Agreement01Icon} />
             </AlertDialogMedia>
             <AlertDialogTitle>{m.end_game_title()}</AlertDialogTitle>
@@ -179,7 +180,7 @@ export function GameControlsMenu() {
         open={openDialog === "report"}
         onOpenChange={(open) => setOpenDialog(open ? "report" : null)}
       >
-        <DialogContent>
+        <DialogContent className={dialogLayout}>
           <DialogHeader>
             <DialogTitle>{m.report_title()}</DialogTitle>
             <DialogDescription>{m.report_description()}</DialogDescription>
@@ -189,6 +190,7 @@ export function GameControlsMenu() {
               <FieldLabel htmlFor="game-problem-description">{m.what_went_wrong()}</FieldLabel>
               <Textarea
                 id="game-problem-description"
+                className="max-h-[min(10rem,25dvh)]"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 placeholder={m.problem_placeholder()}

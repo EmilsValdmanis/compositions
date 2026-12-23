@@ -27,15 +27,19 @@ function RouteStatusFrame({
     <>
       <title>{pageTitle(title)}</title>
       <div className="flex min-h-full flex-1 items-center justify-center p-6 sm:p-8">
-        <Card className="w-full max-w-lg border border-border/70 bg-card/95 shadow-xl backdrop-blur-sm">
-          <CardHeader className="gap-3">
-            <Caption className="font-medium tracking-[0.24em] uppercase">{eyebrow}</Caption>
+        <Card className="w-full max-w-lg">
+          <CardHeader>
+            <Caption className="font-medium tracking-display uppercase">{eyebrow}</Caption>
             <div className="space-y-1">
               <H2>{title}</H2>
               <CardDescription>{description}</CardDescription>
             </div>
           </CardHeader>
-          {children ? <CardFooter className="gap-3">{children}</CardFooter> : null}
+          {children ? (
+            <CardFooter>
+              <div className="flex flex-wrap gap-3">{children}</div>
+            </CardFooter>
+          ) : null}
         </Card>
       </div>
     </>
@@ -53,7 +57,7 @@ class GlobalRouteErrorBoundary extends React.Component<ErrorComponentProps> {
         <Button type="button" onClick={this.props.reset}>
           {m.try_again()}
         </Button>
-        <Button render={<Link to="/" />} nativeButton={false} variant="outline">
+        <Button render={<Link to="/" />} variant="outline">
           {m.go_home()}
         </Button>
       </RouteStatusFrame>
@@ -90,9 +94,7 @@ export function GlobalNotFoundComponent() {
       title={m.page_not_found()}
       description={m.page_not_found_description()}
     >
-      <Button render={<Link to="/" />} nativeButton={false}>
-        {m.back_home()}
-      </Button>
+      <Button render={<Link to="/" />}>{m.back_home()}</Button>
     </RouteStatusFrame>
   );
 }

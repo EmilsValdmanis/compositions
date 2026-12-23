@@ -7,7 +7,7 @@ import { isCompleteDraftComposition } from "#/components/game/game-card-utils";
 import { DealChoicePanel } from "#/components/game/deal-choice-panel";
 import { GameLobbyView } from "#/components/game/game-lobby-view";
 import { GameResultsView } from "#/components/game/game-results-view";
-import { playerName } from "#/components/game/game-view-helpers";
+import { boardTurnState } from "#/components/game/game-board-view-state";
 import { Button } from "#/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "#/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
@@ -347,13 +347,6 @@ export function DevGameUi() {
 
   const resolvedPerspectiveId = scenario?.controlledPlayerId ?? "";
 
-  const isMyTurn = game?.turn.playerId === resolvedPerspectiveId;
-  const canDraw = Boolean(game) && isMyTurn && !game.turn.hasDrawn;
-  const topDiscardCard = game?.discardPile[0] ?? null;
-  const canDrawDeck = canDraw && !game?.turn.mustUseDiscardDraw && (game?.drawPileCount ?? 0) > 0;
-  const canDrawDiscard = canDraw && Boolean(topDiscardCard);
-  const canDiscard = Boolean(game) && isMyTurn && Boolean(game.turn.hasDrawn);
-  const turnPlayerName = playerName(players, game?.turn.playerId);
   const resultsRoom: RoomSnapshot | null = room
     ? {
         ...room,
@@ -385,16 +378,6 @@ export function DevGameUi() {
 
     return {
       action: "discard",
-      playerId: resolvedPerspectiveId,
-      ok: true,
-    } satisfies ActionResult;
-  }
-
-  async function handlePlayTable(play: TablePlayRequest) {
-    updateGame((current) => applyTablePlay(current, play));
-
-    return {
-      action: "play",
       playerId: resolvedPerspectiveId,
       ok: true,
     } satisfies ActionResult;
@@ -456,10 +439,11 @@ export function DevGameUi() {
   return (
     <section className="mx-auto flex h-full min-h-0 w-full flex-1 flex-col gap-2 md:gap-4 [@media(max-height:600px)]:gap-2">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex min-h-8 items-center gap-2">
+        <div className="flex min-h-8 max-w-full items-center gap-2 overflow-x-auto">
           {viewMode === "results" ? (
             <>
               <ToggleGroup
+                deselectable={false}
                 value={[resultsMode]}
                 onValueChange={(value) => {
                   const nextMode = value[0];
@@ -491,7 +475,7 @@ export function DevGameUi() {
         <Tabs
           value={viewMode}
           onValueChange={(value) => setViewMode(value as DevViewMode)}
-          className="flex-none"
+          className="max-w-full flex-none overflow-x-auto"
         >
           <TabsList aria-label={m.dev_preview_mode()}>
             <TabsTrigger value="start">{m.start()}</TabsTrigger>
@@ -503,7 +487,10 @@ export function DevGameUi() {
         </Tabs>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:overflow-visible [@media(max-height:600px)]:overflow-hidden">
+      <div
+        key={viewMode}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden md:overflow-visible [@media(max-height:600px)]:overflow-hidden"
+      >
         {viewMode === "cards" ? (
           <CardDeckGallery />
         ) : viewMode === "start" ? (
@@ -537,7 +524,7 @@ export function DevGameUi() {
             />
           </div>
         ) : viewMode === "deal" ? (
-          <div className="mx-auto flex w-full max-w-xl flex-1 items-center px-2 py-6">
+          <div className="mx-auto flex w-full max-w-xl flex-1 items-center-safe overflow-y-auto px-2 py-6">
             <DealChoicePanel
               players={players}
               dealChoice={{
@@ -578,21 +565,12 @@ export function DevGameUi() {
             roomCode={room.code}
             playerId={resolvedPerspectiveId}
             players={players}
-            turnState={{
-              canDrawDeck,
-              canDrawDiscard,
-              canDiscard,
-              isMyTurn,
-              turnPlayerName,
-            }}
-            topDiscardCard={topDiscardCard}
+            turnState={boardTurnState(game, resolvedPerspectiveId)}
             onDiscardCard={handleDiscardCard}
             onDrawFromDeck={() => updateGame(drawFromDeck)}
             onDrawFromDiscard={() => updateGame(drawFromDiscard)}
-            onPlayTable={handlePlayTable}
             onPlayTableAndDiscard={handlePlayTableAndDiscard}
             onSendEmote={() => {}}
-            draftSyncMode="disabled"
           />
         )}
       </div>

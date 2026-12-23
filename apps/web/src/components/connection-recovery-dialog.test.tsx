@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import "#/test/popovers";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 
 await vi.mock("#/components/game-websocket-provider", () => ({
@@ -12,7 +13,7 @@ const { ConnectionRecoveryDialog } = await import("#/components/connection-recov
 afterEach(cleanup);
 
 describe("ConnectionRecoveryDialog", () => {
-  it("opens during recovery and closes after the connection is restored", () => {
+  it("opens during recovery and closes after the connection is restored", async () => {
     const view = render(<ConnectionRecoveryDialog connectionStatus="connecting" />);
 
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -29,7 +30,9 @@ describe("ConnectionRecoveryDialog", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.getByRole("dialog")).toBeTruthy();
 
-    view.rerender(<ConnectionRecoveryDialog connectionStatus="connected" />);
+    await act(async () => {
+      view.rerender(<ConnectionRecoveryDialog connectionStatus="connected" />);
+    });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

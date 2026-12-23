@@ -1,10 +1,9 @@
 import * as React from "react";
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
+import { mergeProps, renderElement, type RenderProp } from "@ui-sdk/react/primitive";
 import { cva, type VariantProps } from "class-variance-authority";
+import { cn } from "cn";
 
-import { cn } from "@/lib/utils";
-import { Separator } from "@/components/ui/separator";
+import { Separator } from "#/components/ui/separator";
 
 function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
@@ -39,12 +38,11 @@ const itemVariants = cva(
         default: "border-transparent",
         outline: "border-border",
         muted: "border-transparent bg-muted/50",
-        primary: "border-primary/40 bg-primary/10",
       },
       size: {
         default: "gap-3.5 px-4 py-3.5",
         sm: "gap-3.5 px-3.5 py-3",
-        xs: "gap-2.5 px-3 py-2.5 in-data-[slot=dropdown-menu-content]:p-0",
+        xs: "gap-2.5 px-3 py-2.5 in-data-[slot=dropdown-menu-content]:p-0 in-data-[slot=menu-content]:p-0",
       },
     },
     defaultVariants: {
@@ -60,22 +58,18 @@ function Item({
   size = "default",
   render,
   ...props
-}: useRender.ComponentProps<"div"> & VariantProps<typeof itemVariants>) {
-  return useRender({
-    defaultTagName: "div",
-    props: mergeProps<"div">(
+}: React.ComponentProps<"div"> & { render?: RenderProp } & VariantProps<typeof itemVariants>) {
+  return renderElement(
+    "div",
+    mergeProps(
+      { "data-slot": "item", "data-variant": variant, "data-size": size },
       {
         className: cn(itemVariants({ variant, size, className })),
       },
       props,
     ),
     render,
-    state: {
-      slot: "item",
-      variant,
-      size,
-    },
-  });
+  );
 }
 
 const itemMediaVariants = cva(

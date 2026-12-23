@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { colorScheme } from "#/lib/preferences";
 
 const { fireConfettiMock } = vi.hoisted(() => ({
   fireConfettiMock: vi.fn(),
@@ -20,7 +21,7 @@ describe("celebration confetti themes", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     fireConfettiMock.mockClear();
-    document.documentElement.classList.remove("light", "dark");
+    colorScheme.set("system");
   });
 
   afterEach(() => {
@@ -28,7 +29,7 @@ describe("celebration confetti themes", () => {
   });
 
   it("uses dark contrasting flakes instead of white in light mode", async () => {
-    document.documentElement.classList.add("light");
+    colorScheme.set("light");
 
     await fireCelebrationConfetti();
 
@@ -40,7 +41,7 @@ describe("celebration confetti themes", () => {
   });
 
   it("keeps bright flakes for contrast in dark mode", async () => {
-    document.documentElement.classList.add("dark");
+    colorScheme.set("dark");
 
     await fireCelebrationConfetti();
 
@@ -50,7 +51,7 @@ describe("celebration confetti themes", () => {
   });
 
   it("uses the resolved theme for the side-streaming celebration", async () => {
-    document.documentElement.classList.add("light");
+    colorScheme.set("light");
 
     await fireStreamingCelebrationConfetti({ durationMs: 500 });
 

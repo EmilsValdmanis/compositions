@@ -8,7 +8,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "#/components/ui/toast";
 import { type SocialUser } from "@compositions/protocol";
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import {
@@ -38,7 +38,7 @@ import {
 } from "#/components/ui/sidebar";
 import { Skeleton } from "#/components/ui/skeleton";
 import { formatPlaytime } from "#/lib/format-playtime";
-import { cn, getUserInitials } from "#/lib/utils";
+import { getUserInitials } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 
 export function formatGameDuration(startedAt: string, now = Date.now()): string {
@@ -138,28 +138,28 @@ export function SidebarFriendsList({
   }
 
   return (
-    <SidebarGroup className="min-h-0 flex-1 overflow-hidden pt-0">
+    <SidebarGroup className="min-h-0 flex-1 overflow-hidden">
       <SidebarGroupLabel>{m.friends()}</SidebarGroupLabel>
       <SidebarGroupContent
-        className="no-scrollbar min-h-0 flex-1 scroll-fade-y overflow-y-auto pr-1 group-data-[collapsible=icon]:pr-0"
+        className="no-scrollbar min-h-0 flex-1 overflow-y-auto"
         aria-busy={isLoading}
       >
         {isLoading ? (
           <SidebarMenu aria-hidden="true">
             {Array.from({ length: 3 }, (_, index) => (
               <SidebarMenuItem key={index}>
-                <Skeleton className="h-9 w-full rounded-xl group-data-[collapsible=icon]:size-8" />
+                <Skeleton className="h-9 w-full group-data-[collapsible=icon]:size-8" />
               </SidebarMenuItem>
             ))}
           </SidebarMenu>
         ) : sortedFriends.length === 0 ? (
-          <Empty className="p-3 group-data-[collapsible=icon]:hidden">
+          <Empty className="group-data-[collapsible=icon]:hidden">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <HugeiconsIcon icon={UserGroupIcon} />
               </EmptyMedia>
               <EmptyTitle>{m.no_friends()}</EmptyTitle>
-              <EmptyDescription className="text-xs">{m.no_friends_description()}</EmptyDescription>
+              <EmptyDescription>{m.no_friends_description()}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
@@ -179,7 +179,8 @@ export function SidebarFriendsList({
                       render={
                         <SidebarMenuButton
                           type="button"
-                          className="group-data-[collapsible=icon]:p-1!"
+
+                          className="group-data-[collapsible=icon]:justify-center"
                           aria-label={m.open_friend_menu({ name: friend.name })}
                           tooltip={friend.name}
                         />
@@ -192,10 +193,7 @@ export function SidebarFriendsList({
                         <AvatarFallback>{getUserInitials(friend.name)}</AvatarFallback>
                         <AvatarBadge
                           title={friend.online ? m.friend_online() : m.friend_offline()}
-                          className={cn(
-                            "ring-sidebar",
-                            friend.online ? "bg-primary" : "bg-destructive",
-                          )}
+                          variant={friend.online ? "default" : "destructive"}
                         />
                       </Avatar>
                       <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5 group-data-[collapsible=icon]:hidden">
@@ -228,7 +226,7 @@ export function SidebarFriendsList({
                         {friend.activeGame ? (
                           <DropdownMenuItem
                             disabled={!onSpectate || !canSpectate || pending}
-                            onClick={() => void spectate(friend)}
+                            onSelect={() => void spectate(friend)}
                           >
                             <HugeiconsIcon icon={ViewIcon} />
                             {m.watch_game()}
@@ -236,19 +234,14 @@ export function SidebarFriendsList({
                         ) : null}
                         <DropdownMenuItem
                           disabled={!inviteEnabled || pending}
-                          onClick={() => void invite(friend)}
+                          onSelect={() => void invite(friend)}
                         >
                           <HugeiconsIcon icon={GameController03Icon} />
                           {m.invite_to_game()}
                         </DropdownMenuItem>
                         <DropdownMenuItem
-                          render={
-                            <Link
-                              to="/players/$playerId"
-                              params={{ playerId: friend.id }}
-                              onClick={() => setOpenMobile(false)}
-                            />
-                          }
+                          onSelect={() => setOpenMobile(false)}
+                          render={<Link to="/players/$playerId" params={{ playerId: friend.id }} />}
                         >
                           <HugeiconsIcon icon={UserIcon} />
                           {m.view_profile()}
@@ -261,7 +254,7 @@ export function SidebarFriendsList({
                             <DropdownMenuItem
                               variant="destructive"
                               disabled={pending}
-                              onClick={() => void unfriend(friend)}
+                              onSelect={() => void unfriend(friend)}
                             >
                               <HugeiconsIcon icon={UserRemove01Icon} />
                               {m.unfriend()}

@@ -1,7 +1,5 @@
-import { rankLabel } from "#/components/game/card";
-import { type CSSProperties, type ReactNode } from "react";
-import { useDraggable } from "@dnd-kit/core";
-import { useSortable } from "@dnd-kit/sortable";
+import { rankLabel, type DisplayCard } from "#/components/game/card";
+import { type ReactNode } from "react";
 import {
   Clubs02Icon,
   Diamond01Icon,
@@ -11,9 +9,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 
-import type { DisplayCard } from "./card";
 import { cardName } from "#/components/game/game-card-utils";
-import { useShouldReduceMotion } from "#/lib/reduced-motion";
 import { cn } from "#/lib/utils";
 import { Badge } from "#/components/ui/badge";
 import { m } from "#/paraglide/messages.js";
@@ -64,7 +60,7 @@ const gameCardSizeClassNames: Record<GameCardSize, string> = {
 const cardCornerTextClassNames: Record<GameCardSize, string> = {
   hand: "text-xs/none xl:text-lg/none",
   default: "text-xs/none xl:text-sm/none",
-  compact: "text-[0.65rem]/none",
+  compact: "text-card-label/none",
 };
 
 const cardCornerStartInsetClassNames: Record<GameCardSize, string> = {
@@ -82,25 +78,8 @@ const cardCornerEndInsetClassNames: Record<GameCardSize, string> = {
 const cardCenterSuitClassNames: Record<GameCardSize, string> = {
   hand: "size-6 xl:size-8",
   default: "size-6 xl:size-7",
-  compact: "size-[1.125rem]",
+  compact: "size-4.5",
 };
-
-function gameCardClassName(card: DisplayCard, size: GameCardSize, className?: string) {
-  return cn(
-    "relative isolate grid shrink-0 place-items-center rounded-xl border shadow-sm transition-[transform,box-shadow,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none",
-    cardAccentClass(card),
-    gameCardSizeClassNames[size],
-    className,
-  );
-}
-
-function faceDownGameCardClassName(size: GameCardSize, className?: string) {
-  return cn(
-    "relative isolate grid shrink-0 place-items-center rounded-xl border border-border bg-card shadow-sm transition-[transform,box-shadow,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] select-none",
-    gameCardSizeClassNames[size],
-    className,
-  );
-}
 
 function OutlinedCardIcon({ icon, className }: { icon: IconSvgElement; className?: string }) {
   return (
@@ -117,7 +96,7 @@ function CardCorner({ rank, size, end }: { rank: string; size: GameCardSize; end
   return (
     <span
       className={cn(
-        "absolute z-10 font-semibold tracking-[-0.04em]",
+        "absolute z-10 font-semibold tracking-tighter",
         cardCornerTextClassNames[size],
         end ? cardCornerEndInsetClassNames[size] : cardCornerStartInsetClassNames[size],
       )}
@@ -174,11 +153,10 @@ type GameCardDecoration = {
 function decorationRingClassName(highlight?: GameCardDecoration["highlight"]) {
   switch (highlight) {
     case "new":
-      return "border-primary/60 ring-1 ring-primary/60 ring-offset-2 ring-offset-background shadow-[0_0_0_1px_hsl(var(--primary)/0.2)]";
+      return "border-primary/60 ring-1 ring-primary/60 ring-offset-2 ring-offset-background";
     case "addition":
-      return "border-primary/70 ring-2 ring-primary ring-offset-2 ring-offset-background shadow-[0_0_0_1px_hsl(var(--primary)/0.35)]";
     case "joker_reclaim":
-      return "border-primary/70 ring-2 ring-primary ring-offset-2 ring-offset-background shadow-[0_0_0_1px_hsl(var(--primary)/0.35)]";
+      return "border-primary/70 ring-2 ring-primary ring-offset-2 ring-offset-background";
     default:
       return null;
   }
@@ -198,14 +176,14 @@ function GameCardDecorationLayer({ decoration }: { decoration?: GameCardDecorati
   return (
     <>
       {decoration.label ? (
-        <div className="absolute bottom-0 left-1/2 z-10 -translate-x-1/2 translate-y-[calc(100%+0.16rem)] whitespace-nowrap">
+        <div className="absolute top-full left-1/2 z-10 mt-0.5 -translate-x-1/2 whitespace-nowrap">
           {decoration.label}
         </div>
       ) : null}
       {decoration.footer ? (
         <Badge
           variant="outline"
-          className="absolute bottom-1 left-1/2 z-10 -translate-x-1/2 translate-y-1/2 shadow-sm"
+          className="absolute bottom-1 left-1/2 z-10 -translate-x-1/2 translate-y-1/2"
         >
           {decoration.footer}
         </Badge>
@@ -214,229 +192,49 @@ function GameCardDecorationLayer({ decoration }: { decoration?: GameCardDecorati
   );
 }
 
-function SortableGameCard({
-  card,
-  id,
-  cardIndex,
-  size,
-  className,
-  faceDown,
-  data,
-  decoration,
-  invalid,
-}: {
-  card: DisplayCard;
-  id: string;
-  cardIndex: number;
-  size: GameCardSize;
-  className?: string;
-  faceDown?: boolean;
-  data?: Record<string, unknown>;
-  decoration?: GameCardDecoration;
-  invalid?: boolean;
-}) {
-  const shouldReduceMotion = useShouldReduceMotion();
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id,
-    data: { cardIndex, ...data },
-  });
-  const accessibleName = faceDown ? m.face_down_card() : cardName(card);
-
-  const style: CSSProperties = {
-    transform: transform
-      ? `translate3d(${transform.x}px, ${transform.y}px, 0) scaleX(${transform.scaleX}) scaleY(${transform.scaleY})`
-      : undefined,
-    transition: shouldReduceMotion ? undefined : transition,
-    opacity: isDragging ? 0 : 1,
-    zIndex: isDragging ? 20 : undefined,
-  };
-
-  return (
-    <button
-      ref={setNodeRef}
-      type="button"
-      data-game-card
-      data-card-rank={card.rank}
-      data-card-suit={card.suit}
-      data-card-joker={card.isJoker || undefined}
-      style={style}
-      className={cn(
-        faceDown
-          ? faceDownGameCardClassName(size, className)
-          : gameCardClassName(card, size, className),
-        decorationRingClassName(decoration?.highlight),
-        invalidRingClassName(invalid),
-        "cursor-grab touch-pan-x active:scale-[0.98] active:cursor-grabbing xl:touch-none",
-      )}
-      title={accessibleName}
-      aria-label={accessibleName}
-      {...listeners}
-      {...attributes}
-    >
-      {faceDown ? renderGameCardBack() : renderGameCardFace(card, size)}
-      <GameCardDecorationLayer decoration={decoration} />
-    </button>
-  );
-}
-
-function DraggableGameCard({
-  card,
-  id,
-  size,
-  className,
-  disabled,
-  faceDown,
-  data,
-  decoration,
-  invalid,
-}: {
-  card: DisplayCard;
-  id: string;
-  size: GameCardSize;
-  className?: string;
-  disabled?: boolean;
-  faceDown?: boolean;
-  data?: Record<string, unknown>;
-  decoration?: GameCardDecoration;
-  invalid?: boolean;
-}) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-    id,
-    disabled,
-    data,
-  });
-  const accessibleName = faceDown ? m.face_down_card() : cardName(card);
-
-  const style: CSSProperties = {
-    transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
-    opacity: isDragging ? 0 : 1,
-    zIndex: isDragging ? 20 : undefined,
-  };
-
-  return (
-    <button
-      ref={setNodeRef}
-      type="button"
-      data-game-card
-      data-card-rank={card.rank}
-      data-card-suit={card.suit}
-      data-card-joker={card.isJoker || undefined}
-      style={style}
-      disabled={disabled}
-      className={cn(
-        faceDown
-          ? faceDownGameCardClassName(size, className)
-          : gameCardClassName(card, size, className),
-        decorationRingClassName(decoration?.highlight),
-        invalidRingClassName(invalid),
-        disabled
-          ? "cursor-default opacity-50"
-          : "cursor-grab touch-pan-x active:scale-[0.98] active:cursor-grabbing xl:touch-none",
-      )}
-      title={accessibleName}
-      aria-label={accessibleName}
-      {...listeners}
-      {...attributes}
-    >
-      {faceDown ? renderGameCardBack() : renderGameCardFace(card, size)}
-      <GameCardDecorationLayer decoration={decoration} />
-    </button>
-  );
-}
-
-export function GameCard({
-  card,
-  size = "default",
-  className,
-  draggable,
-  dragSource,
-  faceDown,
-  decoration,
-  invalid,
-}: {
+export type GameCardProps = {
   card: DisplayCard;
   size?: GameCardSize;
   className?: string;
-  draggable?: {
-    id: string;
-    cardIndex: number;
-    isVirtual?: boolean;
-  };
-  dragSource?: {
-    id: string;
-    disabled?: boolean;
-    data?: Record<string, unknown>;
-  };
   faceDown?: boolean;
   decoration?: GameCardDecoration;
   invalid?: boolean;
-}) {
-  if (draggable) {
-    return (
-      <SortableGameCard
-        card={card}
-        id={draggable.id}
-        cardIndex={draggable.cardIndex}
-        size={size}
-        className={className}
-        faceDown={faceDown}
-        data={{ card, isVirtual: draggable.isVirtual }}
-        decoration={decoration}
-        invalid={invalid}
-      />
-    );
-  }
+};
 
-  if (dragSource) {
-    return (
-      <DraggableGameCard
-        card={card}
-        id={dragSource.id}
-        size={size}
-        className={className}
-        disabled={dragSource.disabled}
-        data={dragSource.data}
-        faceDown={faceDown}
-        decoration={decoration}
-        invalid={invalid}
-      />
-    );
-  }
-
+export function gameCardProps({
+  card,
+  size = "default",
+  className,
+  faceDown,
+  decoration,
+  invalid,
+}: GameCardProps) {
   const accessibleName = faceDown ? m.face_down_card() : cardName(card);
+  return {
+    "data-game-card": true,
+    "data-card-rank": card.rank,
+    "data-card-suit": card.suit,
+    "data-card-joker": card.isJoker || undefined,
+    title: accessibleName,
+    "aria-label": accessibleName,
+    "aria-invalid": invalid || undefined,
+    className: cn(
+      "relative isolate grid shrink-0 place-items-center rounded-xl border shadow-sm transition duration-150 ease-card select-none",
+      faceDown ? "border-border bg-card" : cardAccentClass(card),
+      gameCardSizeClassNames[size],
+      className,
+      decorationRingClassName(decoration?.highlight),
+      invalidRingClassName(invalid),
+    ),
+    children: (
+      <>
+        {faceDown ? renderGameCardBack() : renderGameCardFace(card, size)}
+        <GameCardDecorationLayer decoration={decoration} />
+      </>
+    ),
+  };
+}
 
-  return (
-    <div
-      data-game-card
-      data-card-rank={card.rank}
-      data-card-suit={card.suit}
-      data-card-joker={card.isJoker || undefined}
-      className={
-        faceDown
-          ? faceDownGameCardClassName(
-              size,
-              cn(
-                className,
-                decorationRingClassName(decoration?.highlight),
-                invalidRingClassName(invalid),
-              ),
-            )
-          : gameCardClassName(
-              card,
-              size,
-              cn(
-                className,
-                decorationRingClassName(decoration?.highlight),
-                invalidRingClassName(invalid),
-              ),
-            )
-      }
-      title={accessibleName}
-      aria-label={accessibleName}
-      aria-invalid={invalid || undefined}
-    >
-      {faceDown ? renderGameCardBack() : renderGameCardFace(card, size)}
-      <GameCardDecorationLayer decoration={decoration} />
-    </div>
-  );
+export function GameCard(props: GameCardProps) {
+  return <div {...gameCardProps(props)} />;
 }

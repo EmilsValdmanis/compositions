@@ -32,12 +32,17 @@ it("removes only the submitted copy of a card from the development hand", async 
   const hand = board!.game!.hand;
   const selected = hand[0]!;
   await act(async () => {
-    await board.onPlayTable({
-      compositions: [{ cards: [{ ...selected }] }],
-      additions: [],
-      reclaims: [],
-    });
+    await board.onPlayTableAndDiscard(
+      {
+        compositions: [{ cards: [{ ...selected }] }],
+        additions: [],
+        reclaims: [],
+      },
+      hand.length - 2,
+      hand.at(-1)!,
+    );
   });
-  expect(board!.game!.hand).toEqual(hand.slice(1));
+  expect(board!.game!.hand).toEqual(hand.slice(1, -1));
+  expect(board!.game!.discardPile[0]).toEqual(hand.at(-1)!);
   expect(board!.game!.activeCompositions.at(-1)?.cards).toEqual([selected]);
 });

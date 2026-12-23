@@ -3,11 +3,12 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "bun:test";
 
+import { DrawCard } from "./game-card-input";
 import { GameCard } from "#/components/game/game-card";
-import { setReducedMotionPreferenceEnabled } from "#/lib/reduced-motion";
+import { reducedMotion } from "#/lib/preferences";
 
 afterEach(() => {
-  setReducedMotionPreferenceEnabled(false);
+  reducedMotion.set("false");
   cleanup();
 });
 
@@ -58,17 +59,13 @@ describe("GameCard", () => {
   });
 
   it("keeps interactive cards visible when reduced motion is enabled", () => {
-    setReducedMotionPreferenceEnabled(true);
+    reducedMotion.set("true");
 
-    const view = render(
-      <GameCard
-        card={{ rank: 7, suit: 3 }}
-        dragSource={{ id: "discard-draw", data: { drawSource: "discard" } }}
-      />,
-    );
+    const view = render(<DrawCard card={{ rank: 7, suit: 3 }} source="discard" disabled={false} />);
 
     const card = view.container.querySelector("button");
-    expect(card?.style.opacity).toBe("1");
+    expect(card?.classList.contains("opacity-0")).toBe(false);
+    expect(card?.getAttribute("aria-label")).toBeTruthy();
     expect(card?.querySelector("svg")).toBeTruthy();
   });
 });

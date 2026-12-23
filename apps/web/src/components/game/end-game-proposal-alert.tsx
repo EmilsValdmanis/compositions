@@ -55,16 +55,16 @@ export function EndGameProposalAlert() {
       <AlertTitle>
         {isTechnicalAbort ? m.technical_abort_requested() : m.end_by_agreement()}
       </AlertTitle>
-      <AlertDescription>
+      <AlertDescription className="min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <P>
+            <P className="wrap-anywhere">
               {proposer?.name ?? m.a_player()}{" "}
               {isTechnicalAbort ? m.reported_game_problem() : m.would_end_without_winner()}.
             </P>
             {proposal.description ? <P className="truncate">“{proposal.description}”</P> : null}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">
               <AnimatedNumber value={proposal.agreedPlayerIds.length} />/
               <AnimatedNumber value={proposal.eligiblePlayerIds.length} /> {m.agreed()}

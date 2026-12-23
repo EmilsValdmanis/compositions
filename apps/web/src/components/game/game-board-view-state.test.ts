@@ -643,10 +643,10 @@ describe("buildVirtualReclaimedJokers", () => {
     const virtualJokers = buildVirtualReclaimedJokers(tableCompositions);
 
     expect(virtualJokers).toHaveLength(1);
-    expect(virtualJokers[0]?.entry.card).toEqual({ isJoker: true });
-    expect(virtualJokers[0]?.entry.isVirtual).toBe(true);
-    expect(virtualJokers[0]?.entry.sourceIndex).toBe(-1);
-    expect(virtualJokers[0]?.entry.key).toBe("reclaimed-joker-0-2");
+    expect(virtualJokers[0]?.card).toEqual({ isJoker: true });
+    expect(virtualJokers[0]?.isVirtual).toBe(true);
+    expect(virtualJokers[0]?.sourceIndex).toBe(-1);
+    expect(virtualJokers[0]?.key).toBe("reclaimed-joker-0-2");
   });
 
   it("orders repeated prepend additions from lowest to highest in the preview", () => {
@@ -769,7 +769,7 @@ describe("buildVirtualReclaimedJokers", () => {
 
     expect(resolved.virtualReclaimedJokers).toHaveLength(1);
     expect(resolved.draftCompositions[1]?.handKeys).toContain("reclaimed-joker-0-1");
-    expect(resolved.allHandEntries.some((entry) => entry.key === "reclaimed-joker-0-1")).toBe(true);
+    expect(resolved.allEntryByKey.has("reclaimed-joker-0-1")).toBe(true);
   });
 });
 

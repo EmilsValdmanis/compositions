@@ -78,7 +78,7 @@ function H6({ className, ...props }: HeadingProps<"h6">) {
 const paragraphVariants = cva("font-normal tracking-normal", {
   variants: {
     size: {
-      xs: "text-[0.7rem]/4 md:text-xs/5",
+      xs: "text-2xs/4 md:text-xs/5",
       sm: "text-xs/5 md:text-sm/5",
       default: "text-xs/5 md:text-sm/6",
       lg: "text-sm/6 md:text-base/7",
@@ -99,7 +99,7 @@ function Caption({ className, ...props }: ComponentProps<"p">) {
   return (
     <p
       className={cn(
-        "text-[0.7rem]/4 font-normal tracking-normal text-muted-foreground md:text-xs/5",
+        "text-2xs/4 font-normal tracking-normal text-muted-foreground md:text-xs/5",
         className,
       )}
       {...props}

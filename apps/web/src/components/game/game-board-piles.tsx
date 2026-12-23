@@ -1,6 +1,6 @@
 import { type CardSnapshot } from "@compositions/protocol";
 import { DiscardDropZone } from "#/components/game/discard-drop-zone";
-import { GameCard } from "#/components/game/game-card";
+import { DrawCard } from "#/components/game/game-card-input";
 import { FACE_DOWN_CARD, type DisplayCard } from "#/components/game/card";
 import { AnimatedNumber } from "#/components/ui/animated-number";
 import { Card, CardContent } from "#/components/ui/card";
@@ -10,18 +10,14 @@ function TableCardPile({
   count,
   card,
   faceDown,
-  dragSource,
+  canDraw,
   countOnCard,
   motionSource,
 }: {
   count: number;
   card: DisplayCard;
   faceDown?: boolean;
-  dragSource: {
-    id: string;
-    disabled: boolean;
-    data: { drawSource: "deck" | "discard" };
-  };
+  canDraw: boolean;
   countOnCard?: boolean;
   motionSource: "deck" | "discard";
 }) {
@@ -36,7 +32,7 @@ function TableCardPile({
     >
       {count > 0 ? (
         <div className="relative">
-          <GameCard card={card} faceDown={faceDown} dragSource={dragSource} />
+          <DrawCard card={card} faceDown={faceDown} source={motionSource} disabled={!canDraw} />
           {countOnCard ? (
             <span className="pointer-events-none absolute inset-0 grid place-items-center">
               <AnimatedNumber value={count} />
@@ -48,9 +44,7 @@ function TableCardPile({
           className="grid h-20 w-14 place-items-center rounded-2xl border border-dashed border-border/70 xl:h-24 xl:w-16"
           aria-hidden="true"
         >
-          {countOnCard ? (
-            <AnimatedNumber className="font-heading text-xs text-muted-foreground" value={0} />
-          ) : null}
+          {countOnCard ? <AnimatedNumber value={0} /> : null}
         </div>
       )}
     </div>
@@ -73,17 +67,13 @@ export function GameBoardPiles({
   canDiscard: boolean;
 }) {
   return (
-    <Card size="sm" className="[--card-spacing:--spacing(2)] xl:[--card-spacing:--spacing(4)]">
-      <CardContent className="grid grid-cols-2 items-center gap-2">
+    <Card size="sm">
+      <CardContent className="grid grid-cols-2 items-center">
         <TableCardPile
           count={drawPileCount}
           card={FACE_DOWN_CARD}
           faceDown
-          dragSource={{
-            id: "draw-pile",
-            disabled: !canDrawDeck,
-            data: { drawSource: "deck" },
-          }}
+          canDraw={canDrawDeck}
           countOnCard
           motionSource="deck"
         />
@@ -92,11 +82,7 @@ export function GameBoardPiles({
           <TableCardPile
             count={discardPileCount}
             card={topDiscardCard ?? FACE_DOWN_CARD}
-            dragSource={{
-              id: "discard-draw",
-              disabled: !canDrawDiscard,
-              data: { drawSource: "discard" },
-            }}
+            canDraw={canDrawDiscard}
             motionSource="discard"
           />
         </DiscardDropZone>

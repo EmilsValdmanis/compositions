@@ -1,17 +1,19 @@
 // @vitest-environment jsdom
-import { type ReactNode } from "react";
+import { StrictMode, type ReactNode } from "react";
 
-const { act, cleanup, fireEvent, render, screen, waitFor, within } =
+const { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } =
   await import("@testing-library/react");
 const { afterEach, beforeEach, describe, expect, it, vi } = await import("bun:test");
 
 await vi.mock("@tanstack/react-router", () => ({
+  getRouteApi: () => ({ useRouteContext: () => ({ session: { user: { id: "player" } } }) }),
   useNavigate: () => vi.fn(),
 }));
 
 const { GameWebSocketProvider, useGameWebSocket, useGameCommands } =
   await import("#/components/game-websocket-provider");
 const { NotificationsDropdown } = await import("#/components/social/notifications-dropdown");
+const { AutoConnectWebSocket } = await import("#/components/routes/auto-connect-websocket");
 
 const sockets: FakeWebSocket[] = [];
 
@@ -135,6 +137,37 @@ describe("GameWebSocketProvider", () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it("opens only one socket when React replays the connection effects", async () => {
+    const view = render(
+      <StrictMode>
+        <GameWebSocketProvider>
+          <AutoConnectWebSocket />
+        </GameWebSocketProvider>
+      </StrictMode>,
+    );
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    expect(sockets[0]!.readyState).toBe(FakeWebSocket.CONNECTING);
+    view.unmount();
+    expect(sockets[0]!.readyState).toBe(FakeWebSocket.CLOSED);
+  });
+
+  it("ignores revocation while signing out and can resume the session if logout fails", () => {
+    const { result } = renderHook(() => useGameWebSocket(), { wrapper: GameWebSocketProvider });
+    act(() => result.current.connect());
+    const socket = sockets[0]!;
+    act(() => {
+      socket.open();
+      socket.message({ type: "connected", data: { sessionId: "session", playerId: "player" } });
+      result.current.stop();
+      socket.onclose?.({ code: 1008, reason: "auth_required" } as CloseEvent);
+    });
+    expect(socket.readyState).toBe(FakeWebSocket.CLOSED);
+    expect(result.current.state.lastErrorCode).toBeNull();
+    act(() => result.current.connect());
+    sockets[1]!.open();
+    expect(connectEnvelope(sockets[1]!).data?.sessionId).toBe("session");
   });
 
   it("only updates subscribers whose selected state changed", async () => {

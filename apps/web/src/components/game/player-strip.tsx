@@ -7,7 +7,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { toast } from "#/components/ui/toast";
 import { type GameSnapshot, type PlayerSnapshot, type SocialState } from "@compositions/protocol";
 import { PlayerEmoteBubble } from "#/components/game/player-emotes";
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
@@ -32,6 +32,10 @@ import {
 import { AnimatedNumber } from "#/components/ui/animated-number";
 import { cn, getUserInitials } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
+
+export function TurnIndicator() {
+  return <span aria-hidden="true" className="player-turn-indicator" />;
+}
 
 function PlayerAvatar({
   player,
@@ -67,7 +71,8 @@ function PlayerAvatar({
       {player.imageUrl ? <AvatarImage src={player.imageUrl} alt={player.name} /> : null}
       <AvatarFallback>{getUserInitials(player.name)}</AvatarFallback>
       <AvatarBadge
-        className={cn("ring-card", player.connected ? "bg-primary" : "bg-destructive")}
+        variant={player.connected ? "default" : "destructive"}
+        title={player.connected ? m.friend_online() : m.friend_offline()}
       />
     </Avatar>
   );
@@ -82,7 +87,7 @@ function PlayerAvatar({
             type="button"
             variant="ghost"
             size="icon"
-            className="rounded-full"
+
             aria-label={m.open_player_menu({ name: player.name })}
           />
         }
@@ -101,7 +106,7 @@ function PlayerAvatar({
           {!isSelf && onSendFriendRequest ? (
             <DropdownMenuItem
               disabled={isFriend || requestSent || requestReceived}
-              onClick={() => void addFriend()}
+              onSelect={() => void addFriend()}
             >
               <HugeiconsIcon icon={isFriend ? UserMultipleIcon : UserAdd01Icon} />
               {isFriend
@@ -148,12 +153,12 @@ export function PlayerStrip({
     <ItemGroup
       data-presentation={presentation}
       className={cn(
-        "grid max-w-full min-w-0 gap-2 has-data-[size=sm]:gap-2",
+        "grid max-w-full min-w-0",
         isMenu
-          ? "gap-0.5 overflow-visible p-0"
+          ? "overflow-visible"
           : mobileHorizontal
-            ? "auto-cols-[minmax(9rem,1fr)] grid-flow-col overflow-x-auto overscroll-x-contain pb-1 xl:auto-cols-auto xl:grid-flow-row xl:overflow-visible xl:pb-0"
-            : "min-h-0 flex-1 content-start overflow-y-auto overscroll-y-contain pr-1",
+            ? "auto-cols-[minmax(9rem,1fr)] grid-flow-col overflow-x-auto overscroll-x-contain xl:auto-cols-auto xl:grid-flow-row xl:overflow-visible"
+            : "min-h-0 flex-1 content-start overflow-y-auto overscroll-y-contain",
       )}
     >
       {players.map((player) => {
@@ -168,16 +173,9 @@ export function PlayerStrip({
             data-active-turn={showActiveTurn ? "true" : undefined}
             variant={isMenu ? "default" : "outline"}
             size="xs"
-            className={cn(
-              "player-turn-surface relative max-w-full min-w-0 flex-nowrap",
-              showActiveTurn && "player-turn-surface-active",
-              isMenu
-                ? "gap-2 rounded-xl in-data-[slot=dropdown-menu-content]:px-1.5 in-data-[slot=dropdown-menu-content]:py-1"
-                : mobileHorizontal
-                  ? "gap-2 px-2 py-1.5 xl:gap-3 xl:px-3 xl:py-2"
-                  : null,
-            )}
+            className="relative isolate max-w-full min-w-0 flex-nowrap"
           >
+            {showActiveTurn ? <TurnIndicator /> : null}
             {player.activeEmote ? (
               <PlayerEmoteBubble emote={player.activeEmote} className={emoteClassName} />
             ) : null}
@@ -202,7 +200,7 @@ export function PlayerStrip({
                 ) : null}
               </ItemTitle>
             </ItemContent>
-            <ItemActions className="min-w-max shrink-0 flex-nowrap justify-end gap-1.5">
+            <ItemActions className="min-w-max shrink-0 flex-nowrap justify-end">
               {player.forfeited ? (
                 <HugeiconsIcon
                   icon={SkullIcon}

@@ -1,94 +1,26 @@
-import { useSyncExternalStore } from "react";
+import { MotionConfigContext } from "motion/react";
+import { use } from "react";
+import { reducedMotion } from "#/lib/preferences";
 
-const REDUCED_MOTION_PREFERENCE_KEY = "compositions.reduce-motion-enabled";
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-const REDUCED_MOTION_ATTRIBUTE = "data-reduce-motion";
-export const REDUCED_MOTION_SCRIPT = `
-  (() => {
-    try {
-      document.documentElement.toggleAttribute(
-        ${JSON.stringify(REDUCED_MOTION_ATTRIBUTE)},
-        localStorage.getItem(${JSON.stringify(REDUCED_MOTION_PREFERENCE_KEY)}) === "true"
-      );
-    } catch {}
-  })();
-`;
-const preferenceListeners = new Set<() => void>();
-
-export function isReducedMotionPreferenceEnabled() {
-  if (typeof window === "undefined") {
-    return false;
-  }
-
-  return window.localStorage.getItem(REDUCED_MOTION_PREFERENCE_KEY) === "true";
-}
+const system =
+  typeof window !== "undefined"
+    ? window.matchMedia?.("(prefers-reduced-motion: reduce)")
+    : undefined;
 
 export function shouldReduceMotion() {
-  if (typeof window === "undefined") {
-    return false;
-  }
-
-  return (
-    isReducedMotionPreferenceEnabled() || window.matchMedia?.(REDUCED_MOTION_QUERY).matches === true
-  );
+  return reducedMotion.get().value === "true" || system?.matches === true;
 }
 
-export function subscribeToReducedMotionPreference(listener: () => void) {
-  preferenceListeners.add(listener);
-
-  if (typeof window === "undefined") {
-    return () => preferenceListeners.delete(listener);
-  }
-
-  const mediaQuery = window.matchMedia?.(REDUCED_MOTION_QUERY);
-  const handleStorage = (event: StorageEvent) => {
-    if (event.key === REDUCED_MOTION_PREFERENCE_KEY || event.key === null) {
-      applyReducedMotionPreference();
-      listener();
-    }
-  };
-
-  mediaQuery?.addEventListener("change", listener);
-  window.addEventListener("storage", handleStorage);
-
+// The root MotionConfig shares one system listener across cards, counters and animations.
+export function subscribeToReducedMotion(listener: () => void) {
+  const unsubscribe = reducedMotion.subscribe(listener);
+  system?.addEventListener("change", listener);
   return () => {
-    preferenceListeners.delete(listener);
-    mediaQuery?.removeEventListener("change", listener);
-    window.removeEventListener("storage", handleStorage);
+    system?.removeEventListener("change", listener);
+    unsubscribe();
   };
-}
-
-function applyReducedMotionPreference() {
-  if (typeof document === "undefined") {
-    return;
-  }
-
-  document.documentElement.toggleAttribute(
-    REDUCED_MOTION_ATTRIBUTE,
-    isReducedMotionPreferenceEnabled(),
-  );
-}
-
-export function setReducedMotionPreferenceEnabled(enabled: boolean) {
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(REDUCED_MOTION_PREFERENCE_KEY, String(enabled));
-  }
-
-  applyReducedMotionPreference();
-
-  for (const listener of preferenceListeners) {
-    listener();
-  }
-}
-
-export function useReducedMotionPreference() {
-  return useSyncExternalStore(
-    subscribeToReducedMotionPreference,
-    isReducedMotionPreferenceEnabled,
-    () => false,
-  );
 }
 
 export function useShouldReduceMotion() {
-  return useSyncExternalStore(subscribeToReducedMotionPreference, shouldReduceMotion, () => false);
+  return use(MotionConfigContext).reducedMotion === "always";
 }

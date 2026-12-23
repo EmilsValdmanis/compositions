@@ -624,6 +624,8 @@
   "admin_analytics_this_month": "This month",
   "admin_analytics_this_year": "This year",
   "admin_analytics_date_presets": "Date range presets",
+  "calendar_previous_month": "Previous month",
+  "calendar_next_month": "Next month",
   "admin_analytics_previous_period": "Previous period",
   "admin_analytics_next_period": "Next period",
   "admin_analytics_active_players": "Active players",

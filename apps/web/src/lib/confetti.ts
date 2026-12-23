@@ -1,4 +1,5 @@
 import type confetti from "canvas-confetti";
+import { colorScheme } from "#/lib/preferences";
 import { shouldReduceMotion } from "#/lib/reduced-motion";
 
 type CelebrationConfettiOptions = {
@@ -16,14 +17,7 @@ const LIGHT_THEME_COLORS = ["#0b2638", "#0d4d7d", "#176ca5", "#278bc7", "#55b6e8
 const DARK_THEME_COLORS = ["#f4fbff", "#a5d8f3", "#55b6e8", "#278bc7", "#176ca5"];
 
 function celebrationColors() {
-  const root = document.documentElement;
-  const isDark = root.classList.contains("dark")
-    ? true
-    : root.classList.contains("light")
-      ? false
-      : window.matchMedia("(prefers-color-scheme: dark)").matches;
-
-  return isDark ? DARK_THEME_COLORS : LIGHT_THEME_COLORS;
+  return colorScheme.get().resolved === "dark" ? DARK_THEME_COLORS : LIGHT_THEME_COLORS;
 }
 
 export async function fireCelebrationConfetti({

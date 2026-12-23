@@ -69,7 +69,6 @@ await vi.mock("#/components/game/game-board-view", () => ({
       <button
         type="button"
         data-onboarding-target="table"
-        style={{ borderRadius: 32 }}
         onClick={() =>
           props.guidance?.onDraftStateChange({
             hasDraftedCompositions: true,
@@ -148,9 +147,7 @@ await vi.mock("#/components/game/game-board-view", () => ({
           <div data-card-rank="7" data-card-suit="3" />
         </div>
       </div>
-      <div data-onboarding-target="new-composition" style={{ borderRadius: 24 }}>
-        Mock composition area
-      </div>
+      <div data-onboarding-target="new-composition">Mock composition area</div>
       <button
         type="button"
         data-card-motion-source="discard"
@@ -181,7 +178,7 @@ await vi.mock("#/components/game/game-board-view", () => ({
 }));
 
 const { GameOnboardingProvider, useGameOnboarding } =
-  await import("#/components/game/game-onboarding");
+  await import("#/components/game/game-onboarding-provider");
 
 function ReplayTutorialButton() {
   const { startTutorial } = useGameOnboarding();
@@ -214,7 +211,14 @@ function mockRect(left: number, top: number, width: number, height: number): DOM
   };
 }
 
+// These targets normally get their corner radii from the board stylesheet.
+const boardStyles = document.createElement("style");
+boardStyles.textContent = `
+  [data-onboarding-target="table"] { border-radius: 32px }
+  [data-onboarding-target="new-composition"] { border-radius: 24px }
+`;
 beforeEach(() => {
+  document.head.append(boardStyles);
   completeOnboardingMock.mockReset();
   completeOnboardingMock.mockResolvedValue(undefined);
   fireCelebrationConfettiMock.mockReset();
@@ -253,6 +257,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  boardStyles.remove();
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -336,12 +341,24 @@ describe("GameOnboardingProvider", () => {
     ).toBeTruthy();
   });
 
-  it("keeps every action coach out of the board on compact screens", async () => {
-    vi.stubGlobal("matchMedia", () => ({
-      matches: true,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }));
+  it("skips offscreen spotlight targets until they scroll into view", async () => {
+    renderTutorial();
+    const start = await screen.findByRole("button", { name: "Start turn" });
+    const deck = screen.getByRole("button", { name: "Mock start draw" });
+    const bounds = vi.spyOn(deck, "getBoundingClientRect");
+    bounds.mockReturnValue(mockRect(100, window.innerHeight + 20, 60, 90));
+    fireEvent.click(start);
+    fireEvent.click(await screen.findByRole("button", { name: "Got it" }));
+    await screen.findByRole("dialog", { name: "Draw from the deck" });
+    const cutouts = () => document.querySelectorAll("[data-onboarding-mask-cutout]");
+    await waitFor(() => expect(cutouts()).toHaveLength(0));
+    bounds.mockReturnValue(mockRect(100, window.innerHeight - 40, 60, 90));
+    fireEvent.scroll(window);
+    await waitFor(() => expect(cutouts()).toHaveLength(1));
+    expect(Number(cutouts()[0]?.getAttribute("height"))).toBeGreaterThan(0);
+  });
+
+  it("keeps every action coach out of the board at the default 1024px tablet width", async () => {
     renderTutorial();
 
     await screen.findByRole("dialog", { name: "Let’s play one turn together" });
@@ -358,8 +375,10 @@ describe("GameOnboardingProvider", () => {
     expect(orientationDialog.getAttribute("aria-modal")).toBeNull();
     await waitFor(() =>
       expect(
-        screen.getByText("Table").closest<HTMLElement>("[data-onboarding-orientation-label]")?.style
-          .top,
+        screen
+          .getByText("Table")
+          .closest<HTMLElement>("[data-onboarding-orientation-label]")
+          ?.style.getPropertyValue("--y"),
       ).toBe("192px"),
     );
 
@@ -388,19 +407,16 @@ describe("GameOnboardingProvider", () => {
     const composeSpotlights = Array.from(
       document.querySelectorAll<HTMLElement>("[data-onboarding-spotlight]"),
     );
-    expect(composeSpotlights.slice(0, 3).map((spotlight) => spotlight.style.left)).toEqual([
-      "265px",
-      "329px",
-      "457px",
-    ]);
-    expect(composeSpotlights.slice(0, 3).map((spotlight) => spotlight.style.width)).toEqual([
-      "66px",
-      "66px",
-      "66px",
-    ]);
+    expect(
+      composeSpotlights.slice(0, 3).map((spotlight) => spotlight.style.getPropertyValue("--x")),
+    ).toEqual(["265px", "329px", "457px"]);
+    expect(
+      composeSpotlights.slice(0, 3).map((spotlight) => spotlight.style.getPropertyValue("--width")),
+    ).toEqual(["66px", "66px", "66px"]);
     const composeMask = document.querySelector("[data-onboarding-mask]");
-    const composeMaskImage = document.querySelector<HTMLElement>("[data-onboarding-backdrop]")
-      ?.style.maskImage;
+    const composeMaskImage = document
+      .querySelector<HTMLElement>("[data-onboarding-backdrop]")
+      ?.style.getPropertyValue("--spotlight-mask");
     expect(composeMaskImage).toMatch(/^url\(["']?#onboarding-spotlight-mask-/);
     expect(composeMaskImage).not.toContain("data:image");
 
@@ -409,7 +425,7 @@ describe("GameOnboardingProvider", () => {
       expect(
         Array.from(document.querySelectorAll<HTMLElement>("[data-onboarding-spotlight]"))
           .slice(0, 3)
-          .map((spotlight) => spotlight.style.left),
+          .map((spotlight) => spotlight.style.getPropertyValue("--x")),
       ).toEqual(["265px", "265px", "329px"]),
     );
     expect(document.querySelector("[data-onboarding-mask]")).toBe(composeMask);
@@ -418,9 +434,11 @@ describe("GameOnboardingProvider", () => {
         .slice(0, 3)
         .map((cutout) => cutout.getAttribute("x")),
     ).toEqual(["265", "265", "329"]);
-    expect(document.querySelector<HTMLElement>("[data-onboarding-backdrop]")?.style.maskImage).toBe(
-      composeMaskImage,
-    );
+    expect(
+      document
+        .querySelector<HTMLElement>("[data-onboarding-backdrop]")
+        ?.style.getPropertyValue("--spotlight-mask"),
+    ).toBe(composeMaskImage);
 
     fireEvent.click(screen.getByRole("button", { name: "Mock valid composition" }));
     const discardDialog = await screen.findByRole("dialog", { name: "Discard to end your turn" });
@@ -434,7 +452,8 @@ describe("GameOnboardingProvider", () => {
     expect(await screen.findByRole("dialog", { name: "Nice — you finished a turn" })).toBeTruthy();
   });
 
-  it("advances only after the player performs each real board action", async () => {
+  it("advances the desktop overlay only after the player performs each board action", async () => {
+    vi.stubGlobal("matchMedia", () => Object.assign(new window.EventTarget(), { matches: false }));
     renderTutorial();
     await screen.findByRole("dialog", { name: "Let’s play one turn together" });
 
@@ -447,8 +466,12 @@ describe("GameOnboardingProvider", () => {
         .closest("[data-tutorial-presentation]")
         ?.getAttribute("data-tutorial-presentation"),
     ).toBe("overlay");
-    expect(orientationDialog.parentElement?.parentElement?.style.top).toBe("215px");
-    expect(orientationDialog.parentElement?.parentElement?.style.left).toBe("351px");
+    expect(orientationDialog.parentElement?.parentElement?.style.getPropertyValue("--y")).toBe(
+      "215px",
+    );
+    expect(orientationDialog.parentElement?.parentElement?.style.getPropertyValue("--x")).toBe(
+      "351px",
+    );
     expect(orientationDialog.parentElement?.parentElement?.dataset.tutorialStage).toBe(
       "orientation",
     );
@@ -459,16 +482,20 @@ describe("GameOnboardingProvider", () => {
       expect(document.querySelectorAll("[data-onboarding-spotlight]")).toHaveLength(3),
     );
     expect(document.querySelectorAll("[data-onboarding-mask-cutout]")).toHaveLength(3);
-    expect(document.querySelector<HTMLElement>("[data-onboarding-spotlight]")?.style.width).toBe(
-      "270px",
-    );
     expect(
-      Array.from(document.querySelectorAll<HTMLElement>("[data-onboarding-spotlight]")).at(-1)
-        ?.style.width,
+      document
+        .querySelector<HTMLElement>("[data-onboarding-spotlight]")
+        ?.style.getPropertyValue("--width"),
+    ).toBe("270px");
+    expect(
+      Array.from(document.querySelectorAll<HTMLElement>("[data-onboarding-spotlight]"))
+        .at(-1)
+        ?.style.getPropertyValue("--width"),
     ).toBe("710px");
     expect(
-      Array.from(document.querySelectorAll<HTMLElement>("[data-onboarding-spotlight]")).at(-1)
-        ?.style.borderRadius,
+      Array.from(document.querySelectorAll<HTMLElement>("[data-onboarding-spotlight]"))
+        .at(-1)
+        ?.style.getPropertyValue("--corner"),
     ).toBe("37px");
 
     fireEvent.click(screen.getByRole("button", { name: "Got it" }));
@@ -479,13 +506,15 @@ describe("GameOnboardingProvider", () => {
     await waitFor(() =>
       expect(document.querySelectorAll("[data-onboarding-spotlight]")).toHaveLength(1),
     );
-    const drawCoachLeft = drawDialog.parentElement?.parentElement?.style.left;
+    const drawCoachLeft = drawDialog.parentElement?.parentElement?.style.getPropertyValue("--x");
 
     fireEvent.click(screen.getByRole("button", { name: "Mock start draw" }));
     await waitFor(() =>
       expect(document.querySelectorAll("[data-onboarding-spotlight]")).toHaveLength(2),
     );
-    expect(drawDialog.parentElement?.parentElement?.style.left).toBe(drawCoachLeft);
+    expect(drawDialog.parentElement?.parentElement?.style.getPropertyValue("--x")).toBe(
+      drawCoachLeft,
+    );
     expect(await screen.findByRole("dialog", { name: "Draw from the deck" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Mock drop draw" }));
@@ -497,8 +526,9 @@ describe("GameOnboardingProvider", () => {
     expect(composeDialog.parentElement?.parentElement?.dataset.tutorialStage).toBe("compose");
     await waitFor(() =>
       expect(
-        Array.from(document.querySelectorAll<HTMLElement>("[data-onboarding-spotlight]")).at(-1)
-          ?.style.borderRadius,
+        Array.from(document.querySelectorAll<HTMLElement>("[data-onboarding-spotlight]"))
+          .at(-1)
+          ?.style.getPropertyValue("--corner"),
       ).toBe("29px"),
     );
 

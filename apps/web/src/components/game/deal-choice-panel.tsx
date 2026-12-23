@@ -1,4 +1,4 @@
-import { type Dispatch, type SetStateAction, useState } from "react";
+import { type CSSProperties, type Dispatch, type SetStateAction, useState } from "react";
 import { closestCenter, DndContext, type DragEndEvent, type Modifier } from "@dnd-kit/core";
 import {
   arrayMove,
@@ -154,8 +154,7 @@ function DeckCutVisualization({
 
   return (
     <div
-      className="relative mx-auto h-32 w-full max-w-sm overflow-hidden perspective-[480px]"
-      style={{ transformStyle: "preserve-3d" }}
+      className="relative mx-auto h-32 w-full max-w-sm overflow-hidden transform-3d perspective-[480px]"
       aria-hidden="true"
     >
       <motion.div
@@ -201,7 +200,6 @@ function DeckCutVisualization({
             transition={transition}
             className="pointer-events-none absolute h-24 w-17 origin-bottom transform-3d"
             data-deck-card-pile={isLifted ? "lifted" : "remaining"}
-            style={{ zIndex: (isLifted ? DECK_VISUAL_CARD_COUNT : 0) + stackIndex + 1 }}
           >
             <GameCard
               card={FACE_DOWN_CARD}
@@ -228,39 +226,42 @@ function SortableDealOrderPlayer({
   playerIndex: number;
   position: number;
 }) {
-  const shouldReduceMotion = useShouldReduceMotion();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: dealPlayerId(playerIndex),
   });
-  const style = {
-    transform: transform ? `translate3d(0, ${Math.round(transform.y)}px, 0)` : undefined,
-    transition: shouldReduceMotion ? undefined : transition,
-  };
-
   return (
-    <Item
+    <div
       ref={setNodeRef}
-      style={style}
-      variant="outline"
-      size="sm"
+      style={
+        {
+          "--drag-transform": transform
+            ? `translate3d(0, ${Math.round(transform.y)}px, 0)`
+            : undefined,
+          "--drag-transition": transition,
+        } as CSSProperties
+      }
       className={cn(
         "min-w-0 cursor-grab touch-none active:cursor-grabbing",
+        transform && "transform-(--drag-transform)",
+        transition && "drag-transition",
         isDragging && "opacity-60",
       )}
       {...attributes}
       {...listeners}
     >
-      <ItemMedia>
-        <Badge variant="secondary">{position + 1}</Badge>
-      </ItemMedia>
-      <ItemContent>
-        <ItemTitle>{player.name}</ItemTitle>
-        <ItemDescription>{m.seat_number({ number: player.seat + 1 })}</ItemDescription>
-      </ItemContent>
-      <ItemActions>
-        <HugeiconsIcon icon={DragDropVerticalIcon} strokeWidth={2} />
-      </ItemActions>
-    </Item>
+      <Item variant="outline" size="sm">
+        <ItemMedia>
+          <Badge variant="secondary">{position + 1}</Badge>
+        </ItemMedia>
+        <ItemContent>
+          <ItemTitle>{player.name}</ItemTitle>
+          <ItemDescription>{m.seat_number({ number: player.seat + 1 })}</ItemDescription>
+        </ItemContent>
+        <ItemActions>
+          <HugeiconsIcon icon={DragDropVerticalIcon} strokeWidth={2} />
+        </ItemActions>
+      </Item>
+    </div>
   );
 }
 
@@ -283,7 +284,7 @@ function DeckCutFieldGroup({
         </ItemMedia>
         <ItemContent>
           <ItemTitle>{m.cut_deck()}</ItemTitle>
-          <ItemDescription>{m.cut_deck_description()}</ItemDescription>
+          <FieldDescription>{m.cut_deck_description()}</FieldDescription>
         </ItemContent>
         <ItemFooter>
           <div className="w-full">
@@ -348,6 +349,7 @@ function DealModeFieldGroup({
       <FieldSet>
         <FieldLegend variant="label">{m.dealing_style()}</FieldLegend>
         <ToggleGroup
+          deselectable={false}
           value={[dealMode]}
           onValueChange={(value) => {
             const nextMode = value[0];
@@ -357,13 +359,13 @@ function DealModeFieldGroup({
           }}
           variant="outline"
           spacing={2}
-          className="grid w-full grid-cols-2"
+          className="w-full flex-wrap"
         >
-          <ToggleGroupItem value="round_robin" className="min-w-0">
+          <ToggleGroupItem value="round_robin" className="min-w-max flex-1">
             <HugeiconsIcon icon={Cards02Icon} strokeWidth={2} />
             {m.round_robin()}
           </ToggleGroupItem>
-          <ToggleGroupItem value="tap" className="min-w-0">
+          <ToggleGroupItem value="tap" className="min-w-max flex-1">
             <HugeiconsIcon icon={ArrangeIcon} strokeWidth={2} />
             {m.tap_order()}
           </ToggleGroupItem>
@@ -386,7 +388,7 @@ function DealModeFieldGroup({
               items={tapOrder.map(dealPlayerId)}
               strategy={verticalListSortingStrategy}
             >
-              <ItemGroup className="max-h-56 overflow-y-auto pr-1">
+              <ItemGroup className="max-h-56 overflow-y-auto">
                 {tapOrder.map((playerIndex, position) => {
                   const player = players[playerIndex];
                   return player ? (
@@ -533,9 +535,14 @@ function DealChoicePanelContent({
       </CardContent>
 
       {isDealChooser ? (
-        <CardFooter className="gap-2">
+        <CardFooter>
           {dealStep === "deal" ? (
-            <Button type="button" variant="outline" onClick={() => setDealStep("cut")}>
+            <Button
+              type="button"
+              variant="outline"
+              className="mr-2"
+              onClick={() => setDealStep("cut")}
+            >
               <HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} data-icon="inline-start" />
               {m.back()}
             </Button>

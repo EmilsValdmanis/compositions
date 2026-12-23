@@ -13,7 +13,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "#/components/ui/toast";
 import { GameCard } from "#/components/game/game-card";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
@@ -42,13 +42,7 @@ import {
   ItemMedia,
   ItemTitle,
 } from "#/components/ui/item";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationNext,
-  PaginationPrevious,
-} from "#/components/ui/pagination";
+import { Pagination } from "#/components/ui/pagination";
 import { ScrollArea, ScrollBar } from "#/components/ui/scroll-area";
 import { Separator } from "#/components/ui/separator";
 import {
@@ -82,7 +76,6 @@ import {
   completeAdminBugReport,
 } from "#/lib/admin-bug-reports";
 import { copyTextToClipboard } from "#/lib/clipboard";
-import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 import { getLocale, type Locale } from "#/paraglide/runtime.js";
 import { AdminAnalyticsDashboard } from "./admin-analytics-dashboard";
@@ -147,7 +140,7 @@ function DetailItem({ label, value }: { label: string; value: React.ReactNode })
 
 function ReportMetadata({ report }: { report: AdminBugReportDetail }) {
   return (
-    <ItemGroup className="grid gap-2 sm:grid-cols-2">
+    <ItemGroup className="grid sm:grid-cols-2">
       <DetailItem label={m.admin_report_id()} value={report.id} />
       <DetailItem label={m.admin_room()} value={report.roomCode} />
       <DetailItem label={m.admin_reporter_player()} value={report.reporterPlayerId} />
@@ -177,12 +170,12 @@ function StateMetric({
 }) {
   return (
     <Item variant="muted" size="sm" className="min-w-0 flex-nowrap">
-      <ItemMedia variant="icon" className="size-9 rounded-xl bg-background text-primary shadow-sm">
+      <ItemMedia variant="icon" className="size-9">
         <HugeiconsIcon icon={icon} aria-hidden="true" />
       </ItemMedia>
       <ItemContent className="min-w-0">
         <ItemDescription>{label}</ItemDescription>
-        <ItemTitle className="truncate tabular-nums">{value}</ItemTitle>
+        <ItemTitle>{value}</ItemTitle>
       </ItemContent>
     </Item>
   );
@@ -214,9 +207,9 @@ function CardCollection({
             ))}
           </div>
         ) : (
-          <Empty className="border-0 p-4">
+          <Empty>
             <EmptyHeader>
-              <EmptyTitle className="text-sm">{m.admin_no_cards()}</EmptyTitle>
+              <EmptyTitle>{m.admin_no_cards()}</EmptyTitle>
             </EmptyHeader>
           </Empty>
         )}
@@ -231,7 +224,7 @@ function VisualGameState({ state }: { state: PersistedGameState }) {
 
   return (
     <div className="flex w-full max-w-full min-w-0 flex-col gap-4">
-      <ItemGroup className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <ItemGroup className="grid min-w-0 sm:grid-cols-2 xl:grid-cols-4">
         <StateMetric
           label={m.admin_game_phase()}
           value={phaseLabel(state.phase)}
@@ -263,25 +256,27 @@ function VisualGameState({ state }: { state: PersistedGameState }) {
             })}
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex min-w-0 flex-col gap-3">
-          {state.activeCompositions.length > 0 ? (
-            withOccurrenceKeys(state.activeCompositions, compositionIdentity).map(
-              ({ item: composition, key }, index) => (
-                <CardCollection
-                  key={key}
-                  title={`${m.admin_composition()} ${index + 1}`}
-                  description={composition.variant}
-                  cards={composition.cards}
-                />
-              ),
-            )
-          ) : (
-            <Empty className="border-0 p-4">
-              <EmptyHeader>
-                <EmptyTitle className="text-sm">{m.admin_no_compositions()}</EmptyTitle>
-              </EmptyHeader>
-            </Empty>
-          )}
+        <CardContent>
+          <div className="flex min-w-0 flex-col gap-3">
+            {state.activeCompositions.length > 0 ? (
+              withOccurrenceKeys(state.activeCompositions, compositionIdentity).map(
+                ({ item: composition, key }, index) => (
+                  <CardCollection
+                    key={key}
+                    title={`${m.admin_composition()} ${index + 1}`}
+                    description={composition.variant}
+                    cards={composition.cards}
+                  />
+                ),
+              )
+            ) : (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>{m.admin_no_compositions()}</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
+            )}
+          </div>
         </CardContent>
       </Card>
 
@@ -289,10 +284,12 @@ function VisualGameState({ state }: { state: PersistedGameState }) {
         {state.players.map((player, index) => (
           <Card key={player.id} size="sm" className="min-w-0">
             <CardHeader>
-              <CardTitle className="flex flex-wrap items-center gap-2">
-                <span>{player.id}</span>
-                {index === state.turn.playerIndex ? <Badge>{m.admin_active()}</Badge> : null}
-                {player.forfeited ? <Badge variant="destructive">{m.forfeit()}</Badge> : null}
+              <CardTitle>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>{player.id}</span>
+                  {index === state.turn.playerIndex ? <Badge>{m.admin_active()}</Badge> : null}
+                  {player.forfeited ? <Badge variant="destructive">{m.forfeit()}</Badge> : null}
+                </div>
               </CardTitle>
               <CardDescription>
                 {m.admin_player_points({
@@ -308,11 +305,15 @@ function VisualGameState({ state }: { state: PersistedGameState }) {
                 ))}
               </div>
             </CardContent>
-            <CardFooter className="flex-wrap gap-2">
-              <Badge variant="outline">
-                {player.hasOpened ? m.admin_opened() : m.admin_not_opened()}
-              </Badge>
-              <Badge variant="secondary">{m.admin_card_count({ count: player.hand.length })}</Badge>
+            <CardFooter>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">
+                  {player.hasOpened ? m.admin_opened() : m.admin_not_opened()}
+                </Badge>
+                <Badge variant="secondary">
+                  {m.admin_card_count({ count: player.hand.length })}
+                </Badge>
+              </div>
             </CardFooter>
           </Card>
         ))}
@@ -328,24 +329,26 @@ function VisualGameState({ state }: { state: PersistedGameState }) {
           <CardHeader>
             <CardTitle>{m.admin_state_flags()}</CardTitle>
           </CardHeader>
-          <CardContent className="flex min-w-0 flex-col gap-3">
-            <div className="flex min-w-0 flex-wrap gap-2">
-              <Badge variant={state.turn.hasDrawn ? "default" : "outline"}>
-                {state.turn.hasDrawn ? m.admin_has_drawn() : m.admin_has_not_drawn()}
-              </Badge>
-              <Badge variant={state.turn.mustUseDiscardDraw ? "destructive" : "secondary"}>
-                {state.turn.mustUseDiscardDraw ? m.admin_must_use_discard() : m.admin_free_play()}
-              </Badge>
-              <Badge variant="outline">
-                {state.gameMode === "quick" ? m.quick_game() : m.ranked_full()}
-              </Badge>
+          <CardContent>
+            <div className="flex min-w-0 flex-col gap-3">
+              <div className="flex min-w-0 flex-wrap gap-2">
+                <Badge variant={state.turn.hasDrawn ? "default" : "outline"}>
+                  {state.turn.hasDrawn ? m.admin_has_drawn() : m.admin_has_not_drawn()}
+                </Badge>
+                <Badge variant={state.turn.mustUseDiscardDraw ? "destructive" : "secondary"}>
+                  {state.turn.mustUseDiscardDraw ? m.admin_must_use_discard() : m.admin_free_play()}
+                </Badge>
+                <Badge variant="outline">
+                  {state.gameMode === "quick" ? m.quick_game() : m.ranked_full()}
+                </Badge>
+              </div>
+              <Separator />
+              <ItemGroup>
+                <DetailItem label={m.admin_snapshot_version()} value={state.version} />
+                <DetailItem label={m.admin_dealer_index()} value={state.dealerIndex} />
+                <DetailItem label={m.admin_round_winner_index()} value={state.roundWinnerIndex} />
+              </ItemGroup>
             </div>
-            <Separator />
-            <ItemGroup className="gap-2">
-              <DetailItem label={m.admin_snapshot_version()} value={state.version} />
-              <DetailItem label={m.admin_dealer_index()} value={state.dealerIndex} />
-              <DetailItem label={m.admin_round_winner_index()} value={state.roundWinnerIndex} />
-            </ItemGroup>
           </CardContent>
         </Card>
       </div>
@@ -378,7 +381,7 @@ function GameStateViewer({ report }: { report: AdminBugReportDetail }) {
           {m.admin_raw_json()}
         </TabsTrigger>
       </TabsList>
-      <TabsContent value="visual" className="min-w-0 pt-2">
+      <TabsContent value="visual" className="min-w-0">
         {parsedState.success ? (
           <VisualGameState state={parsedState.data} />
         ) : (
@@ -389,9 +392,9 @@ function GameStateViewer({ report }: { report: AdminBugReportDetail }) {
           </Alert>
         )}
       </TabsContent>
-      <TabsContent value="json" className="min-w-0 pt-2">
+      <TabsContent value="json" className="min-w-0">
         <Card size="sm" className="min-w-0">
-          <CardHeader className="border-b">
+          <CardHeader>
             <CardTitle>{m.admin_raw_json()}</CardTitle>
             <CardDescription>application/json</CardDescription>
             <CardAction>
@@ -402,7 +405,7 @@ function GameStateViewer({ report }: { report: AdminBugReportDetail }) {
             </CardAction>
           </CardHeader>
           <CardContent>
-            <ScrollArea className="h-96 max-w-full min-w-0 rounded-2xl bg-muted/50">
+            <ScrollArea className="h-96 max-w-full min-w-0">
               <pre className="min-w-max p-4 font-mono text-xs/5">{json}</pre>
               <ScrollBar orientation="horizontal" />
             </ScrollArea>
@@ -416,9 +419,9 @@ function GameStateViewer({ report }: { report: AdminBugReportDetail }) {
 function ReportDetailSkeleton() {
   return (
     <div className="flex flex-col gap-4 p-4 sm:p-6">
-      <Skeleton className="h-24 w-full rounded-2xl" />
-      <Skeleton className="h-40 w-full rounded-2xl" />
-      <Skeleton className="h-72 w-full rounded-2xl" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-40 w-full" />
+      <Skeleton className="h-72 w-full" />
     </div>
   );
 }
@@ -450,8 +453,8 @@ function ReportDetailSheet({
   return (
     <Sheet open={reportId !== null} onOpenChange={onOpenChange}>
       <SheetContent className="w-full! max-w-[58rem]! min-w-0 overflow-hidden">
-        <SheetHeader className="shrink-0 border-b p-4 pr-14 sm:p-6 sm:pr-16">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <SheetHeader className="shrink-0">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:pr-10">
             <div className="flex min-w-0 flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={data?.requestedAbort ? "destructive" : "secondary"}>
@@ -489,9 +492,14 @@ function ReportDetailSheet({
               <Alert variant="destructive">
                 <HugeiconsIcon icon={Alert02Icon} aria-hidden="true" />
                 <AlertTitle>{m.admin_report_load_error()}</AlertTitle>
-                <AlertDescription className="flex flex-col items-start gap-3">
+                <AlertDescription className="flex flex-col items-start">
                   <span>{m.admin_report_load_error_description()}</span>
-                  <Button variant="outline" size="sm" onClick={() => void refetch()}>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => void refetch()}
+                  >
                     <HugeiconsIcon icon={RefreshIcon} data-icon="inline-start" />
                     {m.try_again()}
                   </Button>
@@ -501,7 +509,7 @@ function ReportDetailSheet({
           ) : (
             <div className="flex w-full max-w-full min-w-0 flex-col gap-6 overflow-x-hidden p-4 sm:p-6">
               <section className="flex min-w-0 flex-col gap-3">
-                <Caption className="tracking-[0.16em] uppercase">{m.admin_report()}</Caption>
+                <Caption className="tracking-widest uppercase">{m.admin_report()}</Caption>
                 <P size="lg" className="text-pretty">
                   {data.description}
                 </P>
@@ -537,11 +545,12 @@ function ReportsTable({
   return (
     <Table
       aria-label={m.admin_bug_reports()}
-      className={cn("min-w-4xl", isFetching && "opacity-60")}
+      className="min-w-4xl"
+      aria-busy={isFetching}
       containerClassName="max-w-full overscroll-x-contain"
     >
       <TableHeader>
-        <TableRow className="hover:bg-transparent">
+        <TableRow>
           <TableHead>{m.admin_reported_at()}</TableHead>
           <TableHead>{m.admin_room()}</TableHead>
           <TableHead>{m.admin_description()}</TableHead>
@@ -552,14 +561,16 @@ function ReportsTable({
       <TableBody>
         {reports.reports.map((report) => (
           <TableRow key={report.id} className="cursor-pointer" onClick={() => onSelect(report.id)}>
-            <TableCell className="font-medium">{formatCreatedAt(report.createdAt)}</TableCell>
+            <TableCell>{formatCreatedAt(report.createdAt)}</TableCell>
             <TableCell>
-              <Badge variant="outline">{report.roomCode}</Badge>
+              <Badge variant="outline" render={<button type="button" aria-haspopup="dialog" />}>
+                {report.roomCode}
+              </Badge>
             </TableCell>
             <TableCell className="max-w-md">
               <span className="block truncate">{report.description}</span>
             </TableCell>
-            <TableCell className="tabular-nums">
+            <TableCell>
               {m.admin_round_turn_short({ round: report.round, turn: report.turn })}
             </TableCell>
             <TableCell>
@@ -598,9 +609,9 @@ export function AdminBugReportsPage({ initialPage }: { initialPage: AdminBugRepo
             <Alert variant="destructive">
               <HugeiconsIcon icon={Alert02Icon} aria-hidden="true" />
               <AlertTitle>{m.admin_reports_load_error()}</AlertTitle>
-              <AlertDescription className="flex flex-col items-start gap-3">
+              <AlertDescription className="flex flex-col items-start">
                 <span>{m.admin_reports_load_error_description()}</span>
-                <Button variant="outline" size="sm" onClick={() => void refetch()}>
+                <Button variant="outline" size="sm" className="mt-3" onClick={() => void refetch()}>
                   <HugeiconsIcon icon={RefreshIcon} data-icon="inline-start" />
                   {m.try_again()}
                 </Button>
@@ -612,7 +623,7 @@ export function AdminBugReportsPage({ initialPage }: { initialPage: AdminBugRepo
             <Spinner />
           </CardContent>
         ) : reports.reports.length === 0 ? (
-          <Empty className="min-h-64 border-0">
+          <Empty className="min-h-64">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <HugeiconsIcon icon={Bug01Icon} aria-hidden="true" />
@@ -626,42 +637,16 @@ export function AdminBugReportsPage({ initialPage }: { initialPage: AdminBugRepo
         )}
 
         {!isPending && reports.totalPages > 1 ? (
-          <CardFooter className="flex-col justify-between gap-3 border-t sm:flex-row">
+          <CardFooter className="flex-col justify-between sm:flex-row">
             <Caption className="tabular-nums">
               {m.page_of({ page: reports.page, total: reports.totalPages })}
             </Caption>
-            <Pagination className="mx-0 w-auto">
-              <PaginationContent>
-                <PaginationItem>
-                  <PaginationPrevious
-                    href="#"
-                    text={m.previous()}
-                    aria-label={m.previous()}
-                    aria-disabled={page <= 1 || isFetching}
-                    tabIndex={page <= 1 || isFetching ? -1 : undefined}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      if (page > 1 && !isFetching) setPage((current) => current - 1);
-                    }}
-                  />
-                </PaginationItem>
-                <PaginationItem>
-                  <PaginationNext
-                    href="#"
-                    text={m.next()}
-                    aria-label={m.next()}
-                    aria-disabled={page >= reports.totalPages || isFetching}
-                    tabIndex={page >= reports.totalPages || isFetching ? -1 : undefined}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      if (page < reports.totalPages && !isFetching) {
-                        setPage((current) => current + 1);
-                      }
-                    }}
-                  />
-                </PaginationItem>
-              </PaginationContent>
-            </Pagination>
+            <Pagination
+              page={page}
+              pageCount={reports.totalPages}
+              onPageChange={setPage}
+              disabled={isFetching}
+            />
           </CardFooter>
         ) : null}
       </Card>

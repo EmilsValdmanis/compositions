@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react";
+import { useEffect } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useGameCommands } from "#/components/game-websocket-provider";
 
@@ -8,18 +8,21 @@ export function AutoConnectWebSocket() {
   const { connect, disconnect } = useGameCommands();
   const { session } = rootRouteApi.useRouteContext();
   const isAuthenticated = !!session;
-  const syncConnection = useEffectEvent(() => {
-    if (isAuthenticated) {
-      connect();
+  useEffect(() => {
+    if (!isAuthenticated) {
+      disconnect();
       return;
     }
 
-    disconnect();
-  });
-
-  useEffect(() => {
-    syncConnection();
-  }, [isAuthenticated]);
+    // Let an immediate unmount or Strict Mode replay cancel the handshake.
+    let active = true;
+    queueMicrotask(() => {
+      if (active) connect();
+    });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, connect, disconnect]);
 
   return null;
 }

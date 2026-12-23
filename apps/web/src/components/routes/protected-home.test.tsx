@@ -24,7 +24,7 @@ await vi.mock("#/components/game-websocket-provider", () => ({
   useGameWebSocket: testRuntime.useGameWebSocket,
 }));
 
-await vi.mock("sonner", () => ({
+await vi.mock("#/components/ui/toast", () => ({
   toast: {
     error: testRuntime.toastError,
     success: vi.fn(),

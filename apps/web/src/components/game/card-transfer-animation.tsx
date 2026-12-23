@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { type GameSnapshot } from "@compositions/protocol";
 import { GameCard } from "#/components/game/game-card";
@@ -147,8 +147,8 @@ export function CardTransferAnimation({
   return createPortal(
     <div
       ref={cardRef}
-      className="pointer-events-none fixed z-50"
-      style={{ left: flight.startLeft, top: flight.startTop }}
+      className="pointer-events-none fixed top-(--y) left-(--x) z-50"
+      style={{ "--x": flight.startLeft + "px", "--y": flight.startTop + "px" } as CSSProperties}
       aria-hidden="true"
       data-card-transfer={flight.source === "player" ? "discard-place" : `${flight.source}-draw`}
     >

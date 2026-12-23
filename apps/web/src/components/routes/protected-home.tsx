@@ -3,17 +3,18 @@ import { useEffect, useRef, useState } from "react";
 import { ViewIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ClientOnly, getRouteApi } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { toast } from "#/components/ui/toast";
 import { GameBoardView } from "#/components/game/game-board-view";
 import { inferCompletedCompositionCollection } from "#/components/game/card-transfer-state";
 import { EndGameProposalAlert } from "#/components/game/end-game-proposal-alert";
 import { GameLobbyView } from "#/components/game/game-lobby-view";
 import { GameResultsView } from "#/components/game/game-results-view";
-import { playerName, playersForResults } from "#/components/game/game-view-helpers";
+import { boardTurnState } from "#/components/game/game-board-view-state";
+import { playersForResults } from "#/components/game/game-view-helpers";
 import { isFinishedGame, type GameMode, type GameSnapshot } from "@compositions/protocol";
 import { useGameWebSocket } from "#/components/game-websocket-provider";
 import { GameRouteLoadingScreen } from "#/components/routes/game-route-loading-screen";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "#/components/ui/alert";
+import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { isGameRouteSnapshotResolving } from "#/components/routes/game-route-view-state";
 import { useGameSoundEvents } from "#/lib/game-sound-events";
@@ -92,20 +93,24 @@ function useRoundResultsTransition(
 
 function SpectatorNotice({ onStopSpectating }: { onStopSpectating: () => Promise<unknown> }) {
   return (
-    <Alert className="pr-36">
+    <Alert>
       <HugeiconsIcon icon={ViewIcon} />
       <AlertTitle>{m.watching_game()}</AlertTitle>
-      <AlertDescription>{m.spectator_hand_hidden()}</AlertDescription>
-      <AlertAction>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void onStopSpectating().catch(() => toast.error(m.social_action_failed()))}
-        >
-          {m.stop_watching()}
-        </Button>
-      </AlertAction>
+      <AlertDescription>
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          {m.spectator_hand_hidden()}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              void onStopSpectating().catch(() => toast.error(m.social_action_failed()))
+            }
+          >
+            {m.stop_watching()}
+          </Button>
+        </div>
+      </AlertDescription>
     </Alert>
   );
 }
@@ -128,7 +133,7 @@ export function ProtectedHome() {
     stopSpectating,
     drawFromDeck,
     drawFromDiscard,
-    playTable,
+    updateTurnDrafts,
     playTableAndDiscard,
     discardCard,
   } = useGameWebSocket();
@@ -162,14 +167,7 @@ export function ProtectedHome() {
     players.length >= 2 &&
     allPlayersConnected &&
     pendingDealChoice == null;
-  const isMyTurn = isGameInProgress && state.game?.turn.playerId === state.playerId;
-  const canDraw = isGameInProgress && Boolean(state.game) && isMyTurn && !state.game?.turn.hasDrawn;
-  const canDrawDeck =
-    canDraw && !state.game?.turn.mustUseDiscardDraw && (state.game?.drawPileCount ?? 0) > 0;
-  const topDiscardCard = state.game?.discardPile[0] ?? null;
-  const canDrawDiscard = canDraw && Boolean(topDiscardCard);
-  const canDiscard = Boolean(state.game) && isMyTurn && Boolean(state.game?.turn.hasDrawn);
-  const turnPlayerName = playerName(players, state.game?.turn.playerId);
+  const turnState = boardTurnState(state.game, state.playerId, isGameInProgress);
   const completedGame = state.completedGame;
   const isResultsPhase = phase === "round_over" || phase === "game_over";
   const currentResults =
@@ -270,7 +268,7 @@ export function ProtectedHome() {
   }
 
   async function handleDiscardCard(cardIndex: number, card: Parameters<typeof discardCard>[1]) {
-    if (!canDiscard) {
+    if (!turnState.canDiscard) {
       toast.error(m.draw_before_discarding());
       playGameSound("invalid-action");
       throw new Error("draw before discarding");
@@ -353,18 +351,11 @@ export function ProtectedHome() {
               players={boardRoom?.players ?? []}
               spectatorCount={boardRoom?.spectatorCount ?? 0}
               viewerMode={boardIsSpectating ? "spectator" : "player"}
-              turnState={{
-                canDrawDeck,
-                canDrawDiscard,
-                canDiscard,
-                isMyTurn,
-                turnPlayerName,
-              }}
-              topDiscardCard={boardGame?.discardPile[0] ?? null}
+              turnState={turnState}
               onDiscardCard={handleDiscardCard}
               onDrawFromDeck={drawFromDeck}
               onDrawFromDiscard={drawFromDiscard}
-              onPlayTable={playTable}
+              onUpdateTurnDrafts={updateTurnDrafts}
               onCollectionSettled={settleCollection}
               onPlayTableAndDiscard={playTableAndDiscard}
               onSendEmote={sendEmote}

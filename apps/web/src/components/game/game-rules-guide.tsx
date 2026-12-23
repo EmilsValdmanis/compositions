@@ -31,12 +31,14 @@ function joker(): CardSnapshot {
 
 function RuleSection({ eyebrow, title, children }: RuleSectionProps) {
   return (
-    <Card size="sm" className="shadow-none">
+    <Card size="sm">
       <CardHeader>
         <Caption className="uppercase">{eyebrow}</Caption>
         <H6>{title}</H6>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">{children}</CardContent>
+      <CardContent>
+        <div className="flex flex-col gap-3">{children}</div>
+      </CardContent>
     </Card>
   );
 }
@@ -59,10 +61,10 @@ function RuleDescription({ children }: { children: ReactNode }) {
 
 function RuleList({ items }: { items: string[] }) {
   return (
-    <ItemGroup className="gap-2">
+    <ItemGroup>
       {items.map((item) => (
         <Item key={item} variant="muted" size="xs">
-          <ItemMedia className="pt-[0.3rem]">
+          <ItemMedia>
             <span className="size-1.5 rounded-full bg-primary" />
           </ItemMedia>
           <ItemContent>
@@ -222,14 +224,14 @@ export function GameRulesGuide({ className }: GameRulesGuideProps) {
         <RuleSection eyebrow={m.compositions()} title={m.compositions_title()}>
           <div className="flex flex-wrap gap-3">
             <Item variant="outline" size="sm" className="w-fit min-w-52 items-start">
-              <ItemContent className="gap-2">
+              <ItemContent>
                 <RuleTitle>{m.set_same_rank()}</RuleTitle>
                 <CardLine cards={[card(7, 0), card(7, 1), card(7, 2)]} />
                 <RuleDescription>{m.set_description()}</RuleDescription>
               </ItemContent>
             </Item>
             <Item variant="outline" size="sm" className="w-fit min-w-60 items-start">
-              <ItemContent className="gap-2">
+              <ItemContent>
                 <RuleTitle>{m.run()}</RuleTitle>
                 <CardLine cards={[card(5, 3), card(6, 3), card(7, 3), card(8, 3)]} />
                 <RuleDescription>{m.run_description()}</RuleDescription>
@@ -264,7 +266,7 @@ export function GameRulesGuide({ className }: GameRulesGuideProps) {
 
         <RuleSection eyebrow={m.scores()} title={m.scores_title()}>
           <ScorePills />
-          <ItemGroup className="grid gap-3 sm:grid-cols-2">
+          <ItemGroup className="grid sm:grid-cols-2">
             <Item variant="outline" size="sm" className="items-start">
               <ItemContent>
                 <RuleTitle>{m.opening_points()}</RuleTitle>
@@ -282,7 +284,7 @@ export function GameRulesGuide({ className }: GameRulesGuideProps) {
         </RuleSection>
 
         <RuleSection eyebrow={m.special_wins()} title={m.special_wins_title()}>
-          <ItemGroup className="grid gap-3 sm:grid-cols-2">
+          <ItemGroup className="grid sm:grid-cols-2">
             <SpecialWinTile
               icon={PaintBoardIcon}
               title={m.same_suit_collection()}

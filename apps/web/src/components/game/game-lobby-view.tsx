@@ -127,7 +127,7 @@ export function GameLobbyView({
         room ? "max-w-5xl lg:grid-cols-[minmax(0,1fr)_22rem]" : "max-w-lg",
       )}
     >
-      <Card className="min-w-0 border border-border/70 shadow-sm">
+      <Card className="min-w-0">
         <CardHeader>
           <div
             className={cn(
@@ -151,7 +151,7 @@ export function GameLobbyView({
             ) : null}
           </div>
         </CardHeader>
-        <CardContent className="grid gap-4">
+        <CardContent>
           {room ? (
             <div className="grid gap-4">
               <Item variant="muted" className="flex-nowrap">
@@ -173,11 +173,11 @@ export function GameLobbyView({
                       />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-48">
-                      <DropdownMenuItem onClick={() => void onCopyRoomCode()}>
+                      <DropdownMenuItem onSelect={() => void onCopyRoomCode()}>
                         <HugeiconsIcon icon={Copy01Icon} strokeWidth={2} />
                         {m.copy_code()}
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => void onCopyRoomLink()}>
+                      <DropdownMenuItem onSelect={() => void onCopyRoomLink()}>
                         <HugeiconsIcon icon={CopyLinkIcon} strokeWidth={2} />
                         {m.copy_link()}
                       </DropdownMenuItem>
@@ -189,6 +189,7 @@ export function GameLobbyView({
                 <FieldSet>
                   <FieldLegend variant="label">{m.game_mode()}</FieldLegend>
                   <ToggleGroup
+                    deselectable={false}
                     value={[gameMode]}
                     onValueChange={(value) => {
                       const nextMode = value[0];
@@ -250,18 +251,6 @@ export function GameLobbyView({
               ) : null}
             </div>
           ) : (
-            <Button
-              type="button"
-              size="lg"
-              className="w-full"
-              onClick={onCreateRoom}
-              disabled={!canCreateRoom}
-            >
-              <HugeiconsIcon icon={AddCircleIcon} data-icon="inline-start" />
-              {m.create_room()}
-            </Button>
-          )}
-          {!room ? (
             <form
               className="grid gap-4"
               onSubmit={(event) => {
@@ -271,6 +260,16 @@ export function GameLobbyView({
                 }
               }}
             >
+              <Button
+                type="button"
+                size="lg"
+                className="w-full"
+                onClick={onCreateRoom}
+                disabled={!canCreateRoom}
+              >
+                <HugeiconsIcon icon={AddCircleIcon} data-icon="inline-start" />
+                {m.create_room()}
+              </Button>
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="room-code" className="sr-only">
@@ -284,15 +283,11 @@ export function GameLobbyView({
                       placeholder={m.room_code()}
                       maxLength={ROOM_CODE_LENGTH}
                     />
-                    <InputGroupAddon
-                      align="inline-end"
-                      className="self-stretch p-0 has-[>button]:mr-0"
-                    >
+                    <InputGroupAddon align="inline-end">
                       <InputGroupButton
                         type="submit"
                         variant="ghost"
                         size="sm"
-                        className="h-full rounded-l-none px-4"
                         disabled={!canSubmitRoomCode}
                       >
                         <HugeiconsIcon icon={Login02Icon} data-icon="inline-start" />
@@ -303,13 +298,13 @@ export function GameLobbyView({
                 </Field>
               </FieldGroup>
             </form>
-          ) : null}
+          )}
         </CardContent>
       </Card>
 
       {room ? (
         <div className="flex min-w-0 flex-col gap-4">
-          <Card className="min-w-0 border border-border/70 shadow-sm">
+          <Card className="min-w-0">
             <CardHeader>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -333,7 +328,7 @@ export function GameLobbyView({
                   onSendFriendRequest={onSendFriendRequest}
                 />
               ) : (
-                <Empty className="border p-6">
+                <Empty>
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
                       <HugeiconsIcon icon={UserGroupIcon} />

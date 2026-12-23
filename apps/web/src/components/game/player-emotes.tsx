@@ -1,5 +1,5 @@
 import { PLAYER_EMOTES } from "@compositions/protocol";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion } from "motion/react";
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
@@ -10,10 +10,6 @@ import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 
 export { PLAYER_EMOTES };
-
-const emojiFont = {
-  fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif',
-};
 
 export function PlayerEmoteBubble({
   emote,
@@ -64,7 +60,7 @@ export function PlayerEmoteBubble({
         ? createPortal(
             <Badge
               key={emote.id}
-              variant="outline"
+              variant="secondary"
               aria-label={m.player_emote()}
               render={
                 <motion.span
@@ -86,12 +82,12 @@ export function PlayerEmoteBubble({
                 />
               }
               className={cn(
-                "pointer-events-none fixed z-50 grid size-9 place-items-center rounded-full bg-background/95 p-0 shadow-lg ring-1 ring-foreground/5",
+                "pointer-events-none fixed top-(--y) left-(--x) z-50 grid size-9 place-items-center",
                 className,
               )}
-              style={{ ...emojiFont, left: position.left, top: position.top }}
+              style={{ "--x": position.left + "px", "--y": position.top + "px" } as CSSProperties}
             >
-              <span className="text-xl/none">{emote.emoji}</span>
+              <span className="font-emoji text-xl/none">{emote.emoji}</span>
             </Badge>,
             document.body,
           )
@@ -127,7 +123,7 @@ export function MobilePlayerEmotes({
       {activeEmotes.map((emote) => (
         <Badge
           key={emote.id}
-          variant="outline"
+          variant="secondary"
           aria-label={m.player_emote()}
           render={
             <motion.div
@@ -151,10 +147,10 @@ export function MobilePlayerEmotes({
               transition={{ duration: 4, ease: "easeOut", times: [0, 0.12, 0.72, 1] }}
             />
           }
-          className="h-auto max-w-full gap-2 rounded-full bg-background/95 px-3 py-2 shadow-lg ring-1 ring-foreground/5"
+          className="h-9 max-w-full"
         >
           <span className="max-w-48 truncate text-xs font-medium">{emote.playerName}</span>
-          <span className="text-xl/none" aria-hidden style={emojiFont}>
+          <span className="font-emoji text-xl/none" aria-hidden>
             {emote.emoji}
           </span>
         </Badge>
@@ -184,18 +180,18 @@ export function PlayerEmotePicker({
         render={
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="icon-sm"
             className={className}
             aria-label={m.open_emotes()}
           />
         }
       >
-        <span className="text-base/none" aria-hidden style={emojiFont}>
+        <span className="font-emoji text-base/none" aria-hidden>
           🙂
         </span>
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="w-auto rounded-2xl p-2">
+      <PopoverContent align="end" sideOffset={8} className="w-auto">
         <div className="grid grid-cols-4 gap-1">
           {PLAYER_EMOTES.map((emoji) => (
             <Button
@@ -203,11 +199,10 @@ export function PlayerEmotePicker({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="hover:scale-105"
               aria-label={m.send_emote({ emoji })}
               onClick={() => handleSendEmote(emoji)}
             >
-              <span className="text-lg/none" aria-hidden style={emojiFont}>
+              <span className="font-emoji text-lg/none" aria-hidden>
                 {emoji}
               </span>
             </Button>

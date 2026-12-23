@@ -239,10 +239,9 @@ function WinnerCrown({ large = false }: { large?: boolean }) {
     <motion.span
       aria-hidden="true"
       className={cn(
-        "absolute z-20 origin-bottom-left drop-shadow-sm",
+        "absolute z-20 origin-bottom-left font-emoji drop-shadow-sm",
         large ? "-top-9 right-1 text-5xl/none" : "-top-4 -right-0.5 rotate-18 text-sm/none",
       )}
-      style={{ fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"' }}
       initial={{ opacity: 0, y: shouldReduceMotion ? 0 : -16, rotate: large ? -12 : 2, scale: 0.5 }}
       animate={{ opacity: 1, y: 0, rotate: large ? 8 : 18, scale: 1 }}
       transition={{
@@ -280,7 +279,7 @@ function GameWinnerTakeover({
   return (
     <motion.div
       data-slot="game-winner-takeover"
-      className="fixed inset-0 z-100 grid place-items-center overflow-hidden bg-[radial-gradient(circle_at_50%_42%,color-mix(in_oklab,var(--primary)_28%,var(--background)),var(--background)_62%)] p-6 text-center"
+      className="fixed inset-0 z-100 grid place-items-center overflow-hidden winner-spotlight p-6 text-center"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -295,14 +294,14 @@ function GameWinnerTakeover({
         animate={{ y: 0, scale: 1 }}
         transition={{ delay: 0.12, type: "spring", stiffness: 240, damping: 20 }}
       >
-        <Caption className="mb-8 font-semibold tracking-[0.32em] text-primary uppercase">
+        <Caption className="mb-8 font-semibold tracking-winner text-primary uppercase">
           {m.match_champion()}
         </Caption>
         <div className="relative mb-7">
-          <Avatar className="size-28 border-4 border-background shadow-2xl ring-4 ring-primary/30 md:size-36">
+          <Avatar className="size-28 md:size-36">
             {winner.imageUrl ? <AvatarImage src={winner.imageUrl} alt={winner.name} /> : null}
-            <AvatarFallback className="text-3xl md:text-4xl">
-              {getUserInitials(winner.name)}
+            <AvatarFallback>
+              <span className="text-3xl md:text-4xl">{getUserInitials(winner.name)}</span>
             </AvatarFallback>
           </Avatar>
           <WinnerCrown large />
@@ -367,7 +366,7 @@ function LeftoverHandTooltip({
         </P>
         <HugeiconsIcon icon={Cards01Icon} data-icon="inline-end" />
       </TooltipTrigger>
-      <TooltipContent className="flex max-w-53 flex-wrap justify-center gap-1 py-2.5">
+      <TooltipContent className="flex max-w-53 flex-wrap justify-center">
         {keyedCards(hand).map(({ card, key }) => (
           <GameCard key={key} card={card} size="compact" />
         ))}
@@ -531,7 +530,7 @@ function ResultsScoreTable({
   shouldReduceMotion: boolean;
 }) {
   return (
-    <Table containerClassName="rounded-lg border border-border/70">
+    <Table>
       <TableHeader>
         <TableRow>
           <TableHead>#</TableHead>
@@ -701,8 +700,8 @@ export function GameResultsView({
         ) : null}
       </AnimatePresence>
 
-      <div className="mx-auto grid w-full max-w-5xl flex-1 content-center gap-4 p-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <Card className="min-h-0 border border-border/70 shadow-sm">
+      <div className="m-auto grid w-full max-w-5xl gap-4 p-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <Card className="min-w-0">
           <CardHeader>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
@@ -712,21 +711,23 @@ export function GameResultsView({
               <Badge variant={isGameOver ? "default" : "secondary"}>{resultBadge}</Badge>
             </div>
           </CardHeader>
-          <CardContent className="grid min-h-0 flex-1 scroll-fade-x auto-rows-max content-start gap-4 overflow-y-auto overscroll-y-contain">
-            <ResultsScoreTable
-              rows={visibleRows}
-              revealState={revealState}
-              scorePlayerIds={scorePlayerIds}
-              shouldReduceMotion={shouldReduceMotion}
-            />
-
-            {!isGameOver ? (
-              <DealChoicePanel
-                players={players}
-                dealChoice={dealChoice}
-                onChooseDealing={onChooseDealing}
+          <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+            <div className="grid content-start gap-4">
+              <ResultsScoreTable
+                rows={visibleRows}
+                revealState={revealState}
+                scorePlayerIds={scorePlayerIds}
+                shouldReduceMotion={shouldReduceMotion}
               />
-            ) : null}
+
+              {!isGameOver ? (
+                <DealChoicePanel
+                  players={players}
+                  dealChoice={dealChoice}
+                  onChooseDealing={onChooseDealing}
+                />
+              ) : null}
+            </div>
           </CardContent>
           {isGameOver ? (
             <CardFooter className="shrink-0 justify-end">
@@ -736,9 +737,9 @@ export function GameResultsView({
               </Button>
             </CardFooter>
           ) : !dealChoice.pendingDealChoice ? (
-            <CardFooter className="shrink-0 flex-wrap justify-end gap-3">
+            <CardFooter className="shrink-0 flex-wrap justify-end">
               {!isHost ? (
-                <P size="sm" className="text-muted-foreground">
+                <P size="sm" className="mr-3 text-muted-foreground">
                   {m.waiting_for_host()}
                 </P>
               ) : null}
