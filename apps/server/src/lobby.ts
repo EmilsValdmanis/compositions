@@ -1,0 +1,284 @@
+import {
+  consumeInvite,
+  getInvite,
+  inviteFriend,
+  removeFriend,
+  requestFriend,
+  requireFriend,
+  respondFriend,
+  type Database,
+} from "@compositions/db";
+import { gameOver, roundOver } from "@compositions/game";
+import { ClientError, type Command, type SocialCommand } from "@compositions/protocol";
+import { Audience, send, type Peer } from "./audience";
+import type { Limits } from "./limits";
+import { newRoom, trackTime, type Seat } from "./room";
+import { Rooms, Serial } from "./rooms";
+import { join, transition, type RoomCommand } from "./transition";
+
+function success(peer: Peer, cmd: Command, playerId: string) {
+  send(peer, {
+    type: "action_result",
+    data: { action: cmd.type, ok: true, playerId, requestId: cmd.requestId },
+  });
+}
+
+// Commands for the same identity serialize before entering a room queue.
+// This also protects simultaneous joins into different rooms and reconnects.
+export class Lobby {
+  private readonly users = new Serial();
+  private readonly rooms: Rooms;
+  private readonly audience: Audience;
+  private readonly notifications = new Set<Promise<void>>();
+  constructor(
+    private readonly db: Database,
+    private readonly limits: Limits,
+    report: (error: unknown) => void,
+  ) {
+    this.rooms = new Rooms(db);
+    this.audience = new Audience(this.rooms, db, report);
+  }
+
+  restore() {
+    return this.rooms.restore();
+  }
+
+  // Presence is derived from committed state. A friend's social queries
+  // should never hold up a reconnect or a first draw on this socket.
+  private notify(ids: string[], includeSelf = false) {
+    const task = this.audience.changed(ids, includeSelf);
+    this.notifications.add(task);
+    void task.then(() => this.notifications.delete(task));
+  }
+
+  async drain() {
+    await Promise.all(this.notifications);
+  }
+
+  connect(peer: Peer) {
+    const { userId, name, imageUrl } = peer;
+    return this.users.run(userId, async () => {
+      const current = this.audience.players.get(userId);
+      const existing = this.rooms.forUser(userId);
+      // A caller-supplied lobby id is never proof of seat ownership.
+      const prior = existing?.players.find((p) => p.userId === userId) ?? current?.seat;
+      const seat: Seat = {
+        userId,
+        name,
+        imageUrl,
+        sessionId: prior?.sessionId ?? crypto.randomUUID(),
+        playerId: prior?.playerId ?? crypto.randomUUID(),
+      };
+      const register = () => {
+        if (current) this.audience.stop(current.peer);
+        this.audience.players.set(userId, { peer, seat });
+        send(peer, {
+          type: "connected",
+          data: { sessionId: seat.sessionId, playerId: seat.playerId },
+        });
+      };
+      if (existing) {
+        await this.rooms.run(existing.code, async (room) => {
+          const players = room.players.map((p) =>
+            p.userId === userId ? { ...p, name, imageUrl } : p,
+          );
+          const next = trackTime(
+            { ...room, players },
+            (id) => id === userId || this.audience.online(id),
+            Date.now(),
+          );
+          await this.rooms.save(next);
+          register();
+          this.audience.game(next, { target: peer });
+        });
+      } else register();
+      this.notify([userId], true);
+    });
+  }
+
+  disconnect(peer: Peer) {
+    const { userId } = peer;
+    return this.users.run(userId, async () => {
+      this.audience.stop(peer);
+      if (this.audience.players.get(userId)?.peer !== peer) return;
+      this.audience.players.delete(userId);
+      const existing = this.rooms.forUser(userId);
+      try {
+        if (existing)
+          await this.rooms.run(existing.code, async (room) => {
+            const next = trackTime(room, this.audience.online, Date.now());
+            try {
+              if (room.match) {
+                // Disconnection is final even when the clock checkpoint fails.
+                this.rooms.updateLocal(next);
+                await this.rooms.save(next);
+              }
+            } finally {
+              this.audience.announce(next);
+            }
+          });
+      } finally {
+        this.notify([userId]);
+      }
+    });
+  }
+
+  handle(peer: Peer, cmd: Exclude<Command, { type: "connect" }>) {
+    return this.users.run(peer.userId, async () => {
+      const player = this.audience.players.get(peer.userId);
+      if (player?.peer !== peer) throw new ClientError("session_not_found");
+      const { seat } = player;
+      switch (cmd.type) {
+        case "create_room": {
+          if (!this.limits.allow("create_room", peer.userId))
+            throw new ClientError("rate_limit_exceeded");
+          if (this.rooms.forUser(peer.userId)) throw new ClientError("already_in_room");
+          const room = newRoom(this.rooms.generateCode(), seat);
+          await this.rooms.create(room);
+          this.audience.stop(peer);
+          this.audience.announce(room);
+          return;
+        }
+        case "join_room":
+          if (!this.limits.allow("join_room", peer.userId))
+            throw new ClientError("rate_limit_exceeded");
+          return this.enter(peer, seat, cmd.data.roomCode);
+        case "send_friend_request":
+        case "respond_friend_request":
+        case "remove_friend":
+        case "send_game_invite":
+        case "respond_game_invite":
+        case "spectate_game":
+        case "stop_spectating":
+          return this.social(peer, seat, cmd);
+        default:
+          return this.play(peer, seat, cmd);
+      }
+    });
+  }
+
+  private async enter(peer: Peer, seat: Seat, code: string, inviteId?: string) {
+    if (this.rooms.forUser(peer.userId)) throw new ClientError("already_in_room");
+    await this.rooms.run(code.trim().toUpperCase(), async (room) => {
+      const next = join(room, seat);
+      await this.rooms.save(next, {
+        invite: inviteId ? { recipientId: peer.userId, id: inviteId } : undefined,
+      });
+      this.audience.stop(peer);
+      this.audience.announce(next);
+    });
+  }
+
+  private async play(peer: Peer, seat: Seat, cmd: RoomCommand) {
+    const current = this.rooms.forUser(peer.userId);
+    if (!current) throw new ClientError("join_room_first");
+    const friends = await this.rooms.run(current.code, async (previous) => {
+      const now = Date.now();
+      const { room, report } = transition(previous, seat, cmd, this.audience.online, now);
+      if (cmd.type === "send_emote") {
+        this.rooms.updateLocal(room);
+        this.audience.announce(room);
+        return;
+      }
+      if (
+        cmd.type === "draft_update" &&
+        Bun.deepEquals(previous.match?.activity?.draftCompositions ?? [], cmd.data.compositions)
+      )
+        return;
+      const result = trackTime(room, this.audience.online, now);
+      const phase = result.match?.game.phase;
+      const checkpoint =
+        cmd.type === "choose_dealing" ||
+        cmd.type === "forfeit_game" ||
+        (phase === roundOver && previous.match?.game.phase !== roundOver);
+      const next = await this.rooms.save(result, { report, checkpoint }, now);
+      if (cmd.type === "leave_room") {
+        send(peer, { type: "left_room", data: {} });
+        if (next.players.length) this.audience.announce(next);
+        return;
+      }
+      if (cmd.type === "start_game" || cmd.type === "start_next_round") {
+        this.audience.announce(next);
+        return;
+      }
+      if (cmd.type !== "choose_dealing" && cmd.type !== "draft_update") {
+        for (const target of new Set([peer, ...this.audience.participants(result)]))
+          success(target, cmd, seat.playerId);
+      }
+      if (
+        phase !== gameOver &&
+        (cmd.type === "request_end_game" ||
+          cmd.type === "report_issue" ||
+          cmd.type === "vote_end_game")
+      )
+        this.audience.announce(result);
+      else this.audience.game(result, { draft: cmd.type === "draft_update" });
+      if (phase === gameOver) {
+        this.audience.finish(room.code);
+        this.audience.announce(next);
+      }
+      if (cmd.type === "forfeit_game") send(peer, { type: "left_room", data: {} });
+      if (
+        phase === gameOver ||
+        (cmd.type === "choose_dealing" && !previous.match) ||
+        cmd.type === "forfeit_game"
+      )
+        return room.players.map((p) => p.userId);
+    });
+    if (friends) this.notify(friends);
+  }
+
+  private async social(peer: Peer, seat: Seat, cmd: SocialCommand) {
+    const id = peer.userId;
+    let refresh: string[] = [];
+    switch (cmd.type) {
+      case "send_friend_request":
+        await requestFriend(this.db, id, cmd.data.userId);
+        refresh = [id, cmd.data.userId];
+        break;
+      case "respond_friend_request":
+        refresh = [id, await respondFriend(this.db, id, cmd.data.requestId, cmd.data.accept)];
+        break;
+      case "remove_friend": {
+        const other = cmd.data.userId;
+        await removeFriend(this.db, id, other);
+        this.audience.unfriend(id, other);
+        this.audience.unfriend(other, id);
+        refresh = [id, other];
+        break;
+      }
+      case "send_game_invite": {
+        const other = cmd.data.userId;
+        if (!this.audience.online(other)) throw new ClientError("friend_unavailable");
+        const current = this.rooms.forUser(id);
+        if (!current) throw new ClientError("join_room_first");
+        await this.rooms.run(current.code, async (room) => {
+          if (room.match || room.pending) throw new ClientError("game_already_started");
+          if (room.players.length >= 4) throw new ClientError("room_full");
+          await inviteFriend(this.db, id, other, room.code);
+        });
+        refresh = [other];
+        break;
+      }
+      case "respond_game_invite": {
+        const { inviteId, accept } = cmd.data;
+        const invite = accept
+          ? await getInvite(this.db, id, inviteId)
+          : await consumeInvite(this.db, id, inviteId);
+        if (accept) await this.enter(peer, seat, invite.roomCode, inviteId);
+        refresh = [id, invite.senderId];
+        break;
+      }
+      case "spectate_game":
+        await requireFriend(this.db, id, cmd.data.userId);
+        this.audience.spectate(peer, cmd.data.userId);
+        break;
+      case "stop_spectating":
+        this.audience.stop(peer);
+        send(peer, { type: "spectating_ended", data: {} });
+        break;
+    }
+    await this.audience.refresh(refresh);
+    success(peer, cmd, cmd.type === "stop_spectating" ? "" : id);
+  }
+}

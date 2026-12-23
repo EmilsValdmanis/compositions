@@ -1,29 +1,48 @@
 {
-  "name": "compositions-workspace",
+  "name": "compositions",
   "private": true,
+  "packageManager": "bun@1.5.0",
+  "engines": {
+    "bun": "1.5.0"
+  },
   "workspaces": [
-    "frontend"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "check": "turbo run check",
-    "test": "turbo run test",
-    "format": "turbo run format",
-    "test-integration": "turbo run test-integration"
+    "check": "bun run typecheck && bun run lint && bun run fmt:check",
+    "typecheck": "bun check --no-script",
+    "lint": "bun lint --no-script --type-aware --max-warnings=0",
+    "format": "bun fmt",
+    "fmt:check": "bun fmt --check",
+    "test": "bun test --isolate ./apps ./packages",
+    "test:integration": "bun test --isolate ./apps/server/integration/*.integration.ts",
+    "db:generate": "bun run --cwd packages/db db:generate",
+    "db:check": "bun run --cwd packages/db db:check",
+    "db:migrate": "bun run --cwd apps/server db:migrate",
+    "railway:stage-sleep": "railway environment edit --stage --service-config web deploy.sleepApplication true --service-config server deploy.sleepApplication true --service-config Postgres deploy.sleepApplication true",
+    "bench": "bun packages/game/bench.ts",
+    "test:coverage": "bun test --isolate --coverage --coverage-reporter=text --coverage-reporter=lcov ./packages ./apps/server/src ./apps/server/integration/*.integration.ts",
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose down"
   },
   "devDependencies": {
-    "turbo": "2.11.13",
-    "vite": "catalog:",
-    "vite-plus": "catalog:"
+    "@types/bun": "npm:bun-types@1.5.0",
+    "turbo": "2.11.17"
   },
   "overrides": {
     "vite": "catalog:",
-    "vitest": "5.1.0"
+    "@esbuild-kit/core-utils@3.3.2": {
+      "esbuild": "0.28.2"
+    }
   },
-  "packageManager": "bun@1.4.2",
   "catalog": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vite-plus": "1.8.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vite-plus": "1.11.1",
+    "zod": "4.6.7",
+    "drizzle-orm": "0.45.4",
+    "better-auth": "1.7.31"
   }
 }

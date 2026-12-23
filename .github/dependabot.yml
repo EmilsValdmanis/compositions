@@ -1,50 +1,34 @@
 version: 2
 
 updates:
-    - package-ecosystem: gomod
-      directory: /backend
-      schedule:
-          interval: weekly
-          day: monday
-          time: "06:00"
-          timezone: Europe/Riga
-      open-pull-requests-limit: 5
-      groups:
-          non-major-updates:
-              patterns:
-                  - "*"
-              update-types:
-                  - minor
-                  - patch
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:15"
+      timezone: Europe/Riga
+    open-pull-requests-limit: 5
+    groups:
+      non-major-updates:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
 
-    - package-ecosystem: bun
-      directory: /
-      schedule:
-          interval: weekly
-          day: monday
-          time: "06:15"
-          timezone: Europe/Riga
-      open-pull-requests-limit: 5
-      groups:
-          non-major-updates:
-              patterns:
-                  - "*"
-              update-types:
-                  - minor
-                  - patch
-
-    - package-ecosystem: github-actions
-      directory: /
-      schedule:
-          interval: weekly
-          day: monday
-          time: "06:30"
-          timezone: Europe/Riga
-      open-pull-requests-limit: 5
-      groups:
-          non-major-updates:
-              patterns:
-                  - "*"
-              update-types:
-                  - minor
-                  - patch
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:30"
+      timezone: Europe/Riga
+    open-pull-requests-limit: 5
+    groups:
+      non-major-updates:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch

@@ -21,16 +21,16 @@ Short implementation checklist for finishing the game logic.
 
 Next engine and testing checklist after the core rules engine.
 
-- [x] 1. Implement round reset and round restart flow so a finished round can cleanly produce the next round state without rebuilding `GameState` by hand.
+- [x] 1. Implement round reset and round restart flow so a finished round can cleanly produce the next round state without rebuilding `State` by hand.
 - [x] 2. Decide and encode table/dealer progression rules between rounds, including who deals next and who acts first in the next round.
 - [x] 3. Add higher-level integration tests that play through full turns and full rounds instead of only package-level unit tests.
 - [x] 4. Add multi-round tests that prove scoring, over-100 adjustments, and game-over behavior across consecutive rounds.
 - [x] 5. Add deterministic test helpers or fixtures for deck construction so scenario tests are easier to read than long inline card lists.
-- [x] 6. Review performance of discard-pile legality search and add benchmarks around `canTakeDiscardNow` before wiring it into interactive WebSocket play.
+- [x] 6. Review performance of discard-pile legality search and add benchmarks around `canTakeDiscard` before wiring it into interactive WebSocket play.
 
 Realtime game server checklist.
 
-- [x] 1. Expose a minimal WebSocket lobby surface in `backend/cmd/server`, so clients can connect, create a room, join a room, reconnect, and start a game over a persistent connection.
+- [x] 1. Expose a minimal WebSocket lobby surface in `apps/server/src`, so clients can connect, create a room, join a room, reconnect, and start a game over a persistent connection.
 - [x] 2. Define connection, player-session, and game-room lifecycle rules for connect, websocket-close disconnect handling, reconnect, host ownership, and room start flow.
 - [x] 3. Add server-level tests for the lobby/session/start flow, including reconnect handling, invalid lobby operations, and room-state broadcasts.
 - [x] 4. Add WebSocket rate limiting for connection attempts, room creation/join attempts, and per-connection message throughput to reduce brute-force room joins and flooding.

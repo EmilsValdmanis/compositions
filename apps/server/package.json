@@ -1,0 +1,26 @@
+{
+  "name": "server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "NODE_ENV=development bun --watch src/index.ts",
+    "build": "bun run build:js && bun compile dist/index.js --outfile=dist/compositions",
+    "build:js": "bun run build.ts",
+    "start": "NODE_ENV=production ./dist/compositions",
+    "start:js": "NODE_ENV=production bun dist/index.js",
+    "db:migrate": "bun ../../packages/db/src/migrate.ts"
+  },
+  "dependencies": {
+    "@compositions/auth": "workspace:*",
+    "@compositions/db": "workspace:*",
+    "@compositions/game": "workspace:*",
+    "@compositions/protocol": "workspace:*",
+    "@sentry/bun": "11.29.0",
+    "hono": "5.0.5",
+    "zod": "catalog:",
+    "drizzle-orm": "catalog:"
+  },
+  "devDependencies": {
+    "better-auth": "catalog:"
+  }
+}

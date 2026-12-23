@@ -1,0 +1,10 @@
+{
+  "name": "@compositions/game",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@compositions/protocol": "workspace:*",
+    "zod": "catalog:"
+  }
+}
