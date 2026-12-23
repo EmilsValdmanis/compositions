@@ -476,7 +476,7 @@ function ReportDetailSheet({
               ) : (
                 <HugeiconsIcon icon={CheckmarkCircle02Icon} data-icon="inline-start" />
               )}
-              {m.complete()}
+              {m.admin_mark_resolved()}
             </Button>
           </div>
         </SheetHeader>

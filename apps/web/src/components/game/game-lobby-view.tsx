@@ -208,7 +208,7 @@ export function GameLobbyView({
                     </ToggleGroupItem>
                     <ToggleGroupItem value="quick">
                       <HugeiconsIcon icon={ZapIcon} data-icon="inline-start" />
-                      {m.quick()}
+                      {m.quick_mode()}
                     </ToggleGroupItem>
                   </ToggleGroup>
                   <FieldDescription>

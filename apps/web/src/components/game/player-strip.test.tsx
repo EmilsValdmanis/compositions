@@ -54,7 +54,7 @@ describe("PlayerStrip", () => {
     expect(activePlayer?.getAttribute("aria-current")).toBe("true");
     expect(activePlayer?.className).toContain("player-turn-surface-active");
     expect(container.querySelector('[data-slot="avatar-badge"]')?.className).toContain("ring-card");
-    expect(screen.getByLabelText("Avery's turn")).toBeTruthy();
+    expect(screen.getByLabelText("Avery’s turn")).toBeTruthy();
     expect(container.querySelector('[data-slot="turn-token"]')).toBeNull();
   });
 
@@ -101,7 +101,7 @@ describe("PlayerStrip", () => {
     render(<PlayerStrip players={players} game={null} />);
 
     expect(screen.getByLabelText("Avery forfeited")).toBeTruthy();
-    expect(screen.queryByLabelText("Avery's turn")).toBeNull();
+    expect(screen.queryByLabelText("Avery’s turn")).toBeNull();
   });
 
   it("anchors card transfers to the player's card-count badge", () => {

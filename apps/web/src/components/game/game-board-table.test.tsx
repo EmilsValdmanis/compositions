@@ -63,7 +63,7 @@ describe("GameBoardTable empty state", () => {
     );
 
     expect(view.container.querySelector('[data-slot="empty"]')).toBeTruthy();
-    expect(view.getByText("No compositions on the table.")).toBeTruthy();
+    expect(view.getByText("No compositions on the table yet.")).toBeTruthy();
   });
 });
 
@@ -366,9 +366,7 @@ describe("GameBoardTable draft total", () => {
 
   it("renders question-mark points for an unresolved natural-card and joker draft", () => {
     const view = renderDraftTable(false, [{ rank: 6, suit: 0 }, { isJoker: true }]);
-    const unresolvedScore = view.getByTitle(
-      "Complete a valid composition to resolve its point value",
-    );
+    const unresolvedScore = view.getByTitle("Finish a valid composition to see its point value");
 
     expect(unresolvedScore.textContent).toBe("?");
     expect(unresolvedScore.parentElement?.textContent).toContain("? pts");
@@ -382,7 +380,7 @@ describe("GameBoardTable draft total", () => {
         (badge) => badge.textContent?.includes("5") && badge.textContent?.includes("pts"),
       ),
     ).toBe(true);
-    expect(view.queryByTitle("Complete a valid composition to resolve its point value")).toBeNull();
+    expect(view.queryByTitle("Finish a valid composition to see its point value")).toBeNull();
   });
 
   it("counts a jack used to reclaim a joker toward the opening total", () => {

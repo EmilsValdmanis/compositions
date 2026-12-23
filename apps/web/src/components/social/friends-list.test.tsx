@@ -103,7 +103,7 @@ describe("SidebarFriendsList", () => {
     await waitFor(() => expect(onInvite).toHaveBeenCalledWith("friend-1"));
 
     fireEvent.click(view.getByRole("button", { name: "Open menu for Devon" }));
-    fireEvent.click(await view.findByRole("menuitem", { name: "Unfriend" }));
+    fireEvent.click(await view.findByRole("menuitem", { name: "Remove friend" }));
     await waitFor(() => expect(onUnfriend).toHaveBeenCalledWith("friend-1"));
   });
 

@@ -261,19 +261,19 @@ afterEach(() => {
 describe("GameOnboardingProvider", () => {
   it("pluralizes tutorial card progress in both languages", () => {
     expect<string>(m.onboarding_cards_placed({ count: 1, total: 3 }, { locale: "en" })).toBe(
-      "1 card placed out of 3",
+      "1 of 3 cards placed",
     );
     expect<string>(m.onboarding_cards_placed({ count: 2, total: 3 }, { locale: "en" })).toBe(
-      "2 cards placed out of 3",
+      "2 of 3 cards placed",
     );
     expect<string>(m.onboarding_cards_placed({ count: 0, total: 3 }, { locale: "lv" })).toBe(
-      "Nav novietota neviena no 3 kārtīm",
+      "Izliktas 0 no 3 kārtīm",
     );
     expect<string>(m.onboarding_cards_placed({ count: 1, total: 3 }, { locale: "lv" })).toBe(
-      "Novietota 1 kārts no 3",
+      "Izlikta 1 no 3 kārtīm",
     );
     expect<string>(m.onboarding_cards_placed({ count: 2, total: 3 }, { locale: "lv" })).toBe(
-      "Novietotas 2 kārtis no 3",
+      "Izliktas 2 no 3 kārtīm",
     );
   });
 
@@ -293,7 +293,7 @@ describe("GameOnboardingProvider", () => {
     expect(screen.getByLabelText("Practice game")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Skip tutorial" })).toBeNull();
     expect(screen.queryByText("1 of 5")).toBeNull();
-    const stageBadge = screen.getByText("Safe practice round");
+    const stageBadge = screen.getByText("Practice round");
     expect(stageBadge.dataset.slot).toBe("badge");
     expect(stageBadge.parentElement?.dataset.slot).toBe("card-header");
     expect(screen.getByText("Let’s play one turn together").parentElement?.dataset.slot).toBe(
@@ -345,10 +345,10 @@ describe("GameOnboardingProvider", () => {
     renderTutorial();
 
     await screen.findByRole("dialog", { name: "Let’s play one turn together" });
-    fireEvent.click(screen.getByRole("button", { name: "Take the turn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start turn" }));
 
     const orientationDialog = await screen.findByRole("dialog", {
-      name: "Meet your playing area",
+      name: "Around the table",
     });
     expect(
       orientationDialog
@@ -358,14 +358,13 @@ describe("GameOnboardingProvider", () => {
     expect(orientationDialog.getAttribute("aria-modal")).toBeNull();
     await waitFor(() =>
       expect(
-        screen
-          .getByText("Composition area")
-          .closest<HTMLElement>("[data-onboarding-orientation-label]")?.style.top,
+        screen.getByText("Table").closest<HTMLElement>("[data-onboarding-orientation-label]")?.style
+          .top,
       ).toBe("192px"),
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Got it" }));
-    const drawDialog = await screen.findByRole("dialog", { name: "Pick up from the draw pile" });
+    const drawDialog = await screen.findByRole("dialog", { name: "Draw from the deck" });
     expect(
       drawDialog
         .closest("[data-tutorial-presentation]")
@@ -424,7 +423,7 @@ describe("GameOnboardingProvider", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Mock valid composition" }));
-    const discardDialog = await screen.findByRole("dialog", { name: "Finish by discarding" });
+    const discardDialog = await screen.findByRole("dialog", { name: "Discard to end your turn" });
     expect(
       discardDialog
         .closest("[data-tutorial-presentation]")
@@ -432,16 +431,16 @@ describe("GameOnboardingProvider", () => {
     ).toBe("inline");
 
     fireEvent.click(screen.getByRole("button", { name: "Mock discard" }));
-    expect(await screen.findByRole("dialog", { name: "You just finished a turn" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Nice — you finished a turn" })).toBeTruthy();
   });
 
   it("advances only after the player performs each real board action", async () => {
     renderTutorial();
     await screen.findByRole("dialog", { name: "Let’s play one turn together" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Take the turn" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start turn" }));
     const orientationDialog = await screen.findByRole("dialog", {
-      name: "Meet your playing area",
+      name: "Around the table",
     });
     expect(
       orientationDialog
@@ -455,7 +454,7 @@ describe("GameOnboardingProvider", () => {
     );
     expect(screen.getByText("Your hand")).toBeTruthy();
     expect(screen.getByText("Draw & discard")).toBeTruthy();
-    expect(screen.getByText("Composition area")).toBeTruthy();
+    expect(screen.getByText("Table")).toBeTruthy();
     await waitFor(() =>
       expect(document.querySelectorAll("[data-onboarding-spotlight]")).toHaveLength(3),
     );
@@ -474,7 +473,7 @@ describe("GameOnboardingProvider", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Got it" }));
     const drawDialog = await screen.findByRole("dialog", {
-      name: "Pick up from the draw pile",
+      name: "Draw from the deck",
     });
     expect(drawDialog.parentElement?.parentElement?.dataset.tutorialStage).toBe("draw");
     await waitFor(() =>
@@ -487,12 +486,12 @@ describe("GameOnboardingProvider", () => {
       expect(document.querySelectorAll("[data-onboarding-spotlight]")).toHaveLength(2),
     );
     expect(drawDialog.parentElement?.parentElement?.style.left).toBe(drawCoachLeft);
-    expect(await screen.findByRole("dialog", { name: "Pick up from the draw pile" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Draw from the deck" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Mock drop draw" }));
     expect(
-      screen.getByRole("dialog", { name: "Pick up from the draw pile" }).parentElement
-        ?.parentElement?.dataset.tutorialStage,
+      screen.getByRole("dialog", { name: "Draw from the deck" }).parentElement?.parentElement
+        ?.dataset.tutorialStage,
     ).toBe("draw");
     const composeDialog = await screen.findByRole("dialog", { name: "Build a spade run" });
     expect(composeDialog.parentElement?.parentElement?.dataset.tutorialStage).toBe("compose");
@@ -505,7 +504,7 @@ describe("GameOnboardingProvider", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Mock partial composition" }));
     expect(await screen.findByRole("dialog", { name: "Build a spade run" })).toBeTruthy();
-    expect(screen.getByText("1 card placed out of 3")).toBeTruthy();
+    expect(screen.getByText("1 of 3 cards placed")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Mock hovering final card" }));
     expect(await screen.findByRole("dialog", { name: "Build a spade run" })).toBeTruthy();
@@ -515,16 +514,16 @@ describe("GameOnboardingProvider", () => {
       screen.getByRole("dialog", { name: "Build a spade run" }).parentElement?.parentElement
         ?.dataset.tutorialStage,
     ).toBe("compose");
-    const discardDialog = await screen.findByRole("dialog", { name: "Finish by discarding" });
+    const discardDialog = await screen.findByRole("dialog", { name: "Discard to end your turn" });
     expect(discardDialog.parentElement?.parentElement?.dataset.tutorialStage).toBe("discard");
 
     fireEvent.click(screen.getByRole("button", { name: "Mock discard" }));
     expect(
-      screen.getByRole("dialog", { name: "Finish by discarding" }).parentElement?.parentElement
+      screen.getByRole("dialog", { name: "Discard to end your turn" }).parentElement?.parentElement
         ?.dataset.tutorialStage,
     ).toBe("discard");
     const completeDialog = await screen.findByRole("dialog", {
-      name: "You just finished a turn",
+      name: "Nice — you finished a turn",
     });
     expect(completeDialog.parentElement?.parentElement?.dataset.tutorialStage).toBe("complete");
     expect(fireCelebrationConfettiMock).toHaveBeenCalledWith({
@@ -537,7 +536,7 @@ describe("GameOnboardingProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start playing" }));
 
     await waitFor(() => expect(completeOnboardingMock).toHaveBeenCalledOnce());
-    expect(screen.getByRole("dialog", { name: "You just finished a turn" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Nice — you finished a turn" })).toBeTruthy();
     await waitFor(() =>
       expect(
         screen.getByRole<HTMLButtonElement>("button", { name: "Start playing" }).disabled,
