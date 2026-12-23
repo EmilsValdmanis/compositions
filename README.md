@@ -10,7 +10,7 @@ A family card game for two to four players. Build sets and runs, open with 40 po
 
 ## Local development
 
-Use Bun 1.5.0 and Docker Compose. Run commands from the repository root. Local development and CI use PostgreSQL 19.0. Start with an empty database. The initial Drizzle migration creates a new schema.
+Use Bun 1.5.0 and Docker Compose. Run commands from the repository root. Local development, CI and Railway use PostgreSQL 18.7. Compose uses a separate `postgres-18-data` volume so existing PostgreSQL 19 data stays untouched. The initial Drizzle migration creates a new schema.
 
 ```sh
 bun install --frozen-lockfile
@@ -57,7 +57,7 @@ The coverage command includes the integration suite and enforces 100% line cover
 
 ## Railway
 
-Use a [shared monorepo](https://docs.railway.com/deployments/monorepo) with the repository root as the build context for both services and a fresh Postgres service. Install with `bun install --frozen-lockfile`. Use Bun 1.5.0 for build and runtime. These are service settings for a future deployment. CI only validates pull requests.
+Use a [shared monorepo](https://docs.railway.com/deployments/monorepo) with the repository root as the build context for both services and a fresh Postgres service pinned to `ghcr.io/railwayapp-templates/postgres-ssl:18.7`. Install with `bun install --frozen-lockfile`. Use Bun 1.5.0 for build and runtime. CI only validates pull requests.
 
 | Service | Build | Pre-deploy | Start | Health |
 | --- | --- | --- | --- | --- |
