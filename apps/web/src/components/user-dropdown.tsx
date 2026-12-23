@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import {
   BookOpen01Icon,
   Logout02FreeIcons,
@@ -10,9 +10,11 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link, getRouteApi, useRouter } from "@tanstack/react-router";
-import { toast } from "sonner";
+import { usePreference } from "@ui-sdk/react/preferences";
+import { toast } from "#/components/ui/toast";
 import { GameRulesDialog } from "#/components/game/game-rules-dialog";
-import { useGameOnboarding } from "#/components/game/game-onboarding";
+import { useGameOnboarding } from "#/components/game/game-onboarding-provider";
+import { useGameCommands } from "#/components/game-websocket-provider";
 import { LanguageSubmenu } from "#/components/language-switcher";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Button } from "#/components/ui/button";
@@ -29,15 +31,8 @@ import {
 import { SidebarMenuButton, useSidebar } from "#/components/ui/sidebar";
 import { Caption, P } from "#/components/typography";
 import { authClient } from "#/lib/auth-client";
-import {
-  areGameSoundsEnabled,
-  setGameSoundsEnabled,
-  subscribeToGameSoundPreference,
-} from "#/lib/game-sounds";
-import {
-  setReducedMotionPreferenceEnabled,
-  useReducedMotionPreference,
-} from "#/lib/reduced-motion";
+import { setGameSoundsEnabled } from "#/lib/game-sounds";
+import { gameSounds, reducedMotion } from "#/lib/preferences";
 import { getUserInitials } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 
@@ -45,37 +40,30 @@ const rootRouteApi = getRouteApi("__root__");
 
 export function UserDropdown({ presentation = "button" }: { presentation?: "button" | "sidebar" }) {
   const { session } = rootRouteApi.useRouteContext();
-  const { isMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   const router = useRouter();
   const { startTutorial } = useGameOnboarding();
+  const { connect, stop } = useGameCommands();
   const [rulesOpen, setRulesOpen] = useState(false);
-  const soundsEnabled = useSyncExternalStore(
-    subscribeToGameSoundPreference,
-    areGameSoundsEnabled,
-    () => true,
-  );
-  const reduceMotion = useReducedMotionPreference();
+  const soundsEnabled = usePreference(gameSounds).value === "true";
+  const reduceMotion = usePreference(reducedMotion).value === "true";
 
   const user = session?.user;
   const displayName = user?.name || "";
   const initials = getUserInitials(displayName);
 
   const handleSignOut = async () => {
+    // Logout revokes live sockets before the HTTP response arrives.
+    stop();
     try {
       await authClient.signOut();
-      await router.invalidate();
     } catch {
+      connect();
       toast.error(m.error_sign_out());
+      return;
     }
+    await router.invalidate();
   };
-
-  function toggleSounds() {
-    setGameSoundsEnabled(!soundsEnabled);
-  }
-
-  function toggleReducedMotion() {
-    setReducedMotionPreferenceEnabled(!reduceMotion);
-  }
 
   return (
     <>
@@ -90,7 +78,7 @@ export function UserDropdown({ presentation = "button" }: { presentation?: "butt
           }
         >
           <Avatar>
-            <AvatarImage src={user?.image || ""} />
+            {user?.image ? <AvatarImage src={user.image} alt="" /> : null}
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
           {presentation === "sidebar" ? (
@@ -109,7 +97,7 @@ export function UserDropdown({ presentation = "button" }: { presentation?: "butt
           className="w-56"
         >
           <DropdownMenuGroup>
-            <DropdownMenuLabel className="flex flex-col gap-0.5">
+            <DropdownMenuLabel className="flex flex-col">
               <P size="sm" className="font-medium text-foreground">
                 {displayName || m.account()}
               </P>
@@ -120,32 +108,36 @@ export function UserDropdown({ presentation = "button" }: { presentation?: "butt
           <DropdownMenuGroup>
             {user?.id ? (
               <DropdownMenuItem
+                onSelect={() => setOpenMobile(false)}
                 render={<Link to="/players/$playerId" params={{ playerId: user.id }} />}
               >
                 <HugeiconsIcon icon={UserIcon} />
                 {m.profile()}
               </DropdownMenuItem>
             ) : null}
-            <DropdownMenuItem onClick={() => setRulesOpen(true)}>
+            <DropdownMenuItem onSelect={() => setRulesOpen(true)}>
               <HugeiconsIcon icon={BookOpen01Icon} />
               {m.rules()}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={startTutorial}>
+            <DropdownMenuItem
+              onSelect={() => {
+                setOpenMobile(false);
+                startTutorial();
+              }}
+            >
               <HugeiconsIcon icon={PlayCircleIcon} />
               {m.tutorial()}
             </DropdownMenuItem>
             <DropdownMenuCheckboxItem
               checked={soundsEnabled}
-              onCheckedChange={toggleSounds}
-              showUncheckedIndicator
+              onCheckedChange={setGameSoundsEnabled}
             >
               <HugeiconsIcon icon={soundsEnabled ? VolumeHighIcon : VolumeOffIcon} />
               {m.sound_effects()}
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem
               checked={reduceMotion}
-              onCheckedChange={toggleReducedMotion}
-              showUncheckedIndicator
+              onCheckedChange={(checked) => reducedMotion.set(checked ? "true" : "false")}
             >
               <HugeiconsIcon icon={Motion01Icon} />
               {m.reduce_motion()}
@@ -154,7 +146,7 @@ export function UserDropdown({ presentation = "button" }: { presentation?: "butt
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
-            <DropdownMenuItem onClick={handleSignOut}>
+            <DropdownMenuItem onSelect={handleSignOut}>
               <HugeiconsIcon icon={Logout02FreeIcons} />
               {m.sign_out()}
             </DropdownMenuItem>

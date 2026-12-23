@@ -7,10 +7,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
-import { differenceInCalendarDays, format, parseISO } from "date-fns";
-import { enUS, lv } from "date-fns/locale";
-import { useRef, useState, type ReactNode } from "react";
-import type { DateRange } from "react-day-picker";
+import { useReducer, useState, type ReactNode } from "react";
 import {
   Area,
   AreaChart,
@@ -76,14 +73,12 @@ const FULL_DATE_FORMATTERS: Record<Locale, Intl.DateTimeFormat> = {
   lv: new Intl.DateTimeFormat("lv", { dateStyle: "medium" }),
 };
 
-const DATE_FNS_LOCALES = { en: enUS, lv } as const;
-
 export function defaultDateRange(): AdminAnalyticsRange {
   return analyticsPeriodRange("month", currentAnalyticsDate());
 }
 
 function parseCalendarDate(value: string) {
-  return parseISO(value);
+  return new Date(`${value}T00:00:00`);
 }
 
 function formatAxisDate(value: string) {
@@ -107,50 +102,20 @@ export function DateRangePicker({
 }) {
   const [open, setOpen] = useState(false);
   const [period, setPeriod] = useState<AnalyticsPeriod>("month");
-  const [draft, setDraft] = useState<DateRange | undefined>(() => ({
-    from: parseCalendarDate(value.from),
-    to: parseCalendarDate(value.to),
-  }));
-  const rangeStartRef = useRef<Date | undefined>(undefined);
-  const [month, setMonth] = useState(() => parseCalendarDate(value.from));
-  const todayValue = currentAnalyticsDate();
-  const today = parseCalendarDate(todayValue);
+  const [month, setMonth] = useState(value.from.slice(0, 7));
+  const [calendarKey, resetCalendar] = useReducer((key: number) => key + 1, 0);
+  const today = currentAnalyticsDate();
 
   function applyRange(nextRange: AdminAnalyticsRange, nextPeriod: AnalyticsPeriod) {
     setPeriod(nextPeriod);
-    setDraft({
-      from: parseCalendarDate(nextRange.from),
-      to: parseCalendarDate(nextRange.to),
-    });
-    rangeStartRef.current = undefined;
-    setMonth(parseCalendarDate(nextRange.from));
+    setMonth(nextRange.from.slice(0, 7));
     onChange(nextRange);
   }
 
   function applyPreset(nextPeriod: Exclude<AnalyticsPeriod, "custom">) {
-    applyRange(analyticsPeriodRange(nextPeriod, todayValue), nextPeriod);
-  }
-
-  function selectDay(day: Date, disabled: boolean | undefined) {
-    if (disabled) return;
-
-    const rangeStart = rangeStartRef.current;
-    if (!rangeStart) {
-      setPeriod("custom");
-      setDraft({ from: day, to: undefined });
-      rangeStartRef.current = day;
-      return;
-    }
-
-    const from = day < rangeStart ? day : rangeStart;
-    const to = day < rangeStart ? rangeStart : day;
-    if (differenceInCalendarDays(to, from) > 365) {
-      setDraft({ from: day, to: undefined });
-      rangeStartRef.current = day;
-      return;
-    }
-
-    applyRange({ from: format(from, "yyyy-MM-dd"), to: format(to, "yyyy-MM-dd") }, "custom");
+    // A preset replaces any unfinished selection held by the calendar.
+    resetCalendar();
+    applyRange(analyticsPeriodRange(nextPeriod, today), nextPeriod);
   }
 
   function movePeriod(amount: -1 | 1) {
@@ -172,11 +137,7 @@ export function DateRangePicker({
         open={open}
         onOpenChange={(nextOpen) => {
           setOpen(nextOpen);
-          if (nextOpen) {
-            setDraft({ from: parseCalendarDate(value.from), to: parseCalendarDate(value.to) });
-            rangeStartRef.current = undefined;
-            setMonth(parseCalendarDate(value.from));
-          }
+          if (nextOpen) setMonth(value.from.slice(0, 7));
         }}
       >
         <PopoverTrigger
@@ -190,9 +151,14 @@ export function DateRangePicker({
           <HugeiconsIcon icon={Calendar03Icon} data-icon="inline-start" />
           <span className="truncate">{formatDateRange(value)}</span>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-auto gap-0 p-0">
-          <div className="p-3 pb-2">
+        <PopoverContent
+          align="end"
+          className="max-h-(--available-height) w-auto max-w-(--available-width) overflow-auto overscroll-contain"
+          initialFocus='[data-slot="calendar-day"][tabindex="0"]'
+        >
+          <div>
             <ToggleGroup
+              deselectable={false}
               value={period === "custom" ? [] : [period]}
               onValueChange={(nextValue) => {
                 const nextPeriod = nextValue[0];
@@ -213,15 +179,23 @@ export function DateRangePicker({
           </div>
           <Separator />
           <Calendar
+            key={calendarKey}
             mode="range"
             today={today}
-            selected={draft}
-            onSelect={(_nextRange, day, modifiers) => selectDay(day, modifiers.disabled)}
-            locale={DATE_FNS_LOCALES[getLocale()]}
+            value={[value.from, value.to]}
+            maxDays={366}
+            onAnchorChange={(anchor) => {
+              if (anchor) setPeriod("custom");
+            }}
+            onValueChange={(range) => {
+              if (Array.isArray(range) && range[0] && range[1]) {
+                applyRange({ from: range[0], to: range[1] }, "custom");
+              }
+            }}
+            locale={getLocale()}
             month={month}
             onMonthChange={setMonth}
             className="mx-auto"
-            autoFocus
           />
         </PopoverContent>
       </Popover>
@@ -405,14 +379,14 @@ function AnalyticsCharts({ analytics }: { analytics: AdminAnalytics }) {
             <Line
               dataKey="games"
               type="monotone"
-              stroke="var(--color-games)"
+              stroke={usageConfig.games.color}
               strokeWidth={2}
               dot={false}
             />
             <Line
               dataKey="activePlayers"
               type="monotone"
-              stroke="var(--color-activePlayers)"
+              stroke={usageConfig.activePlayers.color}
               strokeWidth={2}
               dot={false}
             />
@@ -434,13 +408,13 @@ function AnalyticsCharts({ analytics }: { analytics: AdminAnalytics }) {
             <Bar
               dataKey="newPlayers"
               stackId="players"
-              fill="var(--color-newPlayers)"
+              fill={playersConfig.newPlayers.color}
               shape={roundedStackShape({ dataKey: "newPlayers", stackKeys: playerStackKeys })}
             />
             <Bar
               dataKey="returningPlayers"
               stackId="players"
-              fill="var(--color-returningPlayers)"
+              fill={playersConfig.returningPlayers.color}
               shape={roundedStackShape({ dataKey: "returningPlayers", stackKeys: playerStackKeys })}
             />
           </BarChart>
@@ -457,13 +431,13 @@ function AnalyticsCharts({ analytics }: { analytics: AdminAnalytics }) {
             <ChartXAxis />
             <ChartYAxis />
             <ChartTooltip content={tooltipContent} />
-            <ChartLegend content={<ChartLegendContent className="flex-wrap gap-x-3 gap-y-1" />} />
+            <ChartLegend content={<ChartLegendContent className="flex-wrap" />} />
             {outcomeStackKeys.map((dataKey) => (
               <Bar
                 key={dataKey}
                 dataKey={dataKey}
                 stackId="outcomes"
-                fill={`var(--color-${dataKey})`}
+                fill={outcomeConfig[dataKey].color}
                 shape={roundedStackShape({ dataKey, stackKeys: outcomeStackKeys })}
               />
             ))}
@@ -485,17 +459,17 @@ function AnalyticsCharts({ analytics }: { analytics: AdminAnalytics }) {
             <Area
               dataKey="bugReports"
               type="monotone"
-              fill="var(--color-bugReports)"
+              fill={bugConfig.bugReports.color}
               fillOpacity={0.18}
-              stroke="var(--color-bugReports)"
+              stroke={bugConfig.bugReports.color}
               strokeWidth={2}
             />
             <Area
               dataKey="bugsResolved"
               type="monotone"
-              fill="var(--color-bugsResolved)"
+              fill={bugConfig.bugsResolved.color}
               fillOpacity={0.18}
-              stroke="var(--color-bugsResolved)"
+              stroke={bugConfig.bugsResolved.color}
               strokeWidth={2}
             />
           </AreaChart>
@@ -541,7 +515,7 @@ export function AdminAnalyticsDashboard() {
 
   return (
     <Card className="min-w-0">
-      <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <CardHeader className="flex flex-col sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1.5">
           <CardTitle>{m.admin_analytics_title()}</CardTitle>
           <CardDescription>{m.admin_analytics_description()}</CardDescription>
@@ -553,9 +527,9 @@ export function AdminAnalyticsDashboard() {
           <Alert variant="destructive">
             <HugeiconsIcon icon={Alert02Icon} aria-hidden="true" />
             <AlertTitle>{m.admin_analytics_error()}</AlertTitle>
-            <AlertDescription className="flex flex-col items-start gap-3">
+            <AlertDescription className="flex flex-col items-start">
               <span>{m.admin_analytics_error_description()}</span>
-              <Button variant="outline" size="sm" onClick={() => void refetch()}>
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => void refetch()}>
                 <HugeiconsIcon icon={RefreshIcon} data-icon="inline-start" />
                 {m.try_again()}
               </Button>

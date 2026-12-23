@@ -1,4 +1,11 @@
-import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import {
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type RefObject,
+} from "react";
 import { createPortal } from "react-dom";
 import { type CardSnapshot, type GameSnapshot } from "@compositions/protocol";
 import { GameCard } from "#/components/game/game-card";
@@ -121,24 +128,30 @@ function FlyingCard({
   layer,
 }: {
   bounds: Bounds;
-  card: CardSnapshot;
+  card: CardSnapshot | null | undefined;
   cardRef?: (element: HTMLDivElement | null) => void;
   layer: number;
 }) {
   return (
     <div
       ref={cardRef}
-      className="pointer-events-none fixed"
-      style={{
-        height: bounds.height,
-        left: bounds.left,
-        top: bounds.top,
-        width: bounds.width,
-        zIndex: layer,
-      }}
+      className="pointer-events-none fixed top-(--y) left-(--x) z-(--layer) h-(--height) w-(--width)"
+      style={
+        {
+          "--x": bounds.left + "px",
+          "--y": bounds.top + "px",
+          "--width": bounds.width + "px",
+          "--height": bounds.height + "px",
+          "--layer": layer,
+        } as CSSProperties
+      }
       aria-hidden="true"
     >
-      <GameCard card={card} className="shadow-xl ring-1 ring-foreground/10" />
+      {card ? (
+        <GameCard card={card} className="shadow-xl ring-1 ring-foreground/10" />
+      ) : (
+        <div className="size-full rounded-xl border border-dashed border-border bg-background" />
+      )}
     </div>
   );
 }
@@ -320,15 +333,7 @@ export function CompletedCompositionAnimation({
 
   return createPortal(
     <>
-      {sequence.previousTopDiscard ? (
-        <FlyingCard bounds={sequence.target} card={sequence.previousTopDiscard} layer={60} />
-      ) : (
-        <div
-          className="pointer-events-none fixed rounded-xl border border-dashed border-border bg-background"
-          style={{ ...sequence.target, zIndex: 60 }}
-          aria-hidden="true"
-        />
-      )}
+      <FlyingCard bounds={sequence.target} card={sequence.previousTopDiscard} layer={60} />
       {sequence.cards.map(({ bounds, card }, index) => (
         <FlyingCard
           key={`${sequence.id}-collected-${index}`}

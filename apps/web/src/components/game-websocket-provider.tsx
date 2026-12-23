@@ -8,17 +8,18 @@ const GameWebSocketContext = createContext<ReturnType<typeof createGameConnectio
 
 export function GameWebSocketProvider({ children }: { children: React.ReactNode }) {
   const [connection] = useState(createGameConnection);
+  const { stop } = connection.commands;
 
   useEffect(() => {
-    window.addEventListener("beforeunload", connection.stop);
-    window.addEventListener("pagehide", connection.stop);
+    window.addEventListener("beforeunload", stop);
+    window.addEventListener("pagehide", stop);
 
     return () => {
-      window.removeEventListener("beforeunload", connection.stop);
-      window.removeEventListener("pagehide", connection.stop);
-      connection.stop();
+      window.removeEventListener("beforeunload", stop);
+      window.removeEventListener("pagehide", stop);
+      stop();
     };
-  }, [connection]);
+  }, [stop]);
 
   return <GameWebSocketContext value={connection}>{children}</GameWebSocketContext>;
 }

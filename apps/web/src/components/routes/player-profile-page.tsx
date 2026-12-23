@@ -25,13 +25,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "#/components/ui/empty";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationNext,
-  PaginationPrevious,
-} from "#/components/ui/pagination";
+import { Pagination } from "#/components/ui/pagination";
 import { Separator } from "#/components/ui/separator";
 import { Spinner } from "#/components/ui/spinner";
 import {
@@ -89,7 +83,7 @@ function formatDecimal(value: number | null) {
 
 function StatCard({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <Card size="sm" className="h-full gap-1">
+    <Card size="sm" className="h-full">
       <CardHeader>
         <CardTitle>{label}</CardTitle>
       </CardHeader>
@@ -162,11 +156,11 @@ function GameHistory({
           </P>
         </CardContent>
       ) : isPending ? (
-        <CardContent className="flex justify-center py-12">
+        <CardContent className="flex justify-center">
           <Spinner />
         </CardContent>
       ) : history.games.length === 0 ? (
-        <Empty className="border-0 py-12">
+        <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <HugeiconsIcon icon={GameController03Icon} aria-hidden="true" />
@@ -182,9 +176,9 @@ function GameHistory({
           </EmptyHeader>
         </Empty>
       ) : (
-        <Table aria-label={m.game_history()} className={isFetching ? "opacity-60" : undefined}>
+        <Table aria-label={m.game_history()} aria-busy={isFetching}>
           <TableHeader>
-            <TableRow className="hover:bg-transparent">
+            <TableRow>
               <TableHead>{m.played_at()}</TableHead>
               <TableHead>{m.result()}</TableHead>
               <TableHead>{m.mode()}</TableHead>
@@ -198,7 +192,7 @@ function GameHistory({
           <TableBody>
             {history.games.map((game) => (
               <TableRow key={game.id}>
-                <TableCell className="font-medium">{formatCompletedAt(game.completedAt)}</TableCell>
+                <TableCell>{formatCompletedAt(game.completedAt)}</TableCell>
                 <TableCell>
                   <Badge
                     variant={game.won ? "default" : game.forfeited ? "destructive" : "secondary"}
@@ -211,18 +205,14 @@ function GameHistory({
                     {game.gameMode === "quick" ? m.quick_game() : m.ranked_full()}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-right font-medium tabular-nums">
-                  {game.placement}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">{game.playerCount}</TableCell>
-                <TableCell className="text-right tabular-nums">
+                <TableCell className="text-right">{game.placement}</TableCell>
+                <TableCell className="text-right">{game.playerCount}</TableCell>
+                <TableCell className="text-right">
                   <span className="font-medium">{game.roundsWon}</span>
                   <span className="text-muted-foreground"> / {game.roundsPlayed}</span>
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{game.totalPoints}</TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {formatPlaytime(game.playtimeSeconds)}
-                </TableCell>
+                <TableCell className="text-right">{game.totalPoints}</TableCell>
+                <TableCell className="text-right">{formatPlaytime(game.playtimeSeconds)}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -230,43 +220,17 @@ function GameHistory({
       )}
 
       {!isPending && history.totalPages > 1 ? (
-        <CardFooter className="flex-col justify-between gap-3 border-t sm:flex-row">
+        <CardFooter className="flex-col justify-between sm:flex-row">
           <Caption className="flex items-center gap-2 tabular-nums">
             {isFetching ? <Spinner className="size-3" /> : null}
             {m.page_of({ page: history.page, total: history.totalPages })}
           </Caption>
-          <Pagination className="mx-0 w-auto">
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious
-                  href="#"
-                  text={m.previous()}
-                  aria-label={m.previous()}
-                  aria-disabled={page <= 1 || isFetching}
-                  tabIndex={page <= 1 || isFetching ? -1 : undefined}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    if (page > 1 && !isFetching) setPage((current) => current - 1);
-                  }}
-                />
-              </PaginationItem>
-              <PaginationItem>
-                <PaginationNext
-                  href="#"
-                  text={m.next()}
-                  aria-label={m.next()}
-                  aria-disabled={page >= history.totalPages || isFetching}
-                  tabIndex={page >= history.totalPages || isFetching ? -1 : undefined}
-                  onClick={(event) => {
-                    event.preventDefault();
-                    if (page < history.totalPages && !isFetching) {
-                      setPage((current) => current + 1);
-                    }
-                  }}
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
+          <Pagination
+            page={page}
+            pageCount={history.totalPages}
+            onPageChange={setPage}
+            disabled={isFetching}
+          />
         </CardFooter>
       ) : null}
     </Card>
@@ -308,6 +272,7 @@ export function PlayerProfilePage({
   return (
     <section className="mx-auto flex w-full max-w-5xl flex-col gap-4">
       <ToggleGroup
+        deselectable={false}
         value={[profileMode]}
         onValueChange={(value) => {
           const nextMode = value[0];

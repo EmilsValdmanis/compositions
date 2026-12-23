@@ -18,13 +18,6 @@ await vi.mock("@tanstack/react-query", () => ({
 await vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }));
-await vi.mock("@tanstack/react-virtual", () => ({
-  useVirtualizer: () => ({
-    getVirtualItems: () => [{ index: 0, key: "player", start: 0, end: 57 }],
-    getTotalSize: () => 57,
-    measureElement: () => {},
-  }),
-}));
 const { LeaderboardPage } = await import("#/components/routes/leaderboard-page");
 const { PlayerProfilePage } = await import("#/components/routes/player-profile-page");
 const originalGetLocale = getLocale;
@@ -83,7 +76,6 @@ describe("player-facing playtime", () => {
           },
         });
         const leaderboard = render(<LeaderboardPage playerId="player" />);
-        Element.prototype.scrollTo = vi.fn();
         fireEvent.click(
           leaderboard.getByRole("tab", { name: locale === "en" ? "Playtime" : "Laiks" }),
         );

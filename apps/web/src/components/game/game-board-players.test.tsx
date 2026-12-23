@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import "#/test/popovers";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 import { GameBoardPlayers } from "#/components/game/game-board-players";

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import "#/test/popovers";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import type { AdminAnalyticsRange } from "@compositions/protocol/http";
@@ -22,7 +23,7 @@ describe("DateRangePicker", () => {
     expect(defaultDateRange()).toEqual({ from: "2026-08-01", to: "2026-08-31" });
   });
 
-  it("applies presets to the selected calendar range", () => {
+  it("replaces an unfinished custom range when a preset is selected", () => {
     const onChange = vi.fn<(value: AdminAnalyticsRange) => void>();
 
     render(
@@ -30,8 +31,17 @@ describe("DateRangePicker", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: /Aug 1, 2026/ }));
+    const selectDay = (day: number) =>
+      fireEvent.click(
+        screen.getByRole("gridcell", { name: new RegExp("August " + day + ", 2026") }),
+      );
+    selectDay(3);
     fireEvent.click(screen.getByRole("button", { name: "This week" }));
 
-    expect(onChange).toHaveBeenCalledWith({ from: "2026-08-10", to: "2026-08-16" });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ from: "2026-08-10", to: "2026-08-16" });
+    selectDay(18);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    selectDay(20);
+    expect(onChange).toHaveBeenLastCalledWith({ from: "2026-08-18", to: "2026-08-20" });
   });
 });

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+
+import "#/test/popovers";
 import { type ReactNode } from "react";
 import type * as React from "react";
 import { type CompletedGameSnapshot } from "#/lib/game-lobby-state";
@@ -201,7 +203,7 @@ describe("GameLobbyView", () => {
     expect(view.getByText("Dealer: Avery")).toBeTruthy();
   });
 
-  it("renders player emotes and sends picker selections", () => {
+  it("renders player emotes and sends picker selections", async () => {
     const onSendEmote = vi.fn();
     const playersWithEmote: PlayerSnapshot[] = players.map((player) =>
       player.playerId === "player-1"
@@ -231,7 +233,7 @@ describe("GameLobbyView", () => {
     expect(view.getByLabelText("Player emote").textContent).toBe("🔥");
 
     fireEvent.click(view.getByRole("button", { name: "Open emotes" }));
-    fireEvent.click(view.getByRole("button", { name: "Send 👍" }));
+    await act(async () => fireEvent.click(view.getByRole("button", { name: "Send 👍" })));
 
     expect(onSendEmote).toHaveBeenCalledWith("👍");
   });

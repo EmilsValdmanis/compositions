@@ -7,7 +7,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "#/components/ui/toast";
 import { useGameWebSocket } from "#/components/game-websocket-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
@@ -98,19 +98,22 @@ export function NotificationsDropdown() {
         {notificationCount > 0 ? (
           <Badge
             variant="destructive"
-            className="absolute -top-1 -right-1 h-4 min-w-4 justify-center px-1 text-[0.65rem]"
+            className="absolute -top-1 -right-1 h-4 min-w-4 justify-center"
           >
             {notificationCount > 9 ? "9+" : notificationCount}
           </Badge>
         ) : null}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1rem))]">
+      <PopoverContent
+        align="end"
+        className="grid max-h-(--available-height) w-[min(24rem,calc(100vw-1rem))] grid-rows-[auto_minmax(0,1fr)] overflow-y-auto overscroll-contain"
+      >
         <PopoverHeader>
           <PopoverTitle>{m.notifications()}</PopoverTitle>
         </PopoverHeader>
 
         {notificationCount === 0 ? (
-          <Empty className="p-6">
+          <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <HugeiconsIcon icon={Notification02Icon} />
@@ -120,8 +123,8 @@ export function NotificationsDropdown() {
             </EmptyHeader>
           </Empty>
         ) : (
-          <ScrollArea className="max-h-[min(27rem,var(--available-height))]">
-            <ItemGroup className="gap-2 pr-2">
+          <ScrollArea className="min-h-0 max-h-108">
+            <ItemGroup>
               {friendRequests.map((request) => {
                 const pending = pendingIds.has(request.id);
                 return (

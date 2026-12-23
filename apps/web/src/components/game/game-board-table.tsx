@@ -7,7 +7,7 @@ import { Cards01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, type RefObject } from "react";
-import { useDndContext, useDroppable } from "@dnd-kit/core";
+import { useDroppable } from "@dnd-kit/core";
 import { SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
 import {
   type DraftedCompositionView,
@@ -22,11 +22,12 @@ import {
 import { CompositionRow } from "#/components/game/composition-row";
 import { GameBoardDraftDropZone } from "#/components/game/game-board-draft-drop-zone";
 import { GameCard } from "#/components/game/game-card";
-import { cardsWithTableDraft, draftPreviewForComposition } from "#/components/game/table-draft";
+import { SortableCard } from "#/components/game/game-card-input";
 import {
-  draftCompositionPointTotal,
-  isCompleteDraftComposition,
-} from "#/components/game/game-card-utils";
+  boardTableState,
+  type ScoredDraft,
+  type VisibleTableComposition,
+} from "#/components/game/game-board-table-state";
 import {
   spectatorCardEnter,
   spectatorCardExit,
@@ -39,16 +40,11 @@ import {
 import { NewActivityLabel } from "#/components/game/game-view-utils";
 import { Badge } from "#/components/ui/badge";
 import { AnimatedNumber } from "#/components/ui/animated-number";
-import { Card, CardContent } from "#/components/ui/card";
+import { Card } from "#/components/ui/card";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { useShouldReduceMotion } from "#/lib/reduced-motion";
 import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
-
-type VisibleTableComposition = TableCompositionView & {
-  interactive: boolean;
-  draftPlayerId?: string;
-};
 
 function TableComposition({
   composition,
@@ -106,12 +102,12 @@ function TableCompositionsSection({
   if (tableCompositions.length === 0) {
     return (
       <div className="w-full shrink-0 overflow-visible">
-        <Empty className="p-6 xl:p-12">
+        <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <HugeiconsIcon icon={Cards01Icon} />
             </EmptyMedia>
-            <EmptyTitle className="text-sm">{m.no_compositions()}</EmptyTitle>
+            <EmptyTitle>{m.no_compositions()}</EmptyTitle>
           </EmptyHeader>
         </Empty>
       </div>
@@ -162,13 +158,12 @@ function SpectatorNewDraft({
   playerId,
   animateCards,
 }: {
-  composition: DraftCompositionSnapshot;
+  composition: ScoredDraft<DraftCompositionSnapshot>;
   players: PlayerSnapshot[];
   playerId?: string;
   animateCards: boolean;
 }) {
-  const pointTotal = draftCompositionPointTotal(composition.cards);
-  const complete = isCompleteDraftComposition(composition.cards);
+  const { pointTotal, complete } = composition;
 
   return (
     <div
@@ -188,46 +183,29 @@ function SpectatorNewDraft({
       </div>
       <div className="composition-card-track flex items-start gap-2" data-complete={complete}>
         <AnimatePresence initial={false} mode="popLayout">
-          {animateCards
-            ? keyedCards(composition.cards).map(({ card, key }, cardIndex) => (
-                <motion.div
-                  key={key}
-                  layout="position"
-                  initial={spectatorCardEnter}
-                  animate={spectatorCardVisible}
-                  exit={{
-                    ...spectatorCardExit,
-                    transition: spectatorCardExitTransition,
-                  }}
-                  transition={spectatorCardTransition}
-                  data-spectator-card-motion="draft"
-                  data-composition-card-wrap
-                  data-card-rank={card.rank}
-                  data-card-suit={card.suit}
-                  data-card-joker={card.isJoker || undefined}
-                  data-composition-card-overlap={complete && cardIndex > 0 ? "true" : undefined}
-                >
-                  <GameCard card={card} size="default" />
-                </motion.div>
-              ))
-            : null}
+          {keyedCards(composition.cards).map(({ card, key }, cardIndex) => (
+            <motion.div
+              key={key}
+              layout="position"
+              initial={animateCards ? spectatorCardEnter : false}
+              animate={animateCards ? spectatorCardVisible : undefined}
+              exit={
+                animateCards
+                  ? { ...spectatorCardExit, transition: spectatorCardExitTransition }
+                  : undefined
+              }
+              transition={spectatorCardTransition}
+              data-spectator-card-motion={animateCards ? "draft" : undefined}
+              data-composition-card-wrap
+              data-card-rank={card.rank}
+              data-card-suit={card.suit}
+              data-card-joker={card.isJoker || undefined}
+              data-composition-card-overlap={complete && cardIndex > 0 ? "true" : undefined}
+            >
+              <GameCard card={card} />
+            </motion.div>
+          ))}
         </AnimatePresence>
-        {!animateCards
-          ? keyedCards(composition.cards).map(({ card, key }, cardIndex) => (
-              <motion.div
-                key={key}
-                layout="position"
-                transition={spectatorCardTransition}
-                data-composition-card-wrap
-                data-card-rank={card.rank}
-                data-card-suit={card.suit}
-                data-card-joker={card.isJoker || undefined}
-                data-composition-card-overlap={complete && cardIndex > 0 ? "true" : undefined}
-              >
-                <GameCard card={card} size="default" />
-              </motion.div>
-            ))
-          : null}
       </div>
     </div>
   );
@@ -238,12 +216,11 @@ function EditableNewDraft({
   players,
   invalid,
 }: {
-  composition: DraftedCompositionView;
+  composition: ScoredDraft<DraftedCompositionView>;
   players: PlayerSnapshot[];
   invalid: boolean;
 }) {
-  const pointTotal = draftCompositionPointTotal(composition.entries.map((entry) => entry.card));
-  const complete = isCompleteDraftComposition(composition.entries.map((entry) => entry.card));
+  const { pointTotal, complete } = composition;
 
   return (
     <div data-onboarding-target="new-composition" className="w-fit rounded-3xl">
@@ -281,15 +258,7 @@ function EditableNewDraft({
                 data-card-joker={entry.card.isJoker || undefined}
                 data-composition-card-overlap={complete && entryIndex > 0 ? "true" : undefined}
               >
-                <GameCard
-                  card={entry.card}
-                  size="default"
-                  draggable={{
-                    id: entry.key,
-                    cardIndex: entry.sourceIndex,
-                    isVirtual: entry.isVirtual,
-                  }}
-                />
+                <SortableCard card={entry.card} id={entry.key} />
               </div>
             ))}
           </div>
@@ -301,9 +270,7 @@ function EditableNewDraft({
 
 function DraftCompositionsSection({
   sectionRef,
-  showDraftTotal,
-  visibleDraftPointTotals,
-  visibleDraftPointsTotal,
+  total,
   stagedNewDrafts,
   newCompositions,
   players,
@@ -313,11 +280,9 @@ function DraftCompositionsSection({
   showNewCompositionDropCue,
 }: {
   sectionRef: RefObject<HTMLDivElement | null>;
-  showDraftTotal: boolean;
-  visibleDraftPointTotals: (number | null)[];
-  visibleDraftPointsTotal: number | null;
-  stagedNewDrafts: DraftCompositionSnapshot[];
-  newCompositions: DraftedCompositionView[];
+  total: number | null | undefined;
+  stagedNewDrafts: ScoredDraft<DraftCompositionSnapshot>[];
+  newCompositions: ScoredDraft<DraftedCompositionView>[];
   players: PlayerSnapshot[];
   turnPlayerId?: string;
   animateStagedDrafts: boolean;
@@ -340,9 +305,7 @@ function DraftCompositionsSection({
           </span>
         </div>
       ) : null}
-      {showDraftTotal && visibleDraftPointTotals.length > 0 ? (
-        <DraftTotal points={visibleDraftPointsTotal} />
-      ) : null}
+      {total !== undefined ? <DraftTotal points={total} /> : null}
 
       <AnimatePresence initial={false} mode="popLayout">
         {animateStagedDrafts
@@ -416,27 +379,18 @@ export function GameBoardTable({
   invalidEntryKeys?: Set<string>;
   showNewCompositionDropCue?: boolean;
 }) {
-  const { active } = useDndContext();
   const shouldReduceMotion = useShouldReduceMotion();
   const draftSectionRef = useRef<HTMLDivElement>(null);
   const previousNewCompositionCountRef = useRef(newCompositions.length);
-  const { setNodeRef, isOver: isOverNewCompositionBoard } = useDroppable({
+  const {
+    active,
+    setNodeRef,
+    isOver: isOverNewCompositionBoard,
+  } = useDroppable({
     id: NEW_COMPOSITION_DROP_ID,
     disabled: !canCompose,
   });
-  const activityByIndex = new Map<number, CompositionActivitySnapshot>(
-    (turnActivity?.compositionActivities ?? []).map((activity: CompositionActivitySnapshot) => [
-      activity.tableIndex,
-      activity,
-    ]),
-  );
-  const stagedDrafts = turnActivity?.draftCompositions ?? [];
-  const spectatorDraftsByTableIndex = new Map(
-    stagedDrafts.map((draft) => [draft.tableIndex, draft]),
-  );
-  const stagedNewDrafts = stagedDrafts.filter(
-    (composition) => composition.tableIndex === undefined,
-  );
+  const table = boardTableState(tableCompositions, newCompositions, turnActivity, showDraftTotal);
   const isDraggingHandCard =
     active !== null &&
     active.data.current?.drawSource === undefined &&
@@ -446,84 +400,36 @@ export function GameBoardTable({
     const previousCount = previousNewCompositionCountRef.current;
     previousNewCompositionCountRef.current = newCompositions.length;
 
-    if (newCompositions.length <= previousCount) {
+    if (newCompositions.length <= previousCount && !showNewCompositionDropCue) {
       return;
     }
 
-    const isMobileLayout = window.matchMedia
-      ? window.matchMedia("(max-width: 79.999rem)").matches
-      : window.innerWidth < 1280;
-    if (!isMobileLayout) {
-      return;
-    }
-
-    const draftSection = draftSectionRef.current;
-    if (typeof draftSection?.scrollIntoView !== "function") {
-      return;
-    }
-
-    draftSection.scrollIntoView({
-      behavior: shouldReduceMotion ? "auto" : "smooth",
+    draftSectionRef.current?.lastElementChild?.scrollIntoView?.({
+      behavior: shouldReduceMotion || showNewCompositionDropCue ? "auto" : "smooth",
       block: "nearest",
       inline: "nearest",
     });
-  }, [newCompositions.length, shouldReduceMotion]);
-
-  const visibleTableCompositions: VisibleTableComposition[] = tableCompositions.map(
-    (composition) => {
-      const remoteDraft = spectatorDraftsByTableIndex.get(composition.tableIndex);
-      return {
-        ...composition,
-        interactive: composition.draft !== undefined,
-        draftPlayerId: remoteDraft ? turnActivity?.playerId : undefined,
-        draft:
-          composition.draft ??
-          (remoteDraft ? draftPreviewForComposition(composition.snapshot, remoteDraft) : undefined),
-      };
-    },
-  );
-
-  const additionPointTotals = visibleTableCompositions.flatMap(({ snapshot, draft }) => {
-    if (!draft || (draft.additions.length === 0 && draft.reclaims.length === 0)) return [];
-
-    return [
-      draftCompositionPointTotal(
-        cardsWithTableDraft(snapshot, draft),
-        snapshot.type,
-        snapshot.cards,
-      ),
-    ];
-  });
-  const visibleDraftPointTotals = [
-    ...stagedNewDrafts.map((composition) => draftCompositionPointTotal(composition.cards)),
-    ...newCompositions.map((composition) =>
-      draftCompositionPointTotal(composition.entries.map((entry) => entry.card)),
-    ),
-    ...additionPointTotals,
-  ];
-  const visibleDraftPointsTotal = visibleDraftPointTotals.every(
-    (points): points is number => points !== null,
-  )
-    ? visibleDraftPointTotals.reduce((total, points) => total + points, 0)
-    : null;
+  }, [newCompositions.length, shouldReduceMotion, showNewCompositionDropCue]);
 
   return (
     <Card
       ref={setNodeRef}
       data-onboarding-target="table"
       data-over={isOverNewCompositionBoard || undefined}
-      className={cn(
-        "h-full min-h-0 max-w-full min-w-0 overflow-hidden transition-colors [--card-spacing:--spacing(2)] xl:flex-1 xl:[--card-spacing:--spacing(6)]",
-        canCompose && isDraggingHandCard && isOverNewCompositionBoard
-          ? "bg-primary/5 ring-2 ring-primary/70"
-          : null,
-      )}
+      size="sm"
+      className="relative h-full min-h-0 max-w-full min-w-0 xl:flex-1"
     >
-      <CardContent className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-auto overscroll-contain px-2 py-2 xl:px-3 xl:py-3">
+      {canCompose && isDraggingHandCard && isOverNewCompositionBoard ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-4xl bg-primary/5 ring-2 ring-primary/70 ring-inset"
+        />
+      ) : null}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto overscroll-contain p-2 xl:p-3">
         <div className="my-auto flex w-full shrink-0 flex-col gap-3 xl:gap-6">
           <TableCompositionsSection
-            tableCompositions={visibleTableCompositions}
-            activityByIndex={activityByIndex}
+            tableCompositions={table.compositions}
+            activityByIndex={table.activityByIndex}
             players={players}
             canCompose={canCompose}
             viewerPlayerId={viewerPlayerId}
@@ -532,11 +438,9 @@ export function GameBoardTable({
 
           <DraftCompositionsSection
             sectionRef={draftSectionRef}
-            showDraftTotal={showDraftTotal}
-            visibleDraftPointTotals={visibleDraftPointTotals}
-            visibleDraftPointsTotal={visibleDraftPointsTotal}
-            stagedNewDrafts={stagedNewDrafts}
-            newCompositions={newCompositions}
+            total={table.total}
+            stagedNewDrafts={table.stagedNewDrafts}
+            newCompositions={table.newCompositions}
             players={players}
             turnPlayerId={turnActivity?.playerId}
             animateStagedDrafts={Boolean(
@@ -546,7 +450,7 @@ export function GameBoardTable({
             showNewCompositionDropCue={showNewCompositionDropCue}
           />
         </div>
-      </CardContent>
+      </div>
     </Card>
   );
 }

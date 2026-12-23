@@ -143,7 +143,7 @@ describe("PlayerProfilePage", () => {
     const next = screen.getByRole("button", { name: "Next" });
     expect(previous.getAttribute("aria-disabled")).toBe("true");
     expect(previous).toHaveProperty("tabIndex", -1);
-    expect(next.getAttribute("aria-disabled")).toBe("false");
+    expect(next.getAttribute("aria-disabled")).not.toBe("true");
     expect(next).toHaveProperty("tabIndex", 0);
   });
 

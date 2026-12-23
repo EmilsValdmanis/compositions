@@ -19,20 +19,20 @@ export function ConnectionRecoveryDialog({
   connectionStatus: ConnectionStatus;
 }) {
   return (
-    <Dialog open={connectionStatus === "disconnected"}>
+    <Dialog dismissible={false} open={connectionStatus === "disconnected"}>
       <DialogContent
         showCloseButton={false}
-        className="max-w-xs justify-items-center gap-5 p-5 text-center sm:max-w-sm sm:p-6"
+        className="max-w-xs justify-items-center text-center sm:max-w-sm"
       >
         <div className="relative flex size-14 items-center justify-center" aria-hidden="true">
           <span className="absolute inset-0 rounded-full bg-primary/10 ring-1 ring-primary/20" />
           <span className="flex size-11 items-center justify-center rounded-full bg-primary/10">
-            <Spinner className="size-5 text-primary" />
+            <Spinner className="size-5" />
           </span>
         </div>
-        <DialogHeader className="items-center gap-2.5">
+        <DialogHeader className="items-center">
           <DialogTitle>{m.reconnecting_game()}</DialogTitle>
-          <DialogDescription className="max-w-xs text-balance">
+          <DialogDescription className="max-w-xs">
             {m.connection_interrupted_description()}
           </DialogDescription>
           <Caption className="max-w-xs text-balance" role="note">

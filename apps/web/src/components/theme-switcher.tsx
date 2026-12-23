@@ -1,6 +1,6 @@
 import { ComputerIcon, Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useTheme } from "#/components/theme-provider";
+import { usePreference } from "@ui-sdk/react/preferences";
 import { Button } from "#/components/ui/button";
 import {
   DropdownMenu,
@@ -11,6 +11,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
+import { colorScheme } from "#/lib/preferences";
 import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 
@@ -27,7 +28,7 @@ export function ThemeSwitcher({
   className?: string;
   align?: "start" | "center" | "end";
 }) {
-  const { theme, setTheme } = useTheme();
+  const { value: theme } = usePreference(colorScheme);
 
   return (
     <DropdownMenu>
@@ -45,12 +46,12 @@ export function ThemeSwitcher({
         <HugeiconsIcon
           icon={Sun03Icon}
           data-slot="theme-light-icon"
-          className="transition-[transform,opacity] dark:scale-95 dark:-rotate-90 dark:opacity-0"
+          className="transition dark:scale-95 dark:-rotate-90 dark:opacity-0"
         />
         <HugeiconsIcon
           icon={Moon02Icon}
           data-slot="theme-dark-icon"
-          className="absolute scale-95 rotate-90 opacity-0 transition-[transform,opacity] dark:scale-100 dark:rotate-0 dark:opacity-100"
+          className="absolute scale-95 rotate-90 opacity-0 transition dark:scale-100 dark:rotate-0 dark:opacity-100"
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="w-44">
@@ -58,7 +59,7 @@ export function ThemeSwitcher({
           <DropdownMenuLabel>{m.theme()}</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={theme}
-            onValueChange={(value) => setTheme(value as typeof theme)}
+            onValueChange={(value) => colorScheme.set(value as typeof theme)}
           >
             {themeOptions.map((option) => (
               <DropdownMenuRadioItem key={option.value} value={option.value}>

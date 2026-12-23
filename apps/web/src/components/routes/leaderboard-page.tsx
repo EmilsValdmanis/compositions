@@ -15,8 +15,8 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createVirtualizer, type Virtualizer } from "@ui-sdk/core";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -53,7 +53,7 @@ import {
   type LeaderboardScope,
 } from "@compositions/protocol/http";
 import { leaderboardInfiniteOptions } from "#/lib/leaderboard";
-import { cn, getUserInitials } from "#/lib/utils";
+import { getUserInitials } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 import { getLocale, type Locale } from "#/paraglide/runtime.js";
 
@@ -61,6 +61,8 @@ const NUMBER_FORMATTERS: Record<Locale, Intl.NumberFormat> = {
   en: new Intl.NumberFormat("en"),
   lv: new Intl.NumberFormat("lv"),
 };
+
+const headerHeight = 48;
 
 const metricPresentation = {
   elo: { label: m.elo_rating, icon: RankingIcon },
@@ -70,6 +72,16 @@ const metricPresentation = {
   rounds: { label: m.round_wins_label, icon: RepeatIcon },
   points: { label: m.points_inflicted, icon: Target01Icon },
 } satisfies Record<LeaderboardMetric, { label: () => string; icon: typeof RankingIcon }>;
+
+const tierLabels = new Map<string, () => string>([
+  ["bronze", m.elo_bronze],
+  ["silver", m.elo_silver],
+  ["gold", m.elo_gold],
+  ["platinum", m.elo_platinum],
+  ["diamond", m.elo_diamond],
+  ["master", m.elo_master],
+  ["grandmaster", m.elo_grandmaster],
+]);
 
 function formatNumber(value: number) {
   return NUMBER_FORMATTERS[getLocale()].format(value);
@@ -81,15 +93,6 @@ function formatScore(metric: LeaderboardMetric, score: number) {
 
 function RatingScore({ player, metric }: { player: LeaderboardPlayer; metric: LeaderboardMetric }) {
   if (metric !== "elo") return formatScore(metric, player.score);
-  const tierLabels = new Map<string, () => string>([
-    ["bronze", m.elo_bronze],
-    ["silver", m.elo_silver],
-    ["gold", m.elo_gold],
-    ["platinum", m.elo_platinum],
-    ["diamond", m.elo_diamond],
-    ["master", m.elo_master],
-    ["grandmaster", m.elo_grandmaster],
-  ]);
   return (
     <span className="inline-flex flex-col-reverse items-end justify-end gap-1 sm:flex-row sm:items-center sm:gap-3">
       {player.tier ? (
@@ -104,7 +107,7 @@ function RankBadge({ rank }: { rank: number }) {
   return (
     <Badge
       variant={rank === 1 ? "default" : rank <= 3 ? "secondary" : "outline"}
-      className="min-w-8 tabular-nums"
+      className="min-w-8"
     >
       {rank}
     </Badge>
@@ -129,10 +132,23 @@ function PlayerIdentity({ player }: { player: LeaderboardPlayer }) {
   );
 }
 
+function LeaderboardSpacer({ height }: { height: number }) {
+  if (height <= 0) return null;
+  return (
+    <tr aria-hidden="true">
+      <td
+        colSpan={3}
+        className="h-(--spacer) p-0"
+        style={{ "--spacer": String(height) + "px" } as React.CSSProperties}
+      />
+    </tr>
+  );
+}
+
 function LeaderboardHeader({ metric }: { metric: LeaderboardMetric }) {
   return (
-    <TableHeader className="sticky top-0 z-20 bg-card shadow-sm">
-      <TableRow className="hover:bg-transparent">
+    <TableHeader className="sticky top-0 z-20">
+      <TableRow>
         <TableHead>
           <span aria-hidden="true">#</span>
           <span className="sr-only">{m.rank()}</span>
@@ -144,65 +160,180 @@ function LeaderboardHeader({ metric }: { metric: LeaderboardMetric }) {
   );
 }
 
-function LeaderboardTableRow({
-  player,
-  isCurrent,
-  metric,
-  measure,
-  index,
-}: {
-  player: LeaderboardPlayer;
-  isCurrent: boolean;
-  metric: LeaderboardMetric;
-  measure: (node: Element | null) => void;
-  index: number;
-}) {
+function PlayerCells({ player, metric }: { player: LeaderboardPlayer; metric: LeaderboardMetric }) {
   return (
-    <TableRow
-      ref={measure}
-      data-index={index}
-      aria-current={isCurrent ? "true" : undefined}
-      className={cn(isCurrent && "bg-primary/10 hover:bg-primary/15")}
-    >
+    <>
       <TableCell>
         <RankBadge rank={player.rank} />
       </TableCell>
       <TableCell className="max-w-0">
         <PlayerIdentity player={player} />
       </TableCell>
-      <TableCell className="text-right font-semibold tabular-nums">
+      <TableCell className="text-right">
         <RatingScore player={player} metric={metric} />
       </TableCell>
+    </>
+  );
+}
+
+function LeaderboardTableRow({
+  player,
+  isCurrent,
+  metric,
+  list,
+  index,
+}: {
+  player: LeaderboardPlayer;
+  isCurrent: boolean;
+  metric: LeaderboardMetric;
+  list: Virtualizer;
+  index: number;
+}) {
+  const measureRow = useCallback(
+    (node: HTMLTableRowElement | null) => list.measure(index, node),
+    [index, list],
+  );
+  return (
+    <TableRow
+      ref={measureRow}
+      aria-current={isCurrent ? "true" : undefined}
+      data-state={isCurrent ? "selected" : undefined}
+    >
+      <PlayerCells player={player} metric={metric} />
     </TableRow>
   );
 }
 
-function PlacementFooter({
-  player,
+function LeaderboardTable({
+  players,
+  placement,
   metric,
+  playerId,
+  scope,
+  onLoadMore,
 }: {
-  player: LeaderboardPlayer;
+  players: LeaderboardPlayer[];
+  placement: LeaderboardPlayer | null;
   metric: LeaderboardMetric;
+  playerId: string;
+  scope: LeaderboardScope;
+  onLoadMore?: () => void;
 }) {
+  const source = useRef(players);
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const [list] = useState(() =>
+    createVirtualizer({
+      count: () => source.current.length,
+      key: (index) => source.current[index]!.playerId,
+      estimate: () => 57,
+      overscan: 10,
+      scrollMargin: headerHeight,
+    }),
+  );
+  const connect = useCallback(
+    (element: HTMLDivElement | null) => {
+      scroller.current = element;
+      if (element) return list.connect(element);
+    },
+    [list],
+  );
+  const [range, setRange] = useState(() => ({ rows: list.items(), height: list.size(), players }));
+
+  useLayoutEffect(() => {
+    if (source.current !== players) {
+      source.current = players;
+      list.refresh();
+    }
+    // A new page can increase the total height without changing the visible rows.
+    function sync() {
+      const rows = list.items();
+      const height = list.size();
+      setRange((last) =>
+        last.rows === rows && last.height === height && last.players === players
+          ? last
+          : { rows, height, players },
+      );
+    }
+    sync();
+    return list.subscribe(sync);
+  }, [list, players]);
+
+  const { rows: virtualRows, height } = range;
+  const firstVirtualRow = virtualRows[0];
+  const lastVirtualRow = virtualRows.at(-1);
+  const topPadding = firstVirtualRow?.start ?? 0;
+  const bottomPadding = lastVirtualRow
+    ? Math.max(0, height - lastVirtualRow.start - lastVirtualRow.size)
+    : 0;
+  const isPlacementMounted =
+    placement !== null && virtualRows.some((row) => row.key === placement.playerId);
+  const [outsideViewport, setOutsideViewport] = useState(false);
+
+  // Overscan mounts the viewer before their row reaches the visible part of the table.
+  useLayoutEffect(() => {
+    const root = scroller.current;
+    if (!isPlacementMounted || !root || typeof IntersectionObserver === "undefined") return;
+    const row = root.querySelector("tbody tr[aria-current]");
+    if (!row) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries.at(-1);
+        if (entry) setOutsideViewport(!entry.isIntersecting);
+      },
+      { root, rootMargin: `-${headerHeight}px 0px 0px` },
+    );
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [isPlacementMounted]);
+
+  const nearEnd = lastVirtualRow !== undefined && lastVirtualRow.index >= players.length - 8;
+  useEffect(() => {
+    if (nearEnd) onLoadMore?.();
+  }, [nearEnd, onLoadMore]);
+
   return (
-    <TableFooter className="sticky bottom-0 z-20 bg-muted shadow-[0_-1px_0_var(--border)]">
-      <TableRow aria-label={m.your_placement()}>
-        <TableCell>
-          <RankBadge rank={player.rank} />
-        </TableCell>
-        <TableCell className="max-w-0">
-          <PlayerIdentity player={player} />
-        </TableCell>
-        <TableCell className="text-right font-semibold tabular-nums">
-          <RatingScore player={player} metric={metric} />
-        </TableCell>
-      </TableRow>
-    </TableFooter>
+    <Table
+      containerRef={connect}
+      className="table-fixed sm:table-auto"
+      containerClassName="max-h-[min(62dvh,42rem)] touch-auto overflow-auto overscroll-contain"
+      aria-label={`${m.leaderboard()}: ${scope === "friends" ? m.friends() : m.global()}, ${metricPresentation[metric].label()}`}
+    >
+      <colgroup>
+        <col className="w-14 sm:w-20" />
+        <col />
+        <col className="w-36 sm:w-auto" />
+      </colgroup>
+      <LeaderboardHeader metric={metric} />
+      <TableBody>
+        <LeaderboardSpacer height={topPadding} />
+        {virtualRows.map((virtualRow) => {
+          const player = range.players[virtualRow.index]!;
+          return (
+            <LeaderboardTableRow
+              key={virtualRow.key}
+              player={player}
+              isCurrent={player.playerId === playerId}
+              metric={metric}
+              list={list}
+              index={virtualRow.index}
+            />
+          );
+        })}
+        <LeaderboardSpacer height={bottomPadding} />
+      </TableBody>
+      {placement && (!isPlacementMounted || outsideViewport) ? (
+        <TableFooter className="sticky bottom-0 z-20">
+          <TableRow aria-label={m.your_placement()}>
+            <PlayerCells player={placement} metric={metric} />
+          </TableRow>
+        </TableFooter>
+      ) : null}
+    </Table>
   );
 }
 
 export function LeaderboardPage({ playerId }: { playerId: string }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
   const [metric, setMetric] = useState<LeaderboardMetric>(DEFAULT_LEADERBOARD_METRIC);
   const [scope, setScope] = useState<LeaderboardScope>(DEFAULT_LEADERBOARD_SCOPE);
   // react-doctor-disable-next-line react-hooks-js/no-event-handler, react-doctor/no-event-handler
@@ -213,71 +344,31 @@ export function LeaderboardPage({ playerId }: { playerId: string }) {
     hasNextPage,
     isError,
     isFetchNextPageError,
+    isFetching,
     isFetchingNextPage,
     isPending,
     refetch,
   } = useInfiniteQuery(queryOptions);
-  // The virtualizer consumes this array identity through getItemKey.
+  // Keep the row measurements stable while query status changes.
   // react-doctor-disable-next-line react-hooks-js/react-compiler-no-manual-memoization, react-doctor/react-compiler-no-manual-memoization
   const { players, placement, resetIndex } = useMemo(
     () => visibleLeaderboard(data?.pages ?? []),
     [data],
   );
 
-  useEffect(() => {
-    if (resetIndex >= 0) scrollRef.current?.scrollTo({ top: 0 });
-  }, [resetIndex]);
+  const loadMore = useCallback(() => {
+    void fetchNextPage({ cancelRefetch: false });
+  }, [fetchNextPage]);
 
-  // TanStack Virtual returns intentionally mutable functions.
-  // react-doctor-disable-next-line react-hooks-js/incompatible-library
-  const virtualizer = useVirtualizer({
-    count: players.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => 57,
-    getItemKey: (index) => players[index]?.playerId ?? index,
-    overscan: 10,
-  });
-  const virtualRows = virtualizer.getVirtualItems();
-  const firstVirtualRow = virtualRows[0];
-  const lastVirtualRow = virtualRows.at(-1);
-  const topPadding = firstVirtualRow?.start ?? 0;
-  const bottomPadding = lastVirtualRow
-    ? Math.max(0, virtualizer.getTotalSize() - lastVirtualRow.end)
-    : 0;
-  const isPlacementVisible =
-    placement !== null &&
-    virtualRows.some((virtualRow) => players[virtualRow.index]?.playerId === placement.playerId);
-
-  useEffect(() => {
-    if (
-      lastVirtualRow &&
-      lastVirtualRow.index >= players.length - 8 &&
-      hasNextPage &&
-      !isFetchingNextPage &&
-      !isFetchNextPageError
-    ) {
-      void fetchNextPage();
-    }
-  }, [
-    lastVirtualRow,
-    players.length,
-    fetchNextPage,
-    hasNextPage,
-    isFetchNextPageError,
-    isFetchingNextPage,
-  ]);
-
-  function handleMetricChange(value: string) {
+  function handleMetricChange(value: string | null) {
     const parsed = leaderboardMetricSchema.safeParse(value);
     if (!parsed.success) return;
-    scrollRef.current?.scrollTo({ top: 0 });
     setMetric(parsed.data);
   }
 
   function handleScopeChange(value: string[]) {
     const parsed = leaderboardScopeSchema.safeParse(value[0]);
     if (!parsed.success) return;
-    scrollRef.current?.scrollTo({ top: 0 });
     setScope(parsed.data);
   }
 
@@ -287,6 +378,7 @@ export function LeaderboardPage({ playerId }: { playerId: string }) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <H1>{m.leaderboard()}</H1>
           <ToggleGroup
+            deselectable={false}
             value={[scope]}
             onValueChange={handleScopeChange}
             variant="outline"
@@ -306,8 +398,8 @@ export function LeaderboardPage({ playerId }: { playerId: string }) {
         </div>
       </header>
 
-      <Card className="gap-0 overflow-hidden py-0">
-        <Tabs value={metric} onValueChange={handleMetricChange} className="gap-0">
+      <Card className="overflow-hidden">
+        <Tabs value={metric} onValueChange={handleMetricChange}>
           <div className="scroll-fade-r overflow-x-auto border-b p-3">
             <TabsList aria-label={m.leaderboard_statistic()}>
               {leaderboardMetricSchema.options.map((item) => (
@@ -320,15 +412,15 @@ export function LeaderboardPage({ playerId }: { playerId: string }) {
           </div>
 
           {isPending ? (
-            <CardContent className="flex items-center justify-center gap-3 py-14">
-              <Spinner className="size-5" />
+            <CardContent className="flex items-center justify-center">
+              <Spinner className="mr-3 size-5" />
               <P size="sm" className="text-muted-foreground">
                 {m.loading_leaderboard()}
               </P>
             </CardContent>
           ) : isError && players.length === 0 ? (
-            <CardContent className="flex items-center justify-center p-6 py-12">
-              <Empty className="max-w-md border-0 p-0">
+            <CardContent className="flex items-center justify-center">
+              <Empty className="max-w-md">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
                     <HugeiconsIcon icon={Alert02Icon} aria-hidden="true" />
@@ -345,7 +437,7 @@ export function LeaderboardPage({ playerId }: { playerId: string }) {
               </Empty>
             </CardContent>
           ) : players.length === 0 ? (
-            <Empty className="border-0 py-12">
+            <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <HugeiconsIcon icon={RankingIcon} />
@@ -364,54 +456,17 @@ export function LeaderboardPage({ playerId }: { playerId: string }) {
             </Empty>
           ) : (
             <>
-              <Table
-                containerRef={scrollRef}
-                className="table-fixed sm:table-auto"
-                containerClassName="max-h-[min(62dvh,42rem)] touch-auto overflow-auto overscroll-contain"
-                aria-label={`${m.leaderboard()}: ${scope === "friends" ? m.friends() : m.global()}, ${metricPresentation[metric].label()}`}
-              >
-                <colgroup>
-                  <col className="w-14 sm:w-20" />
-                  <col />
-                  <col className="w-36 sm:w-auto" />
-                </colgroup>
-                <LeaderboardHeader metric={metric} />
-                <TableBody>
-                  {topPadding > 0 ? (
-                    <TableRow
-                      aria-hidden="true"
-                      className="pointer-events-none border-0 hover:bg-transparent"
-                    >
-                      <TableCell colSpan={3} className="p-0" style={{ height: topPadding }} />
-                    </TableRow>
-                  ) : null}
-                  {virtualRows.map((virtualRow) => {
-                    const player = players[virtualRow.index];
-                    if (!player) return null;
-                    return (
-                      <LeaderboardTableRow
-                        key={player.playerId}
-                        player={player}
-                        isCurrent={player.playerId === playerId}
-                        metric={metric}
-                        measure={virtualizer.measureElement}
-                        index={virtualRow.index}
-                      />
-                    );
-                  })}
-                  {bottomPadding > 0 ? (
-                    <TableRow
-                      aria-hidden="true"
-                      className="pointer-events-none border-0 hover:bg-transparent"
-                    >
-                      <TableCell colSpan={3} className="p-0" style={{ height: bottomPadding }} />
-                    </TableRow>
-                  ) : null}
-                </TableBody>
-                {placement && !isPlacementVisible ? (
-                  <PlacementFooter player={placement} metric={metric} />
-                ) : null}
-              </Table>
+              <LeaderboardTable
+                key={`${scope}:${metric}:${resetIndex}`}
+                metric={metric}
+                scope={scope}
+                playerId={playerId}
+                players={players}
+                placement={placement}
+                onLoadMore={
+                  hasNextPage && !isFetching && !isFetchNextPageError ? loadMore : undefined
+                }
+              />
 
               {isFetchingNextPage || isFetchNextPageError || hasNextPage ? (
                 <>
@@ -423,7 +478,7 @@ export function LeaderboardPage({ playerId }: { playerId: string }) {
                         {m.loading_more_players()}
                       </span>
                     ) : isFetchNextPageError ? (
-                      <Button variant="ghost" size="xs" onClick={() => void fetchNextPage()}>
+                      <Button variant="ghost" size="xs" onClick={loadMore}>
                         <HugeiconsIcon icon={Refresh01Icon} data-icon="inline-start" />
                         {m.retry_loading_players()}
                       </Button>

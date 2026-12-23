@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+
+import "#/test/popovers";
 import { createElement, type ReactNode } from "react";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "bun:test";
@@ -70,7 +72,7 @@ describe("SidebarFriendsList", () => {
     const trigger = view.getByRole("button", { name: "Open menu for Devon" });
 
     expect(group?.className).not.toContain("group-data-[collapsible=icon]:hidden");
-    expect(trigger.className).toContain("group-data-[collapsible=icon]:p-1!");
+    expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
     expect(trigger.querySelector('[data-slot="avatar"]')).toBeTruthy();
   });
 
@@ -93,6 +95,7 @@ describe("SidebarFriendsList", () => {
 
     expect(view.getByText("Devon")).toBeTruthy();
     expect(view.getByText("Emery")).toBeTruthy();
+    expect(view.getByTitle("Offline").getAttribute("data-variant")).toBe("destructive");
     fireEvent.click(view.getByRole("button", { name: "Open menu for Devon" }));
 
     const inviteItem = await view.findByRole("menuitem", { name: "Invite to game" });

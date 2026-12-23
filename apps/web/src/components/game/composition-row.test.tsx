@@ -67,7 +67,8 @@ describe("CompositionRow placement motion", () => {
       '[data-composition-card-wrap][data-card-rank="2"]',
     );
 
-    expect(settledTwo?.getAttribute("data-motion-layout")).toBe("false");
+    expect(settledTwo).toBeTruthy();
+    expect(settledTwo?.getAttribute("data-motion-layout")).toBeNull();
   });
 
   it("leaves interactive card movement entirely to dnd-kit", () => {

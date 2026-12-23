@@ -441,28 +441,14 @@ describe("GameBoardTable draft total", () => {
   });
 });
 
-describe("GameBoardTable mobile draft placement", () => {
-  it("scrolls a newly created composition into view", () => {
-    const originalMatchMedia = window.matchMedia;
+describe("GameBoardTable draft placement", () => {
+  it("scrolls the tutorial cue and newly created compositions into view", () => {
     const originalScrollIntoView = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
       "scrollIntoView",
     );
     const scrollIntoView = vi.fn();
 
-    Object.defineProperty(window, "matchMedia", {
-      configurable: true,
-      value: (query: string) => ({
-        matches: query === "(max-width: 79.999rem)",
-        media: query,
-        onchange: null,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      }),
-    });
     Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
       configurable: true,
       value: scrollIntoView,
@@ -470,11 +456,13 @@ describe("GameBoardTable mobile draft placement", () => {
 
     const renderTable = (
       newCompositions: Parameters<typeof GameBoardTable>[0]["newCompositions"],
+      showCue = false,
     ) => (
       <DndContext>
         <GameBoardTable
           tableCompositions={[]}
           newCompositions={newCompositions}
+          showNewCompositionDropCue={showCue}
           players={[]}
           canCompose
           showDraftTotal={false}
@@ -482,6 +470,13 @@ describe("GameBoardTable mobile draft placement", () => {
       </DndContext>
     );
     const view = render(renderTable([]));
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    view.rerender(renderTable([], true));
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: "auto",
+      block: "nearest",
+      inline: "nearest",
+    });
 
     view.rerender(
       renderTable([
@@ -500,10 +495,6 @@ describe("GameBoardTable mobile draft placement", () => {
       inline: "nearest",
     });
 
-    Object.defineProperty(window, "matchMedia", {
-      configurable: true,
-      value: originalMatchMedia,
-    });
     if (originalScrollIntoView) {
       Object.defineProperty(HTMLElement.prototype, "scrollIntoView", originalScrollIntoView);
     } else {

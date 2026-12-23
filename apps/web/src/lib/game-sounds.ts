@@ -1,7 +1,5 @@
 import { tiks } from "@rexa-developer/tiks";
-
-const SOUND_PREFERENCE_KEY = "compositions.game-sounds-enabled";
-const preferenceListeners = new Set<() => void>();
+import { gameSounds } from "#/lib/preferences";
 
 export type GameSound =
   | "card-pickup"
@@ -17,23 +15,9 @@ export type GameSound =
   | "round-win"
   | "game-win";
 
-export function areGameSoundsEnabled() {
-  if (typeof window === "undefined") {
-    return true;
-  }
-
-  return window.localStorage.getItem(SOUND_PREFERENCE_KEY) !== "false";
-}
-
-export function subscribeToGameSoundPreference(listener: () => void) {
-  preferenceListeners.add(listener);
-  return () => preferenceListeners.delete(listener);
-}
-
 tiks.init({
   theme: "soft",
   volume: 0.14,
-  muted: !areGameSoundsEnabled(),
 });
 
 const soundPlayers: Record<GameSound, () => void> = {
@@ -52,23 +36,9 @@ const soundPlayers: Record<GameSound, () => void> = {
 };
 
 export function playGameSound(sound: GameSound) {
-  soundPlayers[sound]();
+  if (gameSounds.get().value === "true") soundPlayers[sound]();
 }
 
 export function setGameSoundsEnabled(enabled: boolean) {
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(SOUND_PREFERENCE_KEY, String(enabled));
-  }
-
-  if (enabled) {
-    tiks.unmute();
-    tiks.toggle(true);
-  } else {
-    tiks.toggle(false);
-    tiks.mute();
-  }
-
-  for (const listener of preferenceListeners) {
-    listener();
-  }
+  if (gameSounds.set(enabled ? "true" : "false")) tiks.toggle(enabled);
 }

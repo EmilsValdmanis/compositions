@@ -23,6 +23,7 @@ import {
 
 type GameCommands = {
   connect: () => void;
+  stop: () => void;
   disconnect: () => void;
   dismissError: () => void;
   dismissCompletedGame: () => void;
@@ -282,6 +283,7 @@ export function createGameConnection() {
 
   const commands: GameCommands = {
     connect,
+    stop,
     disconnect,
     dismissError: () => store.setState((state) => clearError(state)),
     dismissCompletedGame: () => store.setState((state) => ({ ...state, completedGame: null })),
@@ -316,5 +318,5 @@ export function createGameConnection() {
     discardCard: (cardIndex, card) => sendForResult("discard", { cardIndex, card }),
   };
 
-  return { store, commands, stop };
+  return { store, commands };
 }

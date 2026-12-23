@@ -1,8 +1,10 @@
 import { Outlet, getRouteApi } from "@tanstack/react-router";
+import { GameWebSocketProvider } from "#/components/game-websocket-provider";
+import { AutoConnectWebSocket } from "#/components/routes/auto-connect-websocket";
 import { AppSidebar } from "#/components/app-sidebar";
 import { GlobalConnectionRecoveryDialog } from "#/components/connection-recovery-dialog";
 import { GameControlsMenu } from "#/components/game/game-controls-menu";
-import { GameOnboardingProvider } from "#/components/game/game-onboarding";
+import { GameOnboardingProvider } from "#/components/game/game-onboarding-provider";
 import { NotificationsDropdown } from "#/components/social/notifications-dropdown";
 import { ThemeSwitcher } from "#/components/theme-switcher";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "#/components/ui/sidebar";
@@ -14,13 +16,15 @@ export function ProtectedLayout({ children = <Outlet /> }: { children?: React.Re
   const playerID = session?.user.id ?? "unauthenticated";
 
   return (
-    <GameOnboardingProvider
-      key={playerID}
-      completedVersion={session?.user.onboardingVersion ?? null}
-      requiredVersion={session?.user.requiredOnboardingVersion ?? null}
-    >
-      <AppShell>{children}</AppShell>
-    </GameOnboardingProvider>
+    <GameWebSocketProvider key={playerID}>
+      <GameOnboardingProvider
+        completedVersion={session?.user.onboardingVersion ?? null}
+        requiredVersion={session?.user.requiredOnboardingVersion ?? null}
+      >
+        <AppShell>{children}</AppShell>
+      </GameOnboardingProvider>
+      <AutoConnectWebSocket />
+    </GameWebSocketProvider>
   );
 }
 

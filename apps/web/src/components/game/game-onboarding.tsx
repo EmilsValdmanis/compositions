@@ -1,15 +1,12 @@
 import { draftCompositionPointTotal } from "#/components/game/game-card-utils";
 import { cardsEqual } from "#/components/game/card";
 import {
-  createContext,
-  useContext,
   useId,
   useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
-  type ReactNode,
   type RefObject,
 } from "react";
 import {
@@ -20,7 +17,6 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AnimatePresence, motion } from "motion/react";
-import { toast } from "sonner";
 import { GameBoardView } from "#/components/game/game-board-view";
 import {
   type ActionResult,
@@ -40,7 +36,6 @@ import {
   CardHeader,
   CardTitle,
 } from "#/components/ui/card";
-import { authClient } from "#/lib/auth-client";
 import { fireCelebrationConfetti } from "#/lib/confetti";
 import { useShouldReduceMotion } from "#/lib/reduced-motion";
 import { cn } from "#/lib/utils";
@@ -56,15 +51,10 @@ const ORIENTATION_HAND_CARDS_SELECTOR =
 const ORIENTATION_PILES_SELECTOR =
   '[data-card-motion-source="deck"],[data-card-motion-source="discard"]';
 const ORIENTATION_COMPOSITION_SELECTOR = '[data-onboarding-target="table"]';
-const COMPACT_TUTORIAL_QUERY = "(max-width: 47.999rem), (max-height: 42.5rem)";
+// Below the board's xl breakpoint the piles sit under the hand, leaving no room for a floating hint.
+const COMPACT_TUTORIAL_QUERY = "(width < 80rem), (max-height: 42.5rem)";
 
 type TutorialStage = (typeof TUTORIAL_STAGES)[number];
-type GameOnboardingContextValue = {
-  startTutorial: () => void;
-};
-
-const GameOnboardingContext = createContext<GameOnboardingContextValue | null>(null);
-
 function subscribeToCompactTutorialLayout(onChange: () => void) {
   if (typeof window === "undefined") return () => {};
   const mediaQuery = window.matchMedia?.(COMPACT_TUTORIAL_QUERY);
@@ -84,14 +74,6 @@ function useCompactTutorialLayout() {
     isCompactTutorialLayout,
     () => false,
   );
-}
-
-export function useGameOnboarding() {
-  const context = useContext(GameOnboardingContext);
-  if (!context) {
-    throw new Error("useGameOnboarding must be used within GameOnboardingProvider");
-  }
-  return context;
 }
 
 type SpotlightRect = {
@@ -309,6 +291,7 @@ function useSpotlightRect(
           const top = Math.max(4, minTop - padding);
           const right = Math.min(window.innerWidth - 4, maxRight + padding);
           const bottom = Math.min(window.innerHeight - 4, maxBottom + padding);
+          if (right <= left || bottom <= top) continue;
           nextRects.push({
             id: target.id,
             top,
@@ -336,7 +319,18 @@ function useSpotlightRect(
       trackingFrame = requestFrame(trackFrame);
     }
 
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    function onBoardResize() {
+      if ((stage === "draw" && !isDrawingCard) || stage === "discard") {
+        const pile = stage === "draw" ? "deck" : "discard";
+        spotlightRoot
+          .querySelector(`[data-card-motion-source="${pile}"]`)
+          ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }
+      measure();
+    }
+
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onBoardResize);
     observer?.observe(spotlightRoot);
     const mutationObserver =
       typeof MutationObserver === "undefined"
@@ -391,7 +385,7 @@ function SpotlightBackdrop({ rects }: { rects: SpotlightRect[] }) {
             width={viewportWidth}
             height={viewportHeight}
           >
-            <rect width={viewportWidth} height={viewportHeight} fill="white" />
+            <rect width={viewportWidth} height={viewportHeight} className="fill-white" />
             {rects.map((rect) => (
               <rect
                 key={rect.id}
@@ -401,7 +395,7 @@ function SpotlightBackdrop({ rects }: { rects: SpotlightRect[] }) {
                 width={rect.width}
                 height={rect.height}
                 rx={Math.min(rect.cornerRadius ?? 18, rect.width / 2, rect.height / 2)}
-                fill="black"
+                className="fill-black"
               />
             ))}
           </mask>
@@ -409,26 +403,25 @@ function SpotlightBackdrop({ rects }: { rects: SpotlightRect[] }) {
       </svg>
       <div
         data-onboarding-backdrop
-        className={cn(backdropClassName, "inset-0")}
-        style={{
-          WebkitMaskImage: maskImage,
-          maskImage,
-        }}
+        className={cn(backdropClassName, "inset-0 mask-(--spotlight-mask)")}
+        style={{ "--spotlight-mask": maskImage } as CSSProperties}
       />
       {rects.map((rect) => (
         <motion.div
           key={rect.id}
           data-onboarding-spotlight
           layout
-          className="pointer-events-none fixed z-30 ring-2 ring-primary/80 ring-offset-2 ring-offset-transparent"
+          className="pointer-events-none fixed top-(--y) left-(--x) z-30 h-(--height) w-(--width) rounded-(--corner) ring-2 ring-primary/80 ring-offset-2 ring-offset-transparent"
           initial={false}
-          style={{
-            top: rect.top,
-            left: rect.left,
-            width: rect.width,
-            height: rect.height,
-            borderRadius: rect.cornerRadius ?? 18,
-          }}
+          style={
+            {
+              "--y": rect.top + "px",
+              "--x": rect.left + "px",
+              "--width": rect.width + "px",
+              "--height": rect.height + "px",
+              "--corner": (rect.cornerRadius ?? 18) + "px",
+            } as CSSProperties
+          }
           transition={{ layout: { duration: 0.2, ease: [0.23, 1, 0.32, 1] } }}
         />
       ))}
@@ -462,13 +455,15 @@ function OrientationLabels({ rects }: { rects: SpotlightRect[] }) {
           <motion.div
             key={rect.id}
             data-onboarding-orientation-label
-            className="fixed flex h-0 items-center"
-            style={{ top, left }}
+            className="fixed top-(--y) left-(--x) flex h-0 items-center"
+            style={{ "--y": top + "px", "--x": left } as CSSProperties}
             initial={{ opacity: 0, x: -4 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: index * 0.05, duration: 0.18 }}
           >
-            <Badge className="max-w-40 truncate shadow-md ring-4 ring-background">{label}</Badge>
+            <Badge>
+              <span className="max-w-40 truncate">{label}</span>
+            </Badge>
           </motion.div>
         );
       })}
@@ -476,38 +471,24 @@ function OrientationLabels({ rects }: { rects: SpotlightRect[] }) {
   );
 }
 
-function orientationCoachPosition(rect: SpotlightRect | null): CSSProperties {
-  if (!rect || typeof window === "undefined") {
-    return { top: 16, right: 16, width: 384 };
-  }
-
+function coachPosition(rect: SpotlightRect, orientation: boolean) {
   const margin = 16;
-  const inset = 20;
   const width = Math.min(384, window.innerWidth - margin * 2);
   const estimatedHeight = 210;
-
-  return {
-    top: Math.min(
-      Math.max(margin, rect.top + inset),
-      window.innerHeight - estimatedHeight - margin,
-    ),
-    left: Math.min(
-      Math.max(margin, rect.right - width - inset),
-      window.innerWidth - width - margin,
-    ),
-    width,
-  };
-}
-
-function coachPosition(rect: SpotlightRect | null): CSSProperties {
-  if (!rect || typeof window === "undefined") {
-    return { top: "50%", left: "50%", transform: "translate(-50%, -50%)" };
+  if (orientation) {
+    const inset = 20;
+    return {
+      top: Math.min(
+        Math.max(margin, rect.top + inset),
+        window.innerHeight - estimatedHeight - margin,
+      ),
+      left: Math.min(
+        Math.max(margin, rect.right - width - inset),
+        window.innerWidth - width - margin,
+      ),
+    };
   }
-
   const gap = 12;
-  const margin = 16;
-  const width = Math.min(384, window.innerWidth - margin * 2);
-  const estimatedHeight = 210;
   const spaceRight = window.innerWidth - rect.right;
   const spaceLeft = rect.left;
   const spaceBelow = window.innerHeight - rect.bottom;
@@ -517,32 +498,28 @@ function coachPosition(rect: SpotlightRect | null): CSSProperties {
     return {
       top: Math.min(Math.max(margin, rect.top), window.innerHeight - estimatedHeight - margin),
       left: rect.right + gap,
-      width,
     };
   }
   if (spaceLeft >= width + gap) {
     return {
       top: Math.min(Math.max(margin, rect.top), window.innerHeight - estimatedHeight - margin),
       left: rect.left - width - gap,
-      width,
     };
   }
   if (spaceBelow >= estimatedHeight + gap) {
     return {
       top: rect.bottom + gap,
       left: Math.min(Math.max(margin, rect.left), window.innerWidth - width - margin),
-      width,
     };
   }
   if (spaceAbove >= estimatedHeight + gap) {
     return {
       top: rect.top - estimatedHeight - gap,
       left: Math.min(Math.max(margin, rect.left), window.innerWidth - width - margin),
-      width,
     };
   }
 
-  return { top: margin, left: margin, width };
+  return { top: margin, left: margin };
 }
 
 function stageContent(stage: TutorialStage) {
@@ -606,6 +583,8 @@ function TutorialCoach({
   const hasContinue = stage === "intro" || stage === "orientation" || stage === "complete";
   const isInline = presentation === "inline";
   const isCentered = !isInline && (stage === "intro" || stage === "complete");
+  const position =
+    !isInline && !isCentered && rect ? coachPosition(rect, stage === "orientation") : null;
 
   return (
     <div
@@ -621,15 +600,21 @@ function TutorialCoach({
           data-tutorial-presentation={presentation}
           className={cn(
             "pointer-events-none",
-            isInline ? "relative" : "fixed",
-            isCentered ? "inset-0 grid place-items-center p-4" : null,
+            isInline
+              ? "relative"
+              : position
+                ? "fixed top-(--y) left-(--x)"
+                : stage === "orientation"
+                  ? "fixed top-4 right-4"
+                  : "fixed inset-0 grid place-items-center p-4",
           )}
           style={
-            isInline || isCentered
-              ? undefined
-              : stage === "orientation"
-                ? orientationCoachPosition(rect)
-                : coachPosition(rect)
+            position
+              ? ({
+                  "--x": position.left + "px",
+                  "--y": position.top + "px",
+                } as CSSProperties)
+              : undefined
           }
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -648,18 +633,18 @@ function TutorialCoach({
           >
             <Card
               size="sm"
+              className={isInline ? "[@media(max-height:27rem)]:flex-row" : undefined}
               role="dialog"
               aria-modal={isCentered ? "true" : undefined}
               aria-labelledby="tutorial-coach-title"
               aria-describedby="tutorial-coach-description"
-              className={cn(
-                "ring-1 ring-foreground/10",
-                isInline
-                  ? "gap-2 rounded-3xl py-2 shadow-lg [--card-spacing:--spacing(3)]"
-                  : "shadow-2xl",
-              )}
             >
-              <CardHeader className="flex flex-row items-center justify-between gap-3 border-b">
+              <CardHeader
+                className={cn(
+                  "flex flex-row items-center justify-between",
+                  isInline && "[@media(max-height:27rem)]:sr-only",
+                )}
+              >
                 <div
                   className="flex min-w-0 items-center gap-1.5"
                   aria-label={m.onboarding_progress()}
@@ -686,21 +671,13 @@ function TutorialCoach({
                   {content.eyebrow}
                 </Badge>
               </CardHeader>
-              <CardContent className={cn("grid gap-1.5", isInline ? "gap-0.5" : null)}>
-                <CardTitle
-                  id="tutorial-coach-title"
-                  className={isInline ? "text-base/5" : "text-lg/6"}
-                >
-                  {content.title}
-                </CardTitle>
-                <CardDescription
-                  id="tutorial-coach-description"
-                  className={isInline ? "text-xs/4" : undefined}
-                >
+              <CardContent className="grid flex-1">
+                <CardTitle id="tutorial-coach-title">{content.title}</CardTitle>
+                <CardDescription id="tutorial-coach-description">
                   {content.description}
                 </CardDescription>
               </CardContent>
-              <CardFooter className="flex-wrap justify-end gap-2">
+              <CardFooter className="shrink-0 flex-wrap justify-end">
                 {hasContinue ? (
                   <Button type="button" onClick={onContinue} disabled={isCompleting}>
                     {stage === "complete"
@@ -728,7 +705,7 @@ function TutorialCoach({
   );
 }
 
-function TutorialGame({
+export default function TutorialGame({
   isCompleting,
   onComplete,
 }: {
@@ -820,7 +797,7 @@ function TutorialGame({
 
   return (
     <motion.section
-      className="fixed inset-0 z-40 flex min-h-0 flex-col bg-background p-2"
+      className="practice-game fixed inset-0 z-40 flex min-h-0 flex-col bg-background p-2"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -864,9 +841,7 @@ function TutorialGame({
             canDrawDiscard: false,
             canDiscard: canCompose && game.turn.hasDrawn,
             isMyTurn: true,
-            turnPlayerName: tutorialPlayers[0]?.name ?? "Alex",
           }}
-          topDiscardCard={game.discardPile[0] ?? null}
           onDrawFromDeck={drawFromDeck}
           onDrawFromDiscard={() => undefined}
           guidance={{
@@ -895,14 +870,8 @@ function TutorialGame({
             playerId: TUTORIAL_PLAYER_ID,
             ok: false,
           })}
-          onPlayTable={async () => ({
-            action: "play_table",
-            playerId: TUTORIAL_PLAYER_ID,
-            ok: false,
-          })}
           onPlayTableAndDiscard={playTableAndDiscard}
           onSendEmote={() => undefined}
-          draftSyncMode="disabled"
         />
       </div>
 
@@ -919,59 +888,5 @@ function TutorialGame({
         />
       ) : null}
     </motion.section>
-  );
-}
-
-export function GameOnboardingProvider({
-  children,
-  completedVersion,
-  requiredVersion,
-}: {
-  children: ReactNode;
-  completedVersion: number | null;
-  requiredVersion: number | null;
-}) {
-  const [completedInSession, setCompletedInSession] = useState(false);
-  const [replayRequested, setReplayRequested] = useState(false);
-  const [isCompleting, setIsCompleting] = useState(false);
-  const mustComplete =
-    completedVersion !== null &&
-    requiredVersion !== null &&
-    completedVersion < requiredVersion &&
-    !completedInSession;
-  const open = mustComplete || replayRequested;
-
-  function startTutorial() {
-    setIsCompleting(false);
-    setReplayRequested(true);
-  }
-
-  async function completeTutorial() {
-    if (!mustComplete) {
-      setReplayRequested(false);
-      return;
-    }
-    if (isCompleting) return;
-    setIsCompleting(true);
-    try {
-      await authClient.completeOnboarding();
-      setCompletedInSession(true);
-      setReplayRequested(false);
-      setIsCompleting(false);
-    } catch {
-      setIsCompleting(false);
-      toast.error(m.onboarding_completion_error());
-    }
-  }
-
-  return (
-    <GameOnboardingContext.Provider value={{ startTutorial }}>
-      <div className="contents" inert={open || undefined} aria-hidden={open || undefined}>
-        {children}
-      </div>
-      <AnimatePresence>
-        {open ? <TutorialGame isCompleting={isCompleting} onComplete={completeTutorial} /> : null}
-      </AnimatePresence>
-    </GameOnboardingContext.Provider>
   );
 }

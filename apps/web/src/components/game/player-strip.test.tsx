@@ -52,8 +52,8 @@ describe("PlayerStrip", () => {
     expect(activePlayer?.getAttribute("data-variant")).toBe("outline");
     expect(activePlayer?.getAttribute("data-active-turn")).toBe("true");
     expect(activePlayer?.getAttribute("aria-current")).toBe("true");
-    expect(activePlayer?.className).toContain("player-turn-surface-active");
-    expect(container.querySelector('[data-slot="avatar-badge"]')?.className).toContain("ring-card");
+    expect(activePlayer?.querySelector(".player-turn-indicator")).toBeTruthy();
+    expect(screen.getByTitle("Online").getAttribute("data-variant")).toBe("default");
     expect(screen.getByLabelText("Avery’s turn")).toBeTruthy();
     expect(container.querySelector('[data-slot="turn-token"]')).toBeNull();
   });

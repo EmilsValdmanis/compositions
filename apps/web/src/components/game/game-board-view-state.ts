@@ -1,10 +1,10 @@
 import { type TableCompositionEdge } from "#/components/game/board-drop-targets";
 import { type HandEntry } from "#/components/game/card";
-import { arrayMove } from "@dnd-kit/sortable";
 import {
-  type CardSnapshot,
   type CompositionSnapshot,
   type DraftCompositionSnapshot,
+  type GameSnapshot,
+  type TurnActivitySnapshot,
   type TablePlayRequest,
 } from "@compositions/protocol";
 import {
@@ -14,22 +14,33 @@ import {
 } from "#/components/game/table-draft";
 import { isValidDraftComposition } from "#/components/game/game-card-utils";
 
-export type ActiveDrag =
-  | {
-      type: "draw";
-      source: "deck" | "discard";
-      card: CardSnapshot | null;
-      baselineEntries: HandEntry[];
-      baselineOrder: string[];
-      revealedHandKey: string | null;
-    }
-  | {
-      type: "hand";
-      handKey: string;
-      baselineHandOrder: string[];
-      baselineDraftCompositions: DraftComposition[];
-      hasReorderedHand: boolean;
-    };
+export function boardTurnState(game: GameSnapshot | null, playerId: string, enabled = true) {
+  const isMyTurn = enabled && game?.turn.playerId === playerId;
+  const canDraw = isMyTurn && !game.turn.hasDrawn;
+  return {
+    isMyTurn,
+    canDrawDeck: canDraw && !game.turn.mustUseDiscardDraw && game.drawPileCount > 0,
+    canDrawDiscard: canDraw && game.discardPile.length > 0,
+    canDiscard: isMyTurn && game.turn.hasDrawn,
+  };
+}
+
+// A submitted play replaces the preview. Only label new rows that arrived before
+// the submission activity, relative to the table at the start of the turn.
+export function visibleTurnActivity(game: GameSnapshot | null): TurnActivitySnapshot | undefined {
+  const activity = game?.turnActivity;
+  if (!activity || activity.compositionActivities?.length) return undefined;
+  const baseline = activity.baselineCompositions;
+  if (!baseline || baseline.length >= game.activeCompositions.length) return activity;
+
+  return {
+    ...activity,
+    compositionActivities: game.activeCompositions.slice(baseline.length).map((_, index) => ({
+      tableIndex: baseline.length + index,
+      kind: "new_composition",
+    })),
+  };
+}
 
 export type DraftComposition = {
   id: string;
@@ -49,12 +60,6 @@ export type TableCompositionView = {
   key: string;
   snapshot: CompositionSnapshot;
   draft?: TableDraftPlan;
-};
-
-export type VirtualReclaimedJoker = {
-  key: string;
-  jokerIndex: number;
-  entry: HandEntry;
 };
 
 export type OpeningTablePlayValidation = {
@@ -87,26 +92,16 @@ export function applyHandEntryOrder(entries: HandEntry[], orderedKeys: string[])
     return entries;
   }
 
-  const entryByKey = new Map(entries.map((entry) => [entry.key, entry]));
+  const remaining = new Map(entries.map((entry) => [entry.key, entry]));
   const ordered: HandEntry[] = [];
-  const seenKeys = new Set<string>();
-
   for (const key of orderedKeys) {
-    const entry = entryByKey.get(key);
-    if (!entry) {
-      continue;
-    }
-
-    ordered.push(entry);
-    seenKeys.add(entry.key);
-  }
-
-  for (const entry of entries) {
-    if (!seenKeys.has(entry.key)) {
+    const entry = remaining.get(key);
+    if (entry) {
       ordered.push(entry);
+      remaining.delete(key);
     }
   }
-
+  ordered.push(...remaining.values());
   return ordered;
 }
 
@@ -155,6 +150,12 @@ export function findNewHandEntry(current: HandEntry[], next: HandEntry[]) {
   return next.find((entry) => !currentKeys.has(entry.key)) ?? null;
 }
 
+function moveItem<T>(items: T[], from: number, to: number) {
+  const next = items.slice();
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
 export function moveHandEntry(current: HandEntry[], handKey: string, overHandKey: string) {
   const oldIndex = current.findIndex((entry) => entry.key === handKey);
   const newIndex = current.findIndex((entry) => entry.key === overHandKey);
@@ -163,7 +164,7 @@ export function moveHandEntry(current: HandEntry[], handKey: string, overHandKey
     return current;
   }
 
-  return arrayMove(current, oldIndex, newIndex);
+  return moveItem(current, oldIndex, newIndex);
 }
 
 export function removeHandKeyFromDrafts(compositions: DraftComposition[], handKey: string) {
@@ -226,14 +227,14 @@ function mapHandKeysToEntries(handKeys: string[], entryByKey: Map<string, HandEn
   return entries;
 }
 
-function pruneDraftCompositions(compositions: DraftComposition[], validHandKeys: Set<string>) {
+function pruneDraftCompositions(compositions: DraftComposition[], entries: Map<string, HandEntry>) {
   const next: DraftComposition[] = [];
 
   for (const composition of compositions) {
     const handKeys: string[] = [];
 
     for (const handKey of composition.handKeys) {
-      if (validHandKeys.has(handKey)) {
+      if (entries.has(handKey)) {
         handKeys.push(handKey);
       }
     }
@@ -262,27 +263,26 @@ export function insertHandKeyIntoDraft(
     (composition) => composition.id === targetCompositionId,
   );
 
-  if (
-    sourceComposition &&
-    targetComposition &&
-    sourceComposition.id === targetComposition.id &&
-    overHandKey
-  ) {
-    const oldIndex = sourceComposition.handKeys.indexOf(handKey);
-    const newIndex = sourceComposition.handKeys.indexOf(overHandKey);
+  if (!targetComposition) return compositions;
+  if (sourceComposition === targetComposition) {
+    if (!overHandKey && sourceComposition.handKeys.length === 1) return compositions;
+    if (overHandKey) {
+      const oldIndex = sourceComposition.handKeys.indexOf(handKey);
+      const newIndex = sourceComposition.handKeys.indexOf(overHandKey);
 
-    if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) {
-      return compositions;
+      if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) {
+        return compositions;
+      }
+
+      return compositions.map((composition) =>
+        composition.id === sourceComposition.id
+          ? {
+              ...composition,
+              handKeys: moveItem(composition.handKeys, oldIndex, newIndex),
+            }
+          : composition,
+      );
     }
-
-    return compositions.map((composition) =>
-      composition.id === sourceComposition.id
-        ? {
-            ...composition,
-            handKeys: arrayMove(composition.handKeys, oldIndex, newIndex),
-          }
-        : composition,
-    );
   }
 
   const next = [...removeHandKeyFromDrafts(compositions, handKey)];
@@ -521,19 +521,26 @@ export function resolveDraftViews(
   scopedDraftCompositions: DraftComposition[],
   handEntries: HandEntry[],
 ) {
-  const validHandKeys = new Set(handEntries.map((entry) => entry.key));
-  const draftCompositionsFromHand = pruneDraftCompositions(scopedDraftCompositions, validHandKeys);
-  const entryByKey = new Map(handEntries.map((entry) => [entry.key, entry]));
-  const tableCompositions = buildTableCompositionViews(
+  const allEntryByKey = new Map(handEntries.map((entry) => [entry.key, entry]));
+  let draftCompositions = pruneDraftCompositions(scopedDraftCompositions, allEntryByKey);
+  let tableCompositions = buildTableCompositionViews(
     activeCompositions,
-    draftCompositionsFromHand,
-    entryByKey,
+    draftCompositions,
+    allEntryByKey,
   );
   const virtualReclaimedJokers = buildVirtualReclaimedJokers(tableCompositions);
-  const allHandEntries = [...handEntries, ...virtualReclaimedJokers.map((joker) => joker.entry)];
-  const allValidHandKeys = new Set(allHandEntries.map((entry) => entry.key));
-  const draftCompositions = pruneDraftCompositions(scopedDraftCompositions, allValidHandKeys);
-  const allEntryByKey = new Map(allHandEntries.map((entry) => [entry.key, entry]));
+
+  // Only a reclaim can introduce new keys that need a second pass.
+  if (virtualReclaimedJokers.length > 0) {
+    for (const entry of virtualReclaimedJokers) allEntryByKey.set(entry.key, entry);
+    draftCompositions = pruneDraftCompositions(scopedDraftCompositions, allEntryByKey);
+    tableCompositions = buildTableCompositionViews(
+      activeCompositions,
+      draftCompositions,
+      allEntryByKey,
+    );
+  }
+
   const draftedCompositionsView: DraftedCompositionView[] = draftCompositions.map(
     (composition) => ({
       ...composition,
@@ -543,32 +550,23 @@ export function resolveDraftViews(
 
   return {
     draftedCompositionsView,
-    tableCompositions: buildTableCompositionViews(
-      activeCompositions,
-      draftCompositions,
-      allEntryByKey,
-    ),
+    tableCompositions,
     virtualReclaimedJokers,
     draftCompositions,
-    allHandEntries,
     allEntryByKey,
   };
 }
 
 export function buildVirtualReclaimedJokers(tableCompositions: TableCompositionView[]) {
-  const virtualJokers: VirtualReclaimedJoker[] = [];
+  const virtualJokers: HandEntry[] = [];
 
   for (const composition of tableCompositions) {
     for (const reclaim of composition.draft?.reclaims ?? []) {
       virtualJokers.push({
         key: `reclaimed-joker-${composition.tableIndex}-${reclaim.jokerIndex}`,
-        jokerIndex: reclaim.jokerIndex,
-        entry: {
-          key: `reclaimed-joker-${composition.tableIndex}-${reclaim.jokerIndex}`,
-          card: { isJoker: true },
-          sourceIndex: -1,
-          isVirtual: true,
-        },
+        card: { isJoker: true },
+        sourceIndex: -1,
+        isVirtual: true,
       });
     }
   }

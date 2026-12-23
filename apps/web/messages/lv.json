@@ -638,6 +638,8 @@
   "admin_analytics_this_month": "Šis mēnesis",
   "admin_analytics_this_year": "Šis gads",
   "admin_analytics_date_presets": "Datumu periodi",
+  "calendar_previous_month": "Iepriekšējais mēnesis",
+  "calendar_next_month": "Nākamais mēnesis",
   "admin_analytics_previous_period": "Iepriekšējais periods",
   "admin_analytics_next_period": "Nākamais periods",
   "admin_analytics_active_players": "Aktīvie spēlētāji",

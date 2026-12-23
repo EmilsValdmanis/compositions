@@ -1,7 +1,7 @@
 import { useTransition } from "react";
 import { Login01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { toast } from "sonner";
+import { toast } from "#/components/ui/toast";
 import { Spinner } from "#/components/ui/spinner";
 import { Button } from "#/components/ui/button";
 import { authClient } from "#/lib/auth-client";
