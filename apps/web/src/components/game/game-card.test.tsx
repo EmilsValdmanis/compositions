@@ -52,11 +52,25 @@ describe("GameCard", () => {
     expect(faceCard.container.querySelectorAll("svg")).toHaveLength(1);
   });
 
-  it("keeps a single centered icon on jokers", () => {
+  it("keeps a single named joker with decorative artwork", () => {
     const view = render(<GameCard card={{ isJoker: true }} />);
 
-    expect(view.container.querySelectorAll("svg")).toHaveLength(1);
+    const joker = view.getByLabelText("Joker");
+    expect(joker.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    expect(joker.querySelector('image[href="/tide/joker.svg"]')).toBeTruthy();
   });
+
+  it.each([{ isJoker: true }, { rank: 7, suit: 3 }])(
+    "hides face details on the back of %o",
+    (card) => {
+      const view = render(<GameCard card={card} faceDown />);
+
+      expect(view.getByLabelText("Face-down card").querySelector("svg")).toBeNull();
+      expect(
+        view.container.querySelector("[data-card-joker], [data-card-rank], [data-card-suit]"),
+      ).toBeNull();
+    },
+  );
 
   it("keeps interactive cards visible when reduced motion is enabled", () => {
     reducedMotion.set("true");

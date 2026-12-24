@@ -1,4 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import { chartDateLabels, formatFullDate } from "#/lib/admin-analytics-format";
+import { formatPlaytime } from "#/lib/format-playtime";
+import { getLocale, overwriteGetLocale } from "#/paraglide/runtime.js";
 import {
   analyticsPeriodRange,
   currentAnalyticsDate,
@@ -7,6 +10,24 @@ import {
 } from "#/lib/admin-analytics-date";
 
 describe("admin analytics calendar dates", () => {
+  it("keeps labels on the report day and rounds only analytics durations", () => {
+    const original = getLocale;
+    try {
+      for (const locale of ["en", "lv"] as const) {
+        overwriteGetLocale(() => locale);
+        const day = "2024-02-29";
+        const labels = chartDateLabels(day);
+        expect(labels.full).toBe(formatFullDate(day));
+        expect(labels.short).toContain("29");
+        expect(labels.full).toContain("29");
+        expect<string>(formatPlaytime(3599, "round")).toBe(locale === "en" ? "1h 0m" : "1 h 0 min");
+        expect<string>(formatPlaytime(3599)).toBe(locale === "en" ? "59m" : "59 min");
+      }
+    } finally {
+      overwriteGetLocale(original);
+    }
+  });
+
   it("uses the Riga calendar day during standard time", () => {
     expect(currentAnalyticsDate(new Date("2026-01-31T22:30:00Z"))).toBe("2026-02-01");
   });

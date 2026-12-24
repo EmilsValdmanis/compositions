@@ -1,0 +1,150 @@
+/* Card art sits inside its own clipping layer. Draft labels, focus rings and
+   the edge of a raised card must all remain visible outside the paper. */
+.pearl-card {
+  --card-width: var(--table-card-width, clamp(3rem, 5vw, 4.5rem));
+  --pip-light: var(--ink-light);
+  --card-depth: clamp(1.5px, calc(var(--card-width) * .03), 3px);
+  width: var(--card-width);
+  aspect-ratio: 128 / 180;
+  padding: 0;
+  border-radius: calc(var(--card-width) * 0.115);
+  border: clamp(1px, calc(var(--card-width) * 0.016), 2px) solid var(--ink);
+  color: var(--ink);
+  background: var(--pearl);
+  box-shadow: 0 var(--card-depth) 0 var(--ink);
+  -webkit-touch-callout: none;
+  font-variant-numeric: lining-nums;
+}
+
+.pearl-card[data-card-size="hand"] {
+  --card-width: var(--hand-card-width, clamp(3.75rem, 7vw, 7rem));
+}
+
+.pearl-card[data-card-size="pile"] {
+  --card-width: var(--pile-card-width, clamp(3.5rem, 7vw, 6.5rem));
+}
+
+.pearl-card[data-card-size="compact"] {
+  --card-width: var(--compact-card-width, 2.75rem);
+}
+
+.pearl-card:is([data-card-suit="0"], [data-card-suit="1"]) {
+  --pip-light: var(--ruby-light);
+  color: var(--ruby);
+}
+
+.pearl-paper {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  border-radius: inherit;
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+.pearl-rank {
+  position: absolute;
+  top: 4%;
+  left: 3%;
+  width: 39%;
+  text-align: center;
+  font: 800 48cqi/1 var(--font-sans);
+  letter-spacing: -0.035em;
+}
+
+[data-card-rank="10"] .pearl-rank {
+  left: 3%;
+  width: 50%;
+  letter-spacing: -0.075em;
+  transform: scaleX(0.86);
+}
+
+.pearl-paper svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Dither a second ink onto the solid pip so even the smallest suits
+   stay legible through the overlaps in a hand. */
+.pearl-pip {
+  fill: var(--pip-light);
+  mask: url("/tide/print.svg") center / 100% 100% no-repeat fill-box;
+  image-rendering: pixelated;
+}
+
+.pearl-card:not([data-card-back]) .pearl-paper::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 21%;
+  background: currentColor;
+  opacity: 0.52;
+  mask: url("/tide/ripple.svg") center / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+.pearl-waves {
+  position: absolute;
+  inset: 4%;
+  border-radius: 9% / 6%;
+  background: var(--card-back);
+}
+
+.pearl-waves::before {
+  content: "";
+  position: absolute;
+  inset: 2%;
+  background: var(--card-print);
+  mask: url("/tide/waves.svg") center / 100% 100% no-repeat;
+}
+
+.pearl-label {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0.225rem;
+  white-space: nowrap;
+}
+
+.pearl-card[data-highlight] {
+  outline: 2px solid var(--action);
+}
+
+.pearl-card[aria-invalid="true"] {
+  outline: 3px solid var(--ruby);
+}
+
+.pearl-card:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+  z-index: 4;
+}
+
+.pearl-card[aria-pressed="true"] {
+  outline: 3px solid var(--ink);
+  outline-offset: -1px;
+  box-shadow: 0 calc(var(--card-depth) + 2px) 0 var(--ink);
+}
+
+.pearl-card[aria-pressed="true"]:focus-visible {
+  outline-style: double;
+  outline-width: 5px;
+  outline-offset: 0;
+}
+
+button[data-drag-id] {
+  -webkit-touch-callout: none;
+}
+/* The first half of a draw shows the printed back of the card. */
+[data-card-transfer][data-flip] {
+  transform-style: preserve-3d;
+}
+[data-card-transfer][data-flip] > .pearl-card {
+  backface-visibility: hidden;
+}
+[data-card-transfer][data-flip] > [data-card-back] {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}

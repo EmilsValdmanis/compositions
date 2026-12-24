@@ -1,122 +1,124 @@
+import { createContext, use } from "react";
 import type { CardSnapshot } from "@compositions/protocol";
-import {
-  type CollisionDetection,
-  type KeyboardCoordinateGetter,
-  KeyboardSensor,
-  type Modifier,
-  MouseSensor,
-  TouchSensor,
-  closestCenter,
-  pointerWithin,
-  useDroppable,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import { hasSortableData, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import {
   DISCARD_DROP_ID,
   HAND_DROP_ID,
   NEW_COMPOSITION_DROP_ID,
   tableCompositionDropId,
   tableCompositionEdgeDropId,
-  tableCompositionEdgeTargetFromDropId,
   tableCompositionJokerTargetFromDropId,
-} from "#/components/game/board-drop-targets";
+  tableDropPriority,
+} from "./board-drop-targets";
 
-const CARD_OVERLAY_VIEWPORT_MARGIN = 8;
+export type DragSource = { id: string; drawSource?: "deck" | "discard" };
+export type DragState = { id: string; card?: CardSnapshot; over: string | null };
+export const BoardDragHelp = createContext<string | undefined>(undefined);
+export const BoardDrag = createContext<DragState | null>(null);
 
-const keepCardOverlayInViewport: Modifier = ({ overlayNodeRect, transform, windowRect }) => {
-  if (!overlayNodeRect || !windowRect) {
-    return transform;
-  }
-
-  const minX = windowRect.left + CARD_OVERLAY_VIEWPORT_MARGIN - overlayNodeRect.left;
-  const maxX = windowRect.right - CARD_OVERLAY_VIEWPORT_MARGIN - overlayNodeRect.right;
-  const minY = windowRect.top + CARD_OVERLAY_VIEWPORT_MARGIN - overlayNodeRect.top;
-  const maxY = windowRect.bottom - CARD_OVERLAY_VIEWPORT_MARGIN - overlayNodeRect.bottom;
-
-  return {
-    ...transform,
-    x: Math.min(Math.max(transform.x, minX), maxX),
-    y: Math.min(Math.max(transform.y, minY), maxY),
-  };
-};
-
-export const overlayModifiers = [keepCardOverlayInViewport];
-
-// Rows scrolled out of the table can overlap the hand's screen coordinates.
-// Horizontal keys follow hand order, even when a hidden table edge is closer.
-const boardKeyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
-  const { over, droppableRects } = args.context;
-  const row = hasSortableData(over) ? over.data.current.sortable : undefined;
-  const step = event.code === "ArrowRight" ? 1 : event.code === "ArrowLeft" ? -1 : 0;
-  if (!step || row?.containerId !== HAND_DROP_ID) return sortableKeyboardCoordinates(event, args);
-  event.preventDefault();
-  const id = row.items[row.index + step];
-  const next = id !== undefined && droppableRects.get(id);
-  if (next) return { x: next.left, y: next.top };
-};
-
-export function useBoardSensors() {
-  return useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: boardKeyboardCoordinates }),
-  );
-}
-
-export function boardCollisions(handKeys: Set<string>): CollisionDetection {
-  return (args) => {
-    // Keyboard drags have a collision rectangle but no pointer coordinates.
-    if (!args.pointerCoordinates) return closestCenter(args);
-    const hits = pointerWithin(args);
-    if (!hits.length) return hits;
-
-    // A clipped table row may still have a hit box behind the piles or hand.
-    const discard = hits.find(({ id }) => id === DISCARD_DROP_ID);
-    if (discard) return [discard];
-    const hand = hits.find(({ id }) => id === HAND_DROP_ID);
-    if (hand) {
-      const card = hits.find(({ id }) => handKeys.has(String(id)));
-      if (card) return [card];
-      if (!handKeys.size) return [hand];
-
-      // In a gap, snap to the nearest hand card.
-      const droppableContainers = args.droppableContainers.filter(({ id }) =>
-        handKeys.has(String(id)),
-      );
-      const closest = closestCenter({ ...args, droppableContainers });
-      return closest.length ? closest : [hand];
-    }
-    const table = hits.find(({ id }) => id === NEW_COMPOSITION_DROP_ID);
-    if (!table) return [];
-
-    // Preserve dnd-kit's distance order within each kind of table target.
-    const target =
-      hits.find(({ id }) => tableCompositionJokerTargetFromDropId(String(id))) ??
-      hits.find(({ id }) => tableCompositionEdgeTargetFromDropId(String(id))) ??
-      hits.find(({ id }) => id !== NEW_COMPOSITION_DROP_ID && !handKeys.has(String(id)));
-    return [target ?? table];
-  };
-}
-
-// Keep global drag state out of the card list. Expose only changes that affect this row.
 export function useCompositionDrop(index: number, enabled: boolean) {
-  const { active, over, setNodeRef, isOver } = useDroppable({
-    id: tableCompositionDropId(index),
-    disabled: !enabled,
-    resizeObserverConfig: { disabled: !enabled },
-  });
-  const overId = over?.id;
+  const drag = use(BoardDrag);
+  const dropId = enabled ? tableCompositionDropId(index) : undefined;
+  const overId = drag?.over;
+  const isOver = enabled && overId === dropId;
   const startActive = overId === tableCompositionEdgeDropId(index, "start");
   const endActive = overId === tableCompositionEdgeDropId(index, "end");
-  const joker = typeof overId === "string" ? tableCompositionJokerTargetFromDropId(overId) : null;
+  const joker = overId ? tableCompositionJokerTargetFromDropId(overId) : null;
   const activeJokerIndex = joker?.compositionIndex === index ? joker.jokerIndex : undefined;
-  const draggedCard = enabled
-    ? (active?.data.current?.card as CardSnapshot | undefined)
-    : undefined;
+  const draggedCard = enabled ? drag?.card : undefined;
   const hovering = Boolean(
     draggedCard && (isOver || startActive || endActive || activeJokerIndex !== undefined),
   );
-  return { setNodeRef, isOver, hovering, startActive, endActive, activeJokerIndex, draggedCard };
+  return { dropId, isOver, hovering, startActive, endActive, activeJokerIndex, draggedCard };
+}
+
+type Bounds = Pick<DOMRect, "left" | "top" | "right" | "bottom">;
+type Target = { id: string; rect: Bounds; inHand: boolean };
+const cx = (r: Bounds) => (r.left + r.right) / 2;
+const cy = (r: Bounds) => (r.top + r.bottom) / 2;
+function inside(r: Bounds, x: number, y: number) {
+  return r.left <= x && x <= r.right && r.top <= y && y <= r.bottom;
+}
+
+// A keyboard move can cross zones, so it needs every visible drop target.
+export function measureKeyboardTargets(board: HTMLElement) {
+  return Array.from(board.querySelectorAll<HTMLElement>("[data-drop-id]"), (el) => ({
+    id: el.dataset.dropId!,
+    rect: el.getBoundingClientRect(),
+    inHand: !!el.closest(".hand-cell"),
+    el,
+  }));
+}
+
+// A scrolled row can have cards behind the hand or piles. Test the drop
+// zones in front-to-back order and only measure children in the active one.
+const zones = [DISCARD_DROP_ID, HAND_DROP_ID, NEW_COMPOSITION_DROP_ID] as const;
+
+export function boardTarget(board: HTMLElement, x: number, y: number) {
+  for (const zone of zones) {
+    const area = board.querySelector<HTMLElement>(`[data-drop-id="${zone}"]`);
+    if (!area || !inside(area.getBoundingClientRect(), x, y)) continue;
+    if (zone === DISCARD_DROP_ID) return zone;
+    return closestTarget(area, zone, x, y);
+  }
+  return null;
+}
+
+function closestTarget(area: HTMLElement, zone: string, x: number, y: number) {
+  // Only the hand snaps across gaps. Among overlapping targets, prefer
+  // the most specific action, then the closest center, then DOM order.
+  const hand = zone === HAND_DROP_ID;
+  let best = zone;
+  let priority = -1;
+  let distance = Infinity;
+  for (const el of area.querySelectorAll<HTMLElement>("[data-drop-id]")) {
+    const rect = el.getBoundingClientRect();
+    const hit = inside(rect, x, y);
+    if (!hand && !hit) continue;
+    const id = el.dataset.dropId!;
+    const rank = hand ? Number(hit) : tableDropPriority(id);
+    if (rank < priority) continue;
+    const d = (cx(rect) - x) ** 2 + (cy(rect) - y) ** 2;
+    if (rank === priority && d >= distance) continue;
+    best = id;
+    priority = rank;
+    distance = d;
+  }
+  return best;
+}
+
+// Horizontal keys always follow the hand's logical order, including across
+// the two rows on a phone. Other moves use the nearest target in that direction.
+export function keyboardTarget<T extends Target>(targets: T[], current: T, key: string) {
+  const horizontal = key === "ArrowLeft" || key === "ArrowRight";
+  const sign = key === "ArrowRight" || key === "ArrowDown" ? 1 : -1;
+  if (current.inHand && horizontal) {
+    const hand = targets.filter((t) => t.inHand);
+    return hand[hand.indexOf(current) + sign];
+  }
+  const along = horizontal ? cx : cy;
+  const across = horizontal ? cy : cx;
+  let best: T | undefined;
+  let cost = Infinity;
+  for (const target of targets) {
+    if (
+      target.id === HAND_DROP_ID ||
+      target.id === current.id ||
+      /^table-composition-\d+$/.test(target.id)
+    )
+      continue;
+    const distance = (along(target.rect) - along(current.rect)) * sign;
+    if (distance < 1) continue;
+    const score = distance ** 2 + 2 * (across(target.rect) - across(current.rect)) ** 2;
+    if (score < cost) {
+      best = target;
+      cost = score;
+    }
+  }
+  return best;
+}
+
+export function overlayPosition(x: number, y: number, width: number, height: number) {
+  const left = Math.max(8, Math.min(x, window.innerWidth - width - 8));
+  const top = Math.max(8, Math.min(y, window.innerHeight - height - 8));
+  return `translate3d(${left}px, ${top}px, 0)`;
 }

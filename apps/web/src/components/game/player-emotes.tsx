@@ -1,30 +1,29 @@
 import { PLAYER_EMOTES } from "@compositions/protocol";
+import SmileIcon from "@hugeicons/core-free-icons/SmileIcon";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { motion } from "motion/react";
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
-import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { useShouldReduceMotion } from "#/lib/reduced-motion";
-import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 
 export { PLAYER_EMOTES };
+const reactionDuration = 4_000;
 
 export function PlayerEmoteBubble({
   emote,
-  className,
+  playerName,
 }: {
   emote: { id: string; emoji: string; expiresAt: string };
-  className?: string;
+  playerName: string;
 }) {
-  const shouldReduceMotion = useShouldReduceMotion();
   const anchorRef = useRef<HTMLSpanElement>(null);
+  const [finished, setFinished] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
 
   useLayoutEffect(() => {
     const anchor = anchorRef.current;
-    if (!anchor) return;
+    if (!anchor || finished) return;
 
     function updatePosition() {
       const currentAnchor = anchorRef.current;
@@ -39,6 +38,7 @@ export function PlayerEmoteBubble({
     }
 
     updatePosition();
+    const timeout = setTimeout(() => setFinished(true), reactionDuration);
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
 
@@ -47,48 +47,37 @@ export function PlayerEmoteBubble({
     resizeObserver?.observe(anchor.parentElement ?? anchor);
 
     return () => {
+      clearTimeout(timeout);
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
       resizeObserver?.disconnect();
     };
-  }, [emote.id]);
+  }, [finished]);
+
+  // On a quiet table the next snapshot can be minutes away. Release the
+  // popup and its listeners as soon as the reaction fades.
+  if (finished) return null;
 
   return (
     <>
       <span ref={anchorRef} className="pointer-events-none absolute -top-6 left-8 size-0" />
       {position
         ? createPortal(
-            <Badge
-              key={emote.id}
-              variant="secondary"
+            <span
+              role="status"
               aria-label={m.player_emote()}
-              render={
-                <motion.span
-                  initial={{
-                    opacity: 0,
-                    y: shouldReduceMotion ? 0 : 4,
-                    scale: shouldReduceMotion ? 1 : 0.78,
-                  }}
-                  animate={{
-                    opacity: [0, 1, 1, 0],
-                    y: shouldReduceMotion ? 0 : [4, -4, -2, -14],
-                    scale: shouldReduceMotion ? 1 : [0.78, 1.08, 1, 0.9],
-                  }}
-                  transition={{
-                    duration: 4,
-                    ease: "easeOut",
-                    times: [0, 0.12, 0.72, 1],
-                  }}
-                />
+              className="seat-reaction pointer-events-none fixed top-(--y) left-(--x) z-50 grid size-9 place-items-center rounded-full bg-card shadow-tide"
+              style={
+                {
+                  "--x": position.left + "px",
+                  "--y": position.top + "px",
+                  "--duration": reactionDuration + "ms",
+                } as CSSProperties
               }
-              className={cn(
-                "pointer-events-none fixed top-(--y) left-(--x) z-50 grid size-9 place-items-center",
-                className,
-              )}
-              style={{ "--x": position.left + "px", "--y": position.top + "px" } as CSSProperties}
             >
+              <span className="sr-only">{playerName} </span>
               <span className="font-emoji text-xl/none">{emote.emoji}</span>
-            </Badge>,
+            </span>,
             document.body,
           )
         : null}
@@ -96,74 +85,12 @@ export function PlayerEmoteBubble({
   );
 }
 
-export function MobilePlayerEmotes({
-  players,
-}: {
-  players: Array<{
-    playerId: string;
-    name: string;
-    activeEmote?: { id: string; emoji: string; expiresAt: string };
-  }>;
-}) {
-  const shouldReduceMotion = useShouldReduceMotion();
-  const activeEmotes = players
-    .flatMap((player) =>
-      player.activeEmote ? [{ ...player.activeEmote, playerName: player.name }] : [],
-    )
-    .toSorted((left, right) => Date.parse(right.expiresAt) - Date.parse(left.expiresAt))
-    .slice(0, 3);
-
-  if (typeof document === "undefined" || activeEmotes.length === 0) return null;
-
-  return createPortal(
-    <div
-      className="pointer-events-none fixed inset-x-3 top-20 z-50 flex flex-col items-center gap-2 xl:hidden"
-      aria-live="polite"
-    >
-      {activeEmotes.map((emote) => (
-        <Badge
-          key={emote.id}
-          variant="secondary"
-          aria-label={m.player_emote()}
-          render={
-            <motion.div
-              initial={{
-                opacity: 0,
-                transform: shouldReduceMotion
-                  ? "translateY(0) scale(1)"
-                  : "translateY(-6px) scale(0.96)",
-              }}
-              animate={{
-                opacity: [0, 1, 1, 0],
-                transform: shouldReduceMotion
-                  ? "translateY(0) scale(1)"
-                  : [
-                      "translateY(-6px) scale(0.96)",
-                      "translateY(0) scale(1)",
-                      "translateY(0) scale(1)",
-                      "translateY(-4px) scale(0.98)",
-                    ],
-              }}
-              transition={{ duration: 4, ease: "easeOut", times: [0, 0.12, 0.72, 1] }}
-            />
-          }
-          className="h-9 max-w-full"
-        >
-          <span className="max-w-48 truncate text-xs font-medium">{emote.playerName}</span>
-          <span className="font-emoji text-xl/none" aria-hidden>
-            {emote.emoji}
-          </span>
-        </Badge>
-      ))}
-    </div>,
-    document.body,
-  );
-}
-
 export function PlayerEmotePicker({
+  raised,
   onSendEmote,
   className,
 }: {
+  raised?: boolean;
   onSendEmote: (emoji: string) => void;
   className?: string;
 }) {
@@ -180,29 +107,27 @@ export function PlayerEmotePicker({
         render={
           <Button
             type="button"
-            variant="secondary"
-            size="icon-sm"
+            variant={raised ? "raised" : "secondary"}
+            size={raised ? "icon" : "icon-sm"}
             className={className}
             aria-label={m.open_emotes()}
           />
         }
       >
-        <span className="font-emoji text-base/none" aria-hidden>
-          🙂
-        </span>
+        <HugeiconsIcon icon={SmileIcon} strokeWidth={2} aria-hidden="true" />
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="w-auto">
-        <div className="grid grid-cols-4 gap-1">
+      <PopoverContent align="end" sideOffset={8} className="w-auto" data-emote-picker="">
+        <div className="grid grid-cols-6 max-[17rem]:grid-cols-4">
           {PLAYER_EMOTES.map((emoji) => (
             <Button
               key={emoji}
               type="button"
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               aria-label={m.send_emote({ emoji })}
               onClick={() => handleSendEmote(emoji)}
             >
-              <span className="font-emoji text-lg/none" aria-hidden>
+              <span className="font-emoji text-2xl/none" aria-hidden>
                 {emoji}
               </span>
             </Button>

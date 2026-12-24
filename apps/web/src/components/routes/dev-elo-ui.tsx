@@ -1,7 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
+import { PlayerProfilePage } from "./player-profile-page";
 import { LeaderboardPage } from "./leaderboard-page";
-import { leaderboardMetricSchema, type LeaderboardPlayer } from "@compositions/protocol/http";
+import {
+  leaderboardMetricSchema,
+  type LeaderboardPlayer,
+  type PlayerGameHistory,
+  type PlayerProfile,
+} from "@compositions/protocol/http";
 
 const viewerId = "00000000-0000-4000-8000-000000000004";
 
@@ -61,14 +67,90 @@ function previewQueryClient(state?: "empty" | "placement") {
       });
     }
   }
+
+  for (const mode of ["all", "full", "quick"] as const) {
+    const games =
+      state === "empty"
+        ? []
+        : recentGames.filter((game) => mode === "all" || game.gameMode === mode);
+    client.setQueryData(["player-game-history", viewerId, mode, 1], {
+      games,
+      page: 1,
+      pageSize: 10,
+      totalItems: games.length,
+      totalPages: games.length ? 1 : 0,
+    } satisfies PlayerGameHistory);
+  }
   return client;
 }
 
-export function DevEloUi({ state }: { state?: "empty" | "placement" }) {
+const recentGames: PlayerGameHistory["games"] = [true, false, false, true].map((won, index) => ({
+  id: "00000000-0000-4000-8000-00000000001" + String(index),
+  gameMode: index % 2 === 0 ? "full" : "quick",
+  status: index === 2 ? "forfeit" : "completed",
+  ranked: index % 2 === 0,
+  completedAt: new Date(Date.UTC(2026, 8, 24 - index, 15, 32)).toISOString(),
+  placement: won ? 1 : 3,
+  playerCount: 4,
+  won,
+  forfeited: index === 2,
+  totalPoints: 42 + index * 32,
+  roundsPlayed: index % 2 === 0 ? 4 : 1,
+  roundsWon: Number(won),
+  playtimeSeconds: index % 2 === 0 ? 3082 : 826,
+}));
+function previewProfile(empty: boolean): PlayerProfile {
+  function statistics(factor: number) {
+    const count = empty ? 0 : factor;
+    return {
+      gamesPlayed: 8 * count,
+      gamesWon: 3 * count,
+      totalPlacement: 14 * count,
+      totalPlaytimeSeconds: 5430 * count,
+      roundsPlayed: 22 * count,
+      roundsWon: 9 * count,
+      compositionsCreated: 41 * count,
+      setsCreated: 17 * count,
+      runsCreated: 24 * count,
+      pointsInflicted: 230 * count,
+      penaltyPoints: 98 * count,
+      currentGameWinStreak: count,
+      longestGameWinStreak: 2 * count,
+      currentRoundWinStreak: count,
+      longestRoundWinStreak: 2 * count,
+    };
+  }
+  return {
+    id: viewerId,
+    name: "Casey Taylor",
+    imageUrl: "",
+    rankedFull: statistics(3),
+    quick: statistics(1),
+  };
+}
+export function DevEloUi({
+  state,
+  view,
+}: {
+  state?: "empty" | "placement";
+  view?: "profile" | "elo";
+}) {
   const [client] = useState(() => previewQueryClient(state));
   return (
     <QueryClientProvider client={client}>
-      <LeaderboardPage playerId={viewerId} />
+      {view === "profile" ? (
+        <PlayerProfilePage
+          profile={previewProfile(state === "empty")}
+          initialHistory={client.getQueryData<PlayerGameHistory>([
+            "player-game-history",
+            viewerId,
+            "all",
+            1,
+          ])!}
+        />
+      ) : (
+        <LeaderboardPage playerId={viewerId} />
+      )}
     </QueryClientProvider>
   );
 }

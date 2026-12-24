@@ -1,288 +1,196 @@
-import * as React from "react";
-import * as RechartsPrimitive from "recharts";
-import type { TooltipValueType } from "recharts";
+import { useMemo, useState, type CSSProperties, type PointerEvent } from "react";
 
-import { cn } from "cn";
-
-const INITIAL_DIMENSION = { width: 320, height: 200 } as const;
-type TooltipNameType = number | string;
-
-export type ChartConfig = Record<
-  string,
-  {
-    label?: React.ReactNode;
-    icon?: React.ComponentType;
-    color?: string;
-  }
->;
-
-type ChartContextProps = {
-  config: ChartConfig;
+type Series = { label: string; color: string; values: number[] };
+type ChartProps = {
+  title: string;
+  mode: "line" | "stack" | "area";
+  labels: { short: string; full: string }[];
+  series: Series[];
 };
+const width = 720;
+const height = 180;
+const tickCount = 4;
 
-const ChartContext = React.createContext<ChartContextProps | null>(null);
-
-function useChart() {
-  const context = React.useContext(ChartContext);
-
-  if (!context) {
-    throw new Error("useChart must be used within a <ChartContainer />");
+// One path per series even when a whole year is visible. Counts are integers
+// and stacked columns share an axis based on their sum.
+export function chartCeiling(series: Series[], stacked: boolean) {
+  let maximum = 0;
+  for (let i = 0; i < (series[0]?.values.length ?? 0); i++) {
+    let high = 0;
+    for (const { values } of series)
+      high = stacked ? high + values[i]! : Math.max(high, values[i]!);
+    maximum = Math.max(high, maximum);
   }
-
-  return context;
+  const step = Math.max(1, maximum / tickCount);
+  const magnitude = 10 ** Math.floor(Math.log10(step));
+  return Math.ceil(step / magnitude) * magnitude * tickCount;
 }
 
-function ChartContainer({
-  className,
-  children,
-  config,
-  initialDimension = INITIAL_DIMENSION,
-  ...props
-}: React.ComponentProps<"div"> & {
-  config: ChartConfig;
-  children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>["children"];
-  initialDimension?: {
-    width: number;
-    height: number;
-  };
-}) {
-  return (
-    <ChartContext.Provider value={{ config }}>
-      <div
-        data-slot="chart"
-        className={cn(
-          "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
-          className,
+function plot(series: Series[], length: number, mode: ChartProps["mode"], ceiling: number) {
+  const scale = height / ceiling;
+  const slot = width / length;
+  const totals = Array.from({ length }, () => 0);
+  return series.map(({ values, color, label }) => {
+    if (mode === "stack") {
+      const columns = values
+        .map((value, i) => {
+          if (!value) return "";
+          const y = height - totals[i]! * scale;
+          totals[i] = totals[i]! + value;
+          return `M${(i + 0.11) * slot} ${y}v${-value * scale}h${slot * 0.78}V${y}Z`;
+        })
+        .join("");
+      return <path key={label} d={columns} fill={color} />;
+    }
+    const line = values
+      .map((value, i) => `${i === 0 ? "M" : "L"}${(i + 0.5) * slot} ${height - value * scale}`)
+      .join("");
+    return (
+      <g key={label}>
+        {mode === "area" && (
+          <path d={`${line}V${height}H${slot * 0.5}Z`} fill={color} fillOpacity={0.15} />
         )}
-        {...props}
-      >
-        <RechartsPrimitive.ResponsiveContainer initialDimension={initialDimension}>
-          {children}
-        </RechartsPrimitive.ResponsiveContainer>
-      </div>
-    </ChartContext.Provider>
-  );
+        {length === 1 ? (
+          <circle cx={width / 2} cy={height - values[0]! * scale} r="5" fill={color} />
+        ) : (
+          <path
+            d={line}
+            fill="none"
+            stroke={color}
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
+      </g>
+    );
+  });
 }
 
-const ChartTooltip = RechartsPrimitive.Tooltip;
-
-function ChartTooltipContent({
-  active,
-  payload,
-  className,
-  indicator = "dot",
-  hideLabel = false,
-  hideIndicator = false,
-  label,
-  labelFormatter,
-  labelClassName,
-  formatter,
-  color,
-  nameKey,
-  labelKey,
-}: React.ComponentProps<typeof RechartsPrimitive.Tooltip> &
-  React.ComponentProps<"div"> & {
-    hideLabel?: boolean;
-    hideIndicator?: boolean;
-    indicator?: "line" | "dot" | "dashed";
-    nameKey?: string;
-    labelKey?: string;
-  } & Omit<
-    RechartsPrimitive.DefaultTooltipContentProps<TooltipValueType, TooltipNameType>,
-    "accessibilityLayer"
-  >) {
-  const { config } = useChart();
-
-  const tooltipLabel = React.useMemo(() => {
-    if (hideLabel || !payload?.length) {
-      return null;
-    }
-
-    const [item] = payload;
-    const key = String(labelKey ?? item?.dataKey ?? item?.name ?? "value");
-    const itemConfig = getPayloadConfigFromPayload(config, item, key);
-    const value =
-      !labelKey && typeof label === "string" ? (config[label]?.label ?? label) : itemConfig?.label;
-
-    if (labelFormatter) {
-      return (
-        <div className={cn("font-medium", labelClassName)}>{labelFormatter(value, payload)}</div>
-      );
-    }
-
-    if (!value) {
-      return null;
-    }
-
-    return <div className={cn("font-medium", labelClassName)}>{value}</div>;
-  }, [label, labelFormatter, payload, hideLabel, labelClassName, config, labelKey]);
-
-  if (!active || !payload?.length) {
-    return null;
-  }
-
-  const nestLabel = payload.length === 1 && indicator !== "dot";
-
-  return (
-    <div
-      className={cn(
-        "grid min-w-32 items-start gap-1.5 rounded-xl bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-lg ring-1 ring-foreground/5",
-        className,
-      )}
-    >
-      {!nestLabel ? tooltipLabel : null}
-      <div className="grid gap-1.5">
-        {payload
-          .filter((item) => item.type !== "none")
-          .map((item, index) => {
-            const key = String(nameKey ?? item.name ?? item.dataKey ?? "value");
-            const itemConfig = getPayloadConfigFromPayload(config, item, key);
-            const indicatorColor = color ?? item.payload?.fill ?? item.color;
-
-            return (
-              <div
-                key={index}
-                className={cn(
-                  "flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5 [&>svg]:text-muted-foreground",
-                  indicator === "dot" && "items-center",
-                )}
-              >
-                {formatter && item?.value !== undefined && item.name ? (
-                  formatter(item.value, item.name, item, index, item.payload)
-                ) : (
-                  <>
-                    {itemConfig?.icon ? (
-                      <itemConfig.icon />
-                    ) : (
-                      !hideIndicator && (
-                        <div
-                          className={cn(
-                            "shrink-0 rounded-[2px] border-(--color-border) bg-(--color-bg)",
-                            {
-                              "h-2.5 w-2.5": indicator === "dot",
-                              "w-1": indicator === "line",
-                              "w-0 border-[1.5px] border-dashed bg-transparent":
-                                indicator === "dashed",
-                              "my-0.5": nestLabel && indicator === "dashed",
-                            },
-                          )}
-                          style={
-                            {
-                              "--color-bg": indicatorColor,
-                              "--color-border": indicatorColor,
-                            } as React.CSSProperties
-                          }
-                        />
-                      )
-                    )}
-                    <div
-                      className={cn(
-                        "flex flex-1 justify-between leading-none",
-                        nestLabel ? "items-end" : "items-center",
-                      )}
-                    >
-                      <div className="grid gap-1.5">
-                        {nestLabel ? tooltipLabel : null}
-                        <span className="text-muted-foreground">
-                          {itemConfig?.label ?? item.name}
-                        </span>
-                      </div>
-                      {item.value != null && (
-                        <span className="font-mono font-medium text-foreground tabular-nums">
-                          {typeof item.value === "number"
-                            ? item.value.toLocaleString()
-                            : String(item.value)}
-                        </span>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            );
-          })}
+export function Chart({ title, mode, labels, series }: ChartProps) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const [focus, setFocus] = useState(false);
+  const length = labels.length;
+  // Scrubbing a chart changes the cursor and readout, never the annual paths.
+  const { ceiling, paths } = useMemo(() => {
+    const ceiling = chartCeiling(series, mode === "stack");
+    return { ceiling, paths: length ? plot(series, length, mode, ceiling) : null };
+  }, [series, mode, length]);
+  if (!length)
+    return (
+      <div data-slot="chart" className="grid h-48 place-content-center">
+        —
       </div>
-    </div>
+    );
+  const index = Math.max(0, Math.min(length - 1, picked ?? length - 1));
+  const position = (i: number) => (100 * (i + 0.5)) / length + "%";
+  const value = [labels[index]!.full, ...series.map((s) => s.label + " " + s.values[index])].join(
+    ", ",
   );
-}
-
-const ChartLegend = RechartsPrimitive.Legend;
-
-function ChartLegendContent({
-  className,
-  hideIcon = false,
-  payload,
-  verticalAlign = "bottom",
-  nameKey,
-}: React.ComponentProps<"div"> & {
-  hideIcon?: boolean;
-  nameKey?: string;
-} & RechartsPrimitive.DefaultLegendContentProps) {
-  const { config } = useChart();
-
-  if (!payload?.length) {
-    return null;
+  function point(e: PointerEvent<HTMLInputElement>) {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setPicked(
+      Math.max(
+        0,
+        Math.min(length - 1, Math.floor(((e.clientX - rect.left) / rect.width) * length)),
+      ),
+    );
   }
-
+  const ticks = Array.from(new Set([0, Math.floor((length - 1) / 2), length - 1]));
   return (
-    <div
-      className={cn(
-        "flex items-center justify-center gap-4",
-        verticalAlign === "top" ? "pb-3" : "pt-3",
-        className,
-      )}
-    >
-      {payload
-        .filter((item) => item.type !== "none")
-        .map((item, index) => {
-          const key = String(nameKey ?? item.dataKey ?? "value");
-          const itemConfig = getPayloadConfigFromPayload(config, item, key);
-
-          return (
+    <div data-slot="chart" className="text-xs font-medium tabular-nums">
+      <div className="relative mt-3 mr-1 mb-9 h-44 ml-10">
+        {Array.from({ length: tickCount + 1 }, (_, i) => (
+          <div
+            key={i}
+            style={{ "--grid-y": (100 * i) / tickCount + "%" } as CSSProperties}
+            className="absolute bottom-(--grid-y) inset-x-0 border-t border-border/70"
+          >
+            <span className="absolute right-full -translate-y-1/2 pr-2 text-muted-foreground">
+              {(ceiling * i) / tickCount}
+            </span>
+          </div>
+        ))}
+        <svg
+          className="absolute size-full overflow-visible"
+          viewBox={`0 0 ${width} ${height}`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          {paths}
+        </svg>
+        {ticks.map((i) => (
+          <span
+            key={i}
+            className={`absolute top-full left-(--tick) mt-2 whitespace-nowrap text-muted-foreground ${length < 4 || (i !== 0 && i !== length - 1) ? "-translate-x-1/2" : i === 0 ? "" : "-translate-x-full"}`}
+            style={{ "--tick": position(i) } as CSSProperties}
+          >
+            {labels[i]!.short}
+          </span>
+        ))}
+        <input
+          type="range"
+          min={0}
+          max={length - 1}
+          step={1}
+          value={index}
+          aria-label={title}
+          aria-valuetext={value}
+          className="peer absolute inset-0 size-full cursor-crosshair touch-pan-y opacity-0"
+          onChange={(event) => setPicked(event.currentTarget.valueAsNumber)}
+          onPointerMove={point}
+          onPointerDown={point}
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") setPicked(null);
+          }}
+          onFocus={(event) => setFocus(event.currentTarget.matches(":focus-visible"))}
+          onBlur={() => {
+            setFocus(false);
+            setPicked(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") event.currentTarget.blur();
+          }}
+        />
+        <div className="pointer-events-none absolute -inset-1 rounded-lg peer-focus-visible:ring-2 peer-focus-visible:ring-ring" />
+        {picked !== null || focus ? (
+          <>
             <div
-              key={index}
-              className={cn(
-                "flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:text-muted-foreground",
-              )}
+              className="pointer-events-none absolute inset-y-0 left-(--tick) border-l border-dashed border-foreground/60"
+              style={{ "--tick": position(index) } as CSSProperties}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1 data-[side=right]:right-0 data-[side=left]:left-0 z-10 max-w-full rounded-xl border border-border bg-popover px-3 py-2 text-popover-foreground shadow-sm"
+              data-side={index < length / 2 ? "right" : "left"}
             >
-              {itemConfig?.icon && !hideIcon ? (
-                <itemConfig.icon />
-              ) : (
-                <div
-                  className="size-2 shrink-0 rounded-xs bg-(--legend-color)"
-                  style={{ "--legend-color": item.color } as React.CSSProperties}
-                />
-              )}
-              {itemConfig?.label}
+              <strong>{labels[index]!.full}</strong>
+              {series.map((s) => (
+                <div key={s.label} className="mt-1 flex items-center gap-1.5">
+                  <span
+                    className="size-2 shrink-0 rounded-full bg-(--series)"
+                    style={{ "--series": s.color } as CSSProperties}
+                  />
+                  {s.label}
+                  <strong className="ml-auto pl-2">{s.values[index]}</strong>
+                </div>
+              ))}
             </div>
-          );
-        })}
+          </>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5">
+        {series.map((s) => (
+          <span key={s.label} className="inline-flex items-center gap-1.5">
+            <span
+              className="size-2.5 rounded-xs bg-(--series)"
+              style={{ "--series": s.color } as CSSProperties}
+            />
+            {s.label}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
-
-function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key: string) {
-  if (typeof payload !== "object" || payload === null) {
-    return undefined;
-  }
-
-  const payloadPayload =
-    "payload" in payload && typeof payload.payload === "object" && payload.payload !== null
-      ? payload.payload
-      : undefined;
-
-  let configLabelKey: string = key;
-
-  if (key in payload && typeof payload[key as keyof typeof payload] === "string") {
-    configLabelKey = payload[key as keyof typeof payload] as string;
-  } else if (
-    payloadPayload &&
-    key in payloadPayload &&
-    typeof payloadPayload[key as keyof typeof payloadPayload] === "string"
-  ) {
-    configLabelKey = payloadPayload[key as keyof typeof payloadPayload] as string;
-  }
-
-  return configLabelKey in config ? config[configLabelKey] : config[key];
-}
-
-export { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent };

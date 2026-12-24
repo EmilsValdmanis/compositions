@@ -1,3 +1,4 @@
+import { anonymous } from "better-auth/plugins/anonymous";
 import { betterAuth } from "better-auth/minimal";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { schema, type Database } from "@compositions/db";
@@ -23,6 +24,13 @@ export function createAuth(db: Database, config: AuthConfig) {
     logger: { disabled: true },
     trustedOrigins: [config.FRONTEND_URL],
     database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
+    plugins: [
+      anonymous({
+        // A quick game can still refer to the guest after the session ends.
+        disableDeleteAnonymousUser: true,
+        generateName: (ctx) => decodeURIComponent(ctx.headers!.get("x-guest-name")!),
+      }),
+    ],
     socialProviders: {
       google: {
         clientId: config.GOOGLE_CLIENT_ID,
@@ -32,8 +40,9 @@ export function createAuth(db: Database, config: AuthConfig) {
     },
     account: { encryptOAuthTokens: true, storeStateStrategy: "database" },
     user: {
-      validateUserInfo({ user }) {
-        if (user.emailVerified !== true) return { error: "email_not_verified" };
+      validateUserInfo({ user, source }) {
+        if (source.method !== "anonymous" && user.emailVerified !== true)
+          return { error: "email_not_verified" };
       },
       additionalFields: {
         isAdmin: { type: "boolean", required: true, defaultValue: false, input: false },

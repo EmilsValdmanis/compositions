@@ -1,147 +1,53 @@
+import type { ReactNode } from "react";
 import { rankLabel, type DisplayCard } from "#/components/game/card";
-import { type ReactNode } from "react";
-import {
-  Clubs02Icon,
-  Diamond01Icon,
-  FavouriteIcon,
-  JokerIcon,
-  SpadesIcon,
-} from "@hugeicons/core-free-icons";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-
 import { cardName } from "#/components/game/game-card-utils";
-import { cn } from "#/lib/utils";
 import { Badge } from "#/components/ui/badge";
+import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 
-const suitIcons = {
-  0: FavouriteIcon,
-  1: Diamond01Icon,
-  2: Clubs02Icon,
-  3: SpadesIcon,
+// One print for the large pip and its corner mark, even on a partially covered card.
+const suitPaths: Record<number, string> = {
+  0: "M32 57C24 48 2 34 2 18C2 1 24 -3 32 12C40 -3 62 1 62 18C62 34 40 48 32 57Z",
+  1: "M32 0L59 32L32 64L5 32Z",
+  2: "M32 1C19 1 14 16 22 25C9 20 1 29 1 39C1 53 19 59 29 46Q28 55 21 62H43Q36 55 35 46C45 59 63 53 63 39C63 29 55 20 42 25C50 16 45 1 32 1Z",
+  3: "M32 1C26 10 2 24 2 38C2 53 20 57 29 45Q28 55 21 62H43Q36 55 35 45C44 57 62 53 62 38C62 24 38 10 32 1Z",
 };
 
-function cardRankLabel(card: DisplayCard) {
-  if (card.isJoker) {
-    return "J";
-  }
-
-  return rankLabel(card.rank) ?? "?";
-}
-
-function cardSuitIcon(card: DisplayCard) {
-  if (card.isJoker) {
-    return JokerIcon;
-  }
-
-  return suitIcons[card.suit as keyof typeof suitIcons] ?? null;
-}
-
-function cardAccentClass(card: DisplayCard) {
-  if (card.isJoker) {
-    return "border-primary/40 bg-card text-primary";
-  }
-
-  if (card.suit === 0 || card.suit === 1) {
-    return "border-border bg-card text-destructive";
-  }
-
-  return "border-border bg-card text-foreground";
-}
-
-type GameCardSize = "hand" | "default" | "compact";
-
-const gameCardSizeClassNames: Record<GameCardSize, string> = {
-  hand: "h-20 w-14 p-1.5 xl:h-32 xl:w-20 xl:p-2.5",
-  default: "h-20 w-14 p-1.5 xl:h-24 xl:w-16 xl:p-2",
-  compact: "h-16 w-11 rounded-lg p-1.5",
-};
-
-const cardCornerTextClassNames: Record<GameCardSize, string> = {
-  hand: "text-xs/none xl:text-lg/none",
-  default: "text-xs/none xl:text-sm/none",
-  compact: "text-card-label/none",
-};
-
-const cardCornerStartInsetClassNames: Record<GameCardSize, string> = {
-  hand: "left-1.5 top-1.5 xl:left-2.5 xl:top-2.5",
-  default: "left-1.5 top-1.5 xl:left-2 xl:top-2",
-  compact: "left-1.5 top-1.5",
-};
-
-const cardCornerEndInsetClassNames: Record<GameCardSize, string> = {
-  hand: "bottom-1.5 right-1.5 xl:bottom-2.5 xl:right-2.5",
-  default: "bottom-1.5 right-1.5 xl:bottom-2 xl:right-2",
-  compact: "bottom-1.5 right-1.5",
-};
-
-const cardCenterSuitClassNames: Record<GameCardSize, string> = {
-  hand: "size-6 xl:size-8",
-  default: "size-6 xl:size-7",
-  compact: "size-4.5",
-};
-
-function OutlinedCardIcon({ icon, className }: { icon: IconSvgElement; className?: string }) {
+function JokerPrint() {
   return (
-    <HugeiconsIcon
-      icon={icon}
-      className={cn("pointer-events-none", className)}
-      strokeWidth={1.5}
-      aria-hidden="true"
-    />
+    <svg viewBox="0 0 128 180" aria-hidden="true">
+      <path
+        d="m29 9 6 13 15 2-11 11 3 15-13-7-13 7 3-15L8 24l15-2z"
+        fill="currentColor"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinejoin="round"
+      />
+      <image href="/tide/joker.svg" x="6" y="41" width="116" height="110.2" />
+    </svg>
   );
 }
 
-function CardCorner({ rank, size, end }: { rank: string; size: GameCardSize; end?: boolean }) {
-  return (
-    <span
-      className={cn(
-        "absolute z-10 font-semibold tracking-tighter",
-        cardCornerTextClassNames[size],
-        end ? cardCornerEndInsetClassNames[size] : cardCornerStartInsetClassNames[size],
-      )}
-    >
-      {rank}
-    </span>
-  );
-}
-
-function JokerCardArt({ size }: { size: GameCardSize }) {
-  return (
-    <span className="pointer-events-none absolute inset-[18%] grid place-items-center">
-      <OutlinedCardIcon icon={JokerIcon} className={cardCenterSuitClassNames[size]} />
-    </span>
-  );
-}
-
-function renderGameCardFace(card: DisplayCard, size: GameCardSize) {
-  const rankLabel = cardRankLabel(card);
-  const suitIcon = cardSuitIcon(card);
-
+function CardPrint({ card }: { card: DisplayCard }) {
+  if (card.isJoker) return <JokerPrint />;
+  const rank = rankLabel(card.rank);
+  const path = suitPaths[card.suit ?? -1];
   return (
     <>
-      <CardCorner rank={rankLabel} size={size} />
-      {card.isJoker ? (
-        <JokerCardArt size={size} />
-      ) : suitIcon && card.rank ? (
-        <OutlinedCardIcon icon={suitIcon} className={cardCenterSuitClassNames[size]} />
-      ) : (
-        <span
-          className={cn(
-            "pointer-events-none text-center font-semibold",
-            cardCornerTextClassNames[size],
-          )}
-        >
-          ?
-        </span>
-      )}
-      <CardCorner rank={rankLabel} size={size} end />
+      <span className="pearl-rank" aria-hidden="true">
+        {rank ?? "?"}
+      </span>
+      {path && rank ? (
+        <svg viewBox="0 0 128 180" aria-hidden="true" fill="currentColor">
+          <path d={path} transform="translate(13 67) scale(.5)" />
+          <g transform="translate(48 65) scale(1.06)">
+            <path d={path} />
+            <path className="pearl-pip" d={path} />
+          </g>
+        </svg>
+      ) : null}
     </>
   );
-}
-
-function renderGameCardBack() {
-  return <span className="absolute inset-1.5 rounded-xl border border-foreground/10 bg-muted" />;
 }
 
 type GameCardDecoration = {
@@ -150,51 +56,9 @@ type GameCardDecoration = {
   highlight?: "new" | "addition" | "joker_reclaim";
 };
 
-function decorationRingClassName(highlight?: GameCardDecoration["highlight"]) {
-  switch (highlight) {
-    case "new":
-      return "border-primary/60 ring-1 ring-primary/60 ring-offset-2 ring-offset-background";
-    case "addition":
-    case "joker_reclaim":
-      return "border-primary/70 ring-2 ring-primary ring-offset-2 ring-offset-background";
-    default:
-      return null;
-  }
-}
-
-function invalidRingClassName(invalid?: boolean) {
-  return invalid
-    ? "border-destructive ring-2 ring-destructive ring-offset-2 ring-offset-background shadow-[0_0_0_1px_hsl(var(--destructive)/0.35)]"
-    : null;
-}
-
-function GameCardDecorationLayer({ decoration }: { decoration?: GameCardDecoration }) {
-  if (!decoration?.label && !decoration?.footer) {
-    return null;
-  }
-
-  return (
-    <>
-      {decoration.label ? (
-        <div className="absolute top-full left-1/2 z-10 mt-0.5 -translate-x-1/2 whitespace-nowrap">
-          {decoration.label}
-        </div>
-      ) : null}
-      {decoration.footer ? (
-        <Badge
-          variant="outline"
-          className="absolute bottom-1 left-1/2 z-10 -translate-x-1/2 translate-y-1/2"
-        >
-          {decoration.footer}
-        </Badge>
-      ) : null}
-    </>
-  );
-}
-
 export type GameCardProps = {
   card: DisplayCard;
-  size?: GameCardSize;
+  size?: "hand" | "default" | "compact" | "pile";
   className?: string;
   faceDown?: boolean;
   decoration?: GameCardDecoration;
@@ -212,24 +76,33 @@ export function gameCardProps({
   const accessibleName = faceDown ? m.face_down_card() : cardName(card);
   return {
     "data-game-card": true,
-    "data-card-rank": card.rank,
-    "data-card-suit": card.suit,
-    "data-card-joker": card.isJoker || undefined,
+    "data-card-size": size,
+    "data-card-rank": faceDown ? undefined : card.rank,
+    "data-card-suit": faceDown ? undefined : card.suit,
+    "data-card-joker": (!faceDown && card.isJoker) || undefined,
+    "data-card-back": faceDown || undefined,
+    "data-highlight": decoration?.highlight,
     title: accessibleName,
     "aria-label": accessibleName,
     "aria-invalid": invalid || undefined,
     className: cn(
-      "relative isolate grid shrink-0 place-items-center rounded-xl border shadow-sm transition duration-150 ease-card select-none",
-      faceDown ? "border-border bg-card" : cardAccentClass(card),
-      gameCardSizeClassNames[size],
+      "pearl-card relative isolate grid shrink-0 place-items-center select-none",
       className,
-      decorationRingClassName(decoration?.highlight),
-      invalidRingClassName(invalid),
     ),
     children: (
       <>
-        {faceDown ? renderGameCardBack() : renderGameCardFace(card, size)}
-        <GameCardDecorationLayer decoration={decoration} />
+        <span className="pearl-paper" aria-hidden="true">
+          {faceDown ? <span className="pearl-waves" /> : <CardPrint card={card} />}
+        </span>
+        {decoration?.label ? <div className="pearl-label">{decoration.label}</div> : null}
+        {decoration?.footer ? (
+          <Badge
+            variant="outline"
+            className="absolute bottom-1 left-1/2 z-10 -translate-x-1/2 translate-y-1/2"
+          >
+            {decoration.footer}
+          </Badge>
+        ) : null}
       </>
     ),
   };

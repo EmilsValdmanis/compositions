@@ -94,6 +94,10 @@ it("serializes frames, keeps seat ownership on reconnect, restores a drawn hand 
   const drawn = await guest.client.next("game_state");
   expect(drawn.game?.hand).toHaveLength(13);
   expect((await guest.client.next("error")).code).toBe("already_drew");
+  expect(await guest.client.next("action_result", (d) => d.action === "draw")).toMatchObject({
+    ok: true,
+    playerId: guest.playerId,
+  });
   const replacement = await open(guest.cookie);
   expect(await replacement.connect(host.sessionId)).toEqual({
     sessionId: guest.sessionId,
@@ -443,10 +447,10 @@ it("keeps an idle API quiet and catches up on maintenance with returning traffic
     expect(heartbeat).not.toHaveBeenCalled();
 
     const { client } = await player("Returning");
-    await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(3));
+    await vi.waitFor(() => expect(remove).toHaveBeenCalledTimes(4));
     await vi.advanceTimersByTimeAsync(25_000);
     expect(heartbeat).toHaveBeenCalledTimes(1);
-    expect(remove).toHaveBeenCalledTimes(3);
+    expect(remove).toHaveBeenCalledTimes(4);
     client.socket.close();
     await client.closed;
   } finally {
@@ -555,4 +559,155 @@ it("releases an accepted handshake if shutdown starts before open", async () => 
   } finally {
     await local.stop(true);
   }
+});
+
+async function guestPlayer(name: string) {
+  const res = await fetch(`http://127.0.0.1:${server.port}/auth/guest`, {
+    method: "POST",
+    headers: { origin: config.FRONTEND_URL, "content-type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+  expect(res.status).toBe(204);
+  const cookie = res.headers
+    .getSetCookie()
+    .find((c) => c.includes("session_token="))!
+    .split(";")[0]!;
+  const client = await open(cookie);
+  const seat = await client.connect();
+  const social = await client.next("social_state");
+  expect(social).toEqual({
+    userId: expect.any(String),
+    friends: [],
+    incomingFriendRequests: [],
+    outgoingFriendRequestUserIds: [],
+    gameInvites: [],
+  });
+  return { client, cookie, ...seat, userId: social.userId! };
+}
+
+it("plays a quick game with a guest and resumes the same rematch after restart", async () => {
+  const host = await player("Lina");
+  const guest = await guestPlayer("Jānis");
+  guest.client.send({ type: "send_friend_request", data: { userId: host.user.id } });
+  expect((await guest.client.next("error")).code).toBe("guest_social");
+  host.client.send({ type: "send_friend_request", data: { userId: guest.userId } });
+  expect((await host.client.next("error")).code).toBe("social_user_not_found");
+  host.client.send({ type: "create_room", data: {} });
+  const { room } = await host.client.next("room_state");
+  guest.client.send({ type: "join_room", data: { roomCode: room.code } });
+  const joined = await host.client.next("room_state", (d) => d.room.players.length === 2);
+  expect(joined.room.players[1]).toMatchObject({ name: "Jānis", isGuest: true });
+  expect(joined.room.players[1]).not.toHaveProperty("userId");
+  host.client.send({ type: "start_game", data: { dealerIndex: 0, gameMode: "full" } });
+  expect((await host.client.next("error")).code).toBe("guest_quick_only");
+  host.client.send({ type: "start_game", data: { dealerIndex: 0, gameMode: "quick" } });
+  await guest.client.next("room_state", (d) => !!d.room.pendingDealChoice);
+  guest.client.send({ type: "choose_dealing", data: { dealType: "round_robin", cutSize: 0 } });
+  const game = await guest.client.next("game_state");
+  expect(game.game?.hand).toHaveLength(12);
+  await host.client.next("game_state");
+  host.client.send({ type: "request_end_game", data: { kind: "mutual_end" } });
+  const proposal = await guest.client.next("room_state", (d) => !!d.room.endProposal);
+  guest.client.send({
+    type: "vote_end_game",
+    data: { proposalId: proposal.room.endProposal!.id, approve: true },
+  });
+  const lobby = await host.client.next("room_state", (d) => !!d.room.rematch);
+  const gameId = lobby.room.rematch!.gameId;
+  host.client.send({ type: "set_rematch", data: { gameId, ready: true }, requestId: "again" });
+  expect(
+    (await host.client.next("action_result", (d) => d.action === "set_rematch")).requestId,
+  ).toBe("again");
+  await guest.client.next("room_state", (d) => d.room.rematch?.readyPlayerIds.length === 1);
+  await server.stop();
+  server = await serve(config, db, report);
+  const first = await open(host.cookie);
+  const second = await open(guest.cookie);
+  await first.connect();
+  const same = await second.connect();
+  expect(same.playerId).toBe(guest.playerId);
+  const restored = await second.next("room_state");
+  expect(restored.room.rematch?.readyPlayerIds).toEqual([host.playerId]);
+  second.send({ type: "set_rematch", data: { gameId, ready: true } });
+  const pending = await first.next("room_state", (d) => !!d.room.pendingDealChoice);
+  expect(pending.room.pendingDealChoice).toMatchObject({
+    chooserPlayerId: host.playerId,
+    dealerIndex: 1,
+  });
+  first.send({ type: "choose_dealing", data: { dealType: "round_robin", cutSize: 0 } });
+  const next = await second.next("game_state");
+  expect(next.room?.code).toBe(room.code);
+  expect(next.room?.gameMode).toBe("quick");
+  expect(next.room?.rematch).toBeUndefined();
+  expect(next.game?.players[0]?.hand).toBeUndefined();
+  expect(next.game?.hand).toHaveLength(12);
+});
+
+it("releases a guest's seat on logout and cleans up old guests without games", async () => {
+  const guest = await guestPlayer("Transient");
+  const regular = await player("Permanent");
+  guest.client.send({ type: "create_room", data: {} });
+  const { room } = await guest.client.next("room_state");
+  regular.client.send({ type: "join_room", data: { roomCode: room.code } });
+  await regular.client.next("room_state", (d) => d.room.players.length === 2);
+  const response = await fetch(`http://127.0.0.1:${server.port}/auth/logout`, {
+    method: "POST",
+    headers: { cookie: guest.cookie, origin: config.FRONTEND_URL },
+  });
+  expect(response.status).toBe(204);
+  const only = await regular.client.next("room_state", (d) => d.room.players.length === 1);
+  expect(only.room.hostPlayerId).toBe(regular.playerId);
+  expect(only.room.gameMode).toBe("full");
+  await db
+    .update(schema.user)
+    .set({ createdAt: new Date(0) })
+    .where(eq(schema.user.id, guest.userId));
+  await server.stop();
+  server = await serve(config, db, report);
+  expect(await db.select().from(schema.user).where(eq(schema.user.id, guest.userId))).toHaveLength(
+    0,
+  );
+});
+
+it("resolves an expired guest in a live game on restore and preserves outcomes", async () => {
+  const host = await player("Lina");
+  const guest = await guestPlayer("Temporary");
+  host.client.send({ type: "create_room", data: {} });
+  const { room } = await host.client.next("room_state");
+  guest.client.send({ type: "join_room", data: { roomCode: room.code } });
+  await host.client.next("room_state", (d) => d.room.players.length === 2);
+  host.client.send({ type: "start_game", data: { dealerIndex: 0, gameMode: "quick" } });
+  await guest.client.next("room_state", (d) => !!d.room.pendingDealChoice);
+  guest.client.send({ type: "choose_dealing", data: { dealType: "round_robin", cutSize: 0 } });
+  await host.client.next("game_state");
+  await server.stop();
+  await db
+    .update(schema.user)
+    .set({ createdAt: new Date(0) })
+    .where(eq(schema.user.id, guest.userId));
+  await db
+    .update(schema.session)
+    .set({ expiresAt: new Date(0) })
+    .where(eq(schema.session.userId, guest.userId));
+  server = await serve(config, db, report);
+  const reconnected = await open(host.cookie);
+  await reconnected.connect();
+  const next = await reconnected.next("room_state");
+  expect(next.room.players.map((p) => p.playerId)).toEqual([host.playerId]);
+  expect(next.room.phase).toBe("lobby");
+  expect(next.room.rematch).toBeUndefined();
+  const results = await db
+    .select()
+    .from(schema.results)
+    .where(eq(schema.results.userId, guest.userId));
+  expect(results).toHaveLength(1);
+  expect(results[0]!.forfeited).toBe(true);
+  // The host still gets an unranked history entry. Neither side gets a rating change.
+  const history = await gameHistory(db, host.user.id, "all", { page: 1, pageSize: 5 });
+  expect(history?.games).toMatchObject([{ gameMode: "quick", ranked: false, won: true }]);
+  const changes = await db
+    .select()
+    .from(schema.ratingChanges)
+    .where(eq(schema.ratingChanges.gameId, results[0]!.gameId));
+  expect(changes).toEqual([]);
 });

@@ -84,6 +84,7 @@ export class Sockets {
     const { user, session } = current;
     const peer: Peer = {
       userId: user.id,
+      isGuest: user.isAnonymous || undefined,
       name: user.name.trim() || user.email || user.id,
       imageUrl: user.image ?? "",
       send: (text) => {

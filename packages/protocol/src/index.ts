@@ -48,6 +48,7 @@ const acknowledged = {
   play_and_discard: play.extend(discard.shape),
   discard,
   forfeit_game: empty,
+  set_rematch: z.object({ gameId: z.uuid(), ready: z.boolean() }),
   request_end_game: z.object({ kind: z.literal("mutual_end") }),
   vote_end_game: z.object({ proposalId: z.string(), approve: z.boolean() }),
   report_issue: z.object({ description: z.string(), requestAbort: z.boolean() }),

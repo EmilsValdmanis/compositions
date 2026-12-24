@@ -27,7 +27,7 @@ export async function playerProfile(db: Database, id: string) {
     })
     .from(user)
     .leftJoin(careers, eq(user.id, careers.userId))
-    .where(eq(user.id, id));
+    .where(and(eq(user.id, id), eq(user.isAnonymous, false)));
   const profile = rows[0];
   if (!profile) return null;
   // Strip private and unused fields before returning the public profile.
@@ -51,7 +51,7 @@ export async function gameHistory(db: Database, id: string, mode: GameHistoryFil
       .from(user)
       .leftJoin(results, eq(user.id, results.userId))
       .leftJoin(games, and(eq(results.gameId, games.id), filter))
-      .where(eq(user.id, id))
+      .where(and(eq(user.id, id), eq(user.isAnonymous, false)))
       .groupBy(user.id),
     db
       .select({

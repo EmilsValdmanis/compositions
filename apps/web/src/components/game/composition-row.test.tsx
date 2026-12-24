@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { DndContext } from "@dnd-kit/core";
 import { cleanup, render } from "@testing-library/react";
 import { type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "bun:test";
@@ -37,7 +36,7 @@ afterEach(cleanup);
 describe("CompositionRow placement motion", () => {
   it("does not layout-animate settled cards past a newly placed end card", () => {
     const view = render(
-      <DndContext>
+      <>
         <CompositionRow
           composition={{
             type: "run",
@@ -60,7 +59,7 @@ describe("CompositionRow placement motion", () => {
           }}
           players={[]}
         />
-      </DndContext>,
+      </>,
     );
 
     const settledTwo = view.container.querySelector<HTMLElement>(
@@ -71,9 +70,9 @@ describe("CompositionRow placement motion", () => {
     expect(settledTwo?.getAttribute("data-motion-layout")).toBeNull();
   });
 
-  it("leaves interactive card movement entirely to dnd-kit", () => {
+  it("leaves interactive card movement to the drag controller", () => {
     const view = render(
-      <DndContext>
+      <>
         <CompositionRow
           composition={{
             type: "run",
@@ -96,7 +95,7 @@ describe("CompositionRow placement motion", () => {
           }}
           players={[]}
         />
-      </DndContext>,
+      </>,
     );
 
     const actingPlayersCard = view.container.querySelector<HTMLElement>(
@@ -108,7 +107,7 @@ describe("CompositionRow placement motion", () => {
 
   it("keeps explanatory placement motion for viewing players", () => {
     const view = render(
-      <DndContext>
+      <>
         <CompositionRow
           composition={{
             type: "run",
@@ -133,7 +132,7 @@ describe("CompositionRow placement motion", () => {
           stagedEntriesInteractive={false}
           animateStagedEntries
         />
-      </DndContext>,
+      </>,
     );
 
     const viewingPlayersCard = view.container.querySelector<HTMLElement>(

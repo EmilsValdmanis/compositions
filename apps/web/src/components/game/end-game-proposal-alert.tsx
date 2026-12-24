@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Agreement01Icon, Bug01Icon } from "@hugeicons/core-free-icons";
+import Agreement01Icon from "@hugeicons/core-free-icons/Agreement01Icon";
+import Bug01Icon from "@hugeicons/core-free-icons/Bug01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useGameWebSocket } from "#/components/game-websocket-provider";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
@@ -50,22 +51,26 @@ export function EndGameProposalAlert() {
   }
 
   return (
-    <Alert>
+    <Alert data-end-proposal="">
       <HugeiconsIcon icon={isTechnicalAbort ? Bug01Icon : Agreement01Icon} />
       <AlertTitle>
         {isTechnicalAbort ? m.technical_abort_requested() : m.end_by_agreement()}
       </AlertTitle>
       <AlertDescription className="min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
+        <div className="proposal-body">
+          <div className="min-w-0 flex-1">
             <P className="wrap-anywhere">
               {proposer?.name ?? m.a_player()}{" "}
               {isTechnicalAbort ? m.reported_game_problem() : m.would_end_without_winner()}.
             </P>
-            {proposal.description ? <P className="truncate">“{proposal.description}”</P> : null}
+            {proposal.description ? (
+              <P className="truncate" title={proposal.description}>
+                “{proposal.description}”
+              </P>
+            ) : null}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">
+          <div className="proposal-votes">
+            <Badge variant="secondary">
               <AnimatedNumber value={proposal.agreedPlayerIds.length} />/
               <AnimatedNumber value={proposal.eligiblePlayerIds.length} /> {m.agreed()}
             </Badge>
@@ -76,7 +81,7 @@ export function EndGameProposalAlert() {
                 <Button
                   type="button"
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   disabled={isVoting}
                   onClick={() => vote(false)}
                 >

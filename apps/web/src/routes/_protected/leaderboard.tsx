@@ -11,7 +11,7 @@ export const Route = createFileRoute("/_protected/leaderboard")({
       leaderboardInfiniteOptions(
         context.session.user.id,
         DEFAULT_LEADERBOARD_METRIC,
-        DEFAULT_LEADERBOARD_SCOPE,
+        context.session.user.isGuest ? "global" : DEFAULT_LEADERBOARD_SCOPE,
       ),
     );
   },
@@ -23,5 +23,5 @@ export const Route = createFileRoute("/_protected/leaderboard")({
 
 function LeaderboardRoute() {
   const { session } = Route.useRouteContext();
-  return <LeaderboardPage playerId={session.user.id} />;
+  return <LeaderboardPage playerId={session.user.id} isGuest={session.user.isGuest} />;
 }

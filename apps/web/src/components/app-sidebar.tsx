@@ -1,10 +1,7 @@
-import {
-  CodeXmlIcon,
-  Home01Icon,
-  JokerIcon,
-  RankingIcon,
-  ShieldUserIcon,
-} from "@hugeicons/core-free-icons";
+import CodeXmlIcon from "@hugeicons/core-free-icons/CodeXmlIcon";
+import Home01Icon from "@hugeicons/core-free-icons/Home01Icon";
+import RankingIcon from "@hugeicons/core-free-icons/RankingIcon";
+import ShieldUserIcon from "@hugeicons/core-free-icons/ShieldUserIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link, getRouteApi } from "@tanstack/react-router";
 import { useGameWebSocket } from "#/components/game-websocket-provider";
@@ -55,16 +52,12 @@ export function AppSidebar() {
   }
 
   return (
-    <Sidebar side="left" variant="floating" collapsible="icon">
+    <Sidebar side="left" variant="floating" collapsible="icon" className="absolute h-full">
       <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton className="pointer-events-none">
-              <HugeiconsIcon icon={JokerIcon} className="text-primary" />
-              <span className="font-heading font-semibold">{m.app_name()}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        <div className="sidebar-mark">
+          <img src="/tide/joker.svg" alt="" width="40" height="40" />
+          <span>{m.app_name()}</span>
+        </div>
       </SidebarHeader>
 
       <SidebarContent className="overflow-hidden">
@@ -142,31 +135,29 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-        {session ? (
-          <>
-            <SidebarFriendsList
-              friends={state.social.friends}
-              isLoading={state.connectionStatus !== "connected" || state.social.userId === ""}
-              canInvite={canInvite}
-              canSpectate={!state.room || state.isSpectating}
-              unavailableUserIds={unavailableUserIds}
-              onInvite={sendGameInvite}
-              onSpectate={spectateGame}
-              onUnfriend={removeFriend}
-            />
-          </>
+        {session && !session.user.isGuest ? (
+          <SidebarFriendsList
+            friends={state.social.friends}
+            isLoading={state.connectionStatus !== "connected" || state.social.userId === ""}
+            canInvite={canInvite}
+            canSpectate={!state.room || state.isSpectating}
+            unavailableUserIds={unavailableUserIds}
+            onInvite={sendGameInvite}
+            onSpectate={spectateGame}
+            onUnfriend={removeFriend}
+          />
         ) : null}
       </SidebarContent>
 
-      <SidebarFooter>
-        <SidebarMenu>
-          {session ? (
+      {session ? (
+        <SidebarFooter>
+          <SidebarMenu>
             <SidebarMenuItem>
               <UserDropdown presentation="sidebar" />
             </SidebarMenuItem>
-          ) : null}
-        </SidebarMenu>
-      </SidebarFooter>
+          </SidebarMenu>
+        </SidebarFooter>
+      ) : null}
     </Sidebar>
   );
 }

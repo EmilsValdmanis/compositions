@@ -1,7 +1,6 @@
 import { DISCARD_DROP_ID } from "#/components/game/board-drop-targets";
-import { type ReactNode } from "react";
-import { useDroppable } from "@dnd-kit/core";
-import { cn } from "#/lib/utils";
+import { use, type ReactNode } from "react";
+import { BoardDrag } from "./board-dnd";
 
 export function DiscardDropZone({
   disabled,
@@ -10,15 +9,13 @@ export function DiscardDropZone({
   disabled: boolean;
   children: ReactNode;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: DISCARD_DROP_ID, disabled });
-
+  const id = disabled ? undefined : DISCARD_DROP_ID;
+  const isOver = use(BoardDrag)?.over === DISCARD_DROP_ID;
   return (
     <div
-      ref={setNodeRef}
-      className={cn(
-        "h-full min-w-0 rounded-2xl transition-all",
-        isOver && !disabled ? "bg-primary/10 ring-2 ring-primary/70" : "ring-0",
-      )}
+      data-drop-id={id}
+      className="discard-target"
+      data-over={(isOver && !disabled) || undefined}
     >
       {children}
     </div>

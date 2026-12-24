@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import "#/test/popovers";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { type GameSnapshot, type PlayerSnapshot, type RoomSnapshot } from "@compositions/protocol";
@@ -363,5 +364,59 @@ describe("GameResultsView score reveal", () => {
     expect(
       view.container.querySelector<HTMLElement>('[data-flying="true"]')?.dataset.scorePhase,
     ).toBe("adjusted");
+  });
+
+  it("keeps the previous scores available on a phone while the next deal is prepared", async () => {
+    const media = window.matchMedia;
+    window.matchMedia = (query) => ({
+      media: query,
+      matches: query === "(width < 48rem)",
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    try {
+      const onChooseDealing = vi.fn();
+      const props = {
+        room,
+        game,
+        players,
+        playerId: "flying",
+        onChooseDealing,
+        onSendEmote: vi.fn(),
+      };
+      const dealChoice = {
+        pendingDealChoice: { dealerIndex: 0, chooserIndex: 1, chooserPlayerId: "flying" },
+        dealChooserName: "Blair",
+        isDealChooser: true,
+      };
+      const view = render(<GameResultsView {...props} dealChoice={dealChoice} />);
+      expect(view.queryByRole("table")).toBeNull();
+      fireEvent.input(view.getByLabelText("Cut size"), { target: { value: "5" } });
+      fireEvent.click(view.getByRole("button", { name: "Results" }));
+      await act(async () => vi.advanceTimersByTime(270));
+      expect(view.getByRole("table")).toBeTruthy();
+      fireEvent.click(view.getByRole("button", { name: "Close" }));
+      await act(async () => vi.advanceTimersByTime(270));
+      fireEvent.click(view.getByRole("button", { name: /Continue/ }));
+      fireEvent.click(view.getByRole("button", { name: "Start round" }));
+      expect(onChooseDealing).toHaveBeenCalledWith({ dealType: "round_robin", cutSize: 5 });
+      view.rerender(
+        <GameResultsView
+          {...props}
+          playerId="winner"
+          dealChoice={{ ...dealChoice, isDealChooser: false }}
+        />,
+      );
+      expect(view.queryByLabelText("Cut size")).toBeNull();
+      expect(view.getByText(/Waiting for Blair/).textContent).toContain("Dealer: Avery");
+      expect(view.getByRole("table")).toBeTruthy();
+    } finally {
+      if (media) window.matchMedia = media;
+      else Reflect.deleteProperty(window, "matchMedia");
+    }
   });
 });

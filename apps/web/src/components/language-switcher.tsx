@@ -1,4 +1,4 @@
-import { Globe02Icon } from "@hugeicons/core-free-icons";
+import Globe02Icon from "@hugeicons/core-free-icons/Globe02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "#/components/ui/button";
 import {
@@ -61,7 +61,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
         render={
           <Button
             type="button"
-            variant="ghost"
+            variant="raised"
             size="icon"
             className={className}
             aria-label={m.language()}

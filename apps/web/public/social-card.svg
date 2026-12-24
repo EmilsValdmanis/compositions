@@ -1,64 +1,119 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title description">
   <title id="title">Compositions</title>
   <desc id="description">Compositions logo above a five-card run completed by a joker.</desc>
-
   <defs>
-    <filter id="surface-glow" x="-12%" y="-24%" width="124%" height="148%">
-      <feDropShadow dx="0" dy="0" stdDeviation="45" flood-color="#00598A" flood-opacity=".42"/>
-    </filter>
-    <filter id="card-shadow" x="-25%" y="-20%" width="150%" height="155%">
-      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity=".28"/>
-    </filter>
-    <path id="heart" d="M10.4107 19.9677C7.58942 17.858 2 13.0348 2 8.69444C2 5.82563 4.10526 3.5 7 3.5C8.5 3.5 10 4 12 6C14 4 15.5 3.5 17 3.5C19.8947 3.5 22 5.82563 22 8.69444C22 13.0348 16.4106 17.858 13.5893 19.9677C12.6399 20.6776 11.3601 20.6776 10.4107 19.9677Z"/>
-    <g id="joker-mark" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M4 7C5.10457 7 6 6.10457 6 5C6 3.89543 5.10457 3 4 3C2.89543 3 2 3.89543 2 5C2 6.10457 2.89543 7 4 7Z"/>
-      <path d="M20 9C21.1046 9 22 8.10457 22 7C22 5.89543 21.1046 5 20 5C18.8954 5 18 5.89543 18 7C18 8.10457 18.8954 9 20 9Z"/>
-      <path d="M4.96694 17C1.44331 11.5 8.98977 11 4.95922 7M6.37859 5C7.48264 5 9.99986 6 9.99986 8"/>
-      <path d="M5 17C10.2172 18.4523 13.3284 18.2088 19 17M4 20C9.96256 21.4523 13.5182 21.2088 20 20"/>
-      <path d="M18.0289 6.04492C15.664 6.47929 10.2102 9.78535 11.0499 17.2385M18.2511 8.0892C17.0361 8.66181 15.1252 9.88778 17.5983 12.9129C18.3787 13.8676 19.2858 15.88 18.951 16.8691"/>
+    <path id="wordmark" d="M5 8h23v9h-23zM0 17h8v9h-8zM0 26h8v9h-8zM0 35h8v9h-8zM0 44h8v9h-8zM0 53h8v9h-8zM5 62h23v9h-23zM41 8h18v9h-18zM36 17h8v9h-8zM56 17h8v9h-8zM36 26h8v9h-8zM56 26h8v9h-8zM36 35h8v9h-8zM56 35h8v9h-8zM36 44h8v9h-8zM56 44h8v9h-8zM36 53h8v9h-8zM56 53h8v9h-8zM41 62h18v9h-18zM72 8h8v9h-8zM92 8h8v9h-8zM72 17h13v9h-13zM87 17h13v9h-13zM72 26h8v9h-8zM82 26h8v9h-8zM92 26h8v9h-8zM72 35h8v9h-8zM82 35h8v9h-8zM92 35h8v9h-8zM72 44h8v9h-8zM92 44h8v9h-8zM72 53h8v9h-8zM92 53h8v9h-8zM72 62h8v9h-8zM92 62h8v9h-8zM108 8h23v9h-23zM108 17h8v9h-8zM128 17h8v9h-8zM108 26h8v9h-8zM128 26h8v9h-8zM108 35h23v9h-23zM108 44h8v9h-8zM108 53h8v9h-8zM108 62h8v9h-8zM149 8h18v9h-18zM144 17h8v9h-8zM164 17h8v9h-8zM144 26h8v9h-8zM164 26h8v9h-8zM144 35h8v9h-8zM164 35h8v9h-8zM144 44h8v9h-8zM164 44h8v9h-8zM144 53h8v9h-8zM164 53h8v9h-8zM149 62h18v9h-18zM185 8h23v9h-23zM180 17h8v9h-8zM180 26h8v9h-8zM185 35h18v9h-18zM200 44h8v9h-8zM200 53h8v9h-8zM180 62h23v9h-23zM216 8h28v9h-28zM226 17h8v9h-8zM226 26h8v9h-8zM226 35h8v9h-8zM226 44h8v9h-8zM226 53h8v9h-8zM216 62h28v9h-28zM252 8h28v9h-28zM262 17h8v9h-8zM262 26h8v9h-8zM262 35h8v9h-8zM262 44h8v9h-8zM262 53h8v9h-8zM262 62h8v9h-8zM288 8h28v9h-28zM298 17h8v9h-8zM298 26h8v9h-8zM298 35h8v9h-8zM298 44h8v9h-8zM298 53h8v9h-8zM288 62h28v9h-28zM329 8h18v9h-18zM324 17h8v9h-8zM344 17h8v9h-8zM324 26h8v9h-8zM344 26h8v9h-8zM324 35h8v9h-8zM344 35h8v9h-8zM324 44h8v9h-8zM344 44h8v9h-8zM324 53h8v9h-8zM344 53h8v9h-8zM329 62h18v9h-18zM360 8h8v9h-8zM380 8h8v9h-8zM360 17h13v9h-13zM380 17h8v9h-8zM360 26h13v9h-13zM380 26h8v9h-8zM360 35h8v9h-8zM370 35h8v9h-8zM380 35h8v9h-8zM360 44h8v9h-8zM375 44h13v9h-13zM360 53h8v9h-8zM375 53h13v9h-13zM360 62h8v9h-8zM380 62h8v9h-8zM401 8h23v9h-23zM396 17h8v9h-8zM396 26h8v9h-8zM401 35h18v9h-18zM416 44h8v9h-8zM416 53h8v9h-8zM396 62h23v9h-23z"/>
+    <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 0h2v2H0zM2 2h2v2H2z" fill="#75ceff"/></pattern>
+    <clipPath id="tint"><path d="M0 50h432v24H0z"/></clipPath>
+    <mask id="coast" maskUnits="userSpaceOnUse" x="0" y="139" width="128" height="39">
+      <g transform="translate(0 139) scale(2.667 2.785)" fill="white" shape-rendering="crispEdges">
+        <defs>
+    <pattern id="spray" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v1H0zM2 2h1v1H2z"/>
+    </pattern>
+    <pattern id="foam" width="2" height="2" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v1H0zM1 1h1v1H1z"/>
+    </pattern>
+  </defs>
+  <path d="M0 6h4V5h6V4h5v1h4v1h5v1h5V6h5V5h5V4h5v1h4V14H0Z" fill="url(#spray)"/>
+  <path d="M0 10h5V9h5V8h6v1h4v1h5v1h5v-1h5V9h4V8h6v1h3v5H0Z" fill="url(#foam)"/>
+  <path d="M1 5h4V4h5v1H6v1H1zM10 3h6v1h-6zM17 4h3v1h-3zM27 6h4v1h-4zM34 4h5v1h-5zM39 3h6v1h-6zM45 4h3v1h-3zM0 14v-1h6v-1h4v-1h6v1h5v1h4v1zm31 0v-1h4v-1h4v-1h6v1h3v2z"/>
+      </g>
+    </mask>
+    <g id="sheet" stroke="#12368f" stroke-width="2">
+      <rect x="1" y="5" width="126" height="178" rx="15" fill="#12368f"/>
+      <rect x="1" y="1" width="126" height="178" rx="15" fill="#fffcf2"/>
+    </g>
+    <g id="joker">
+      <path d="m29 9 6 13 15 2-11 11 3 15-13-7-13 7 3-15L8 24l15-2z" fill="#12368f" stroke="#12368f" stroke-width="3" stroke-linejoin="round"/>
+      <g transform="translate(6 41) scale(.967)">
+        <g stroke="#132e80" stroke-linejoin="round" stroke-width="4">
+    <defs>
+    <pattern id="blue" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path fill="#143a9f" stroke="none" d="M0 0h3v3H0zM3 3h3v3H3z"/>
+    </pattern>
+    <pattern id="red" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path fill="#bc2535" stroke="none" d="M0 0h3v3H0zM3 3h3v3H3z"/>
+    </pattern>
+    <pattern id="gold" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path fill="#ed722c" stroke="none" d="M0 0h3v3H0zM3 3h3v3H3z"/>
+    </pattern>
+    <g id="bell">
+      <circle r="8" fill="#ffbd34"/>
+      <path fill="#fff6bb" stroke="none" d="M-5-4h5v4h-5z"/>
     </g>
   </defs>
-
-  <rect width="1200" height="630" fill="#090B0C"/>
-  <rect x="48" y="48" width="1104" height="534" rx="38" fill="#161B1D" stroke="#F9FBFB" stroke-opacity=".1" stroke-width="2" filter="url(#surface-glow)"/>
-
-  <use href="#joker-mark" transform="translate(406 91) scale(2.2)" color="#00A6F4"/>
-  <text x="476" y="139" fill="#F9FBFB" font-family="Oxanium ExtraLight, Oxanium, sans-serif" font-size="46" font-weight="600" letter-spacing="1">Compositions</text>
-
-  <g color="#FF6467" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" font-family="Oxanium ExtraLight, Oxanium, sans-serif" font-size="26" font-weight="600">
-    <g transform="translate(286 250) rotate(-20 82 264)" filter="url(#card-shadow)">
-      <rect width="164" height="264" rx="22" fill="#22292B" stroke="#F9FBFB" stroke-opacity=".12" stroke-width="2"/>
-      <text x="20" y="40" fill="currentColor" stroke="none">6</text>
-      <use href="#heart" transform="translate(61 113) scale(1.75)" stroke-width="1.5"/>
-      <text x="144" y="242" fill="currentColor" stroke="none" text-anchor="end">6</text>
+  <!-- The two curling sides sit behind the high point of the cap. -->
+  <path fill="#ff5c3a" d="M31 94Q29 57 11 64C9 35 38 27 56 50L60 90ZM67 86Q65 13 103 32Q110 36 109 50Q89 42 89 89Z"/>
+  <path fill="url(#red)" stroke="none" d="M13 57Q31 39 48 69L48 88L33 91Q30 57 13 62ZM73 74Q87 33 107 43L107 47Q86 41 87 85L73 85Z"/>
+  <path fill="#2474ef" d="M48 89Q26 26 58 10Q76 1 86 18Q57 13 71 50Q77 66 73 86Z"/>
+  <path fill="url(#blue)" stroke="none" d="M56 16Q40 35 54 53Q59 59 57 72L49 82H71Q76 67 69 50Q58 21 73 17Z"/>
+  <path fill="#8bdcff" stroke="none" d="M53 19h5v4h-5v5h-3v8h-4v-9h3v-4h4z"/>
+  <path fill="#ffcf43" d="M26 84Q53 68 92 78L94 99Q62 89 28 105Z"/>
+  <path fill="url(#gold)" stroke="none" d="M29 95Q58 80 91 89L92 96Q57 86 30 102Z"/>
+  <path fill="#143286" stroke="none" d="M40 83l6 5-5 8-6-5zM60 78l6 7-6 7-6-7zM81 79l6 7-6 6-6-7z"/>
+  <use xlink:href="#bell" x="11" y="65"/>
+  <use xlink:href="#bell" x="86" y="17"/>
+  <use xlink:href="#bell" x="109" y="51"/>
+  <path fill="#f69720" stroke="none" d="M21 13h4v6h6v4h-6v6h-4v-6h-6v-4h6zM104 79h4v5h5v4h-5v5h-4v-5h-5v-4h5z"/>
+  </g>
+      </g>
     </g>
-
-    <g transform="translate(750 250) rotate(20 82 264)" filter="url(#card-shadow)">
-      <rect width="164" height="264" rx="22" fill="#22292B" stroke="#F9FBFB" stroke-opacity=".12" stroke-width="2"/>
-      <text x="20" y="40" fill="currentColor" stroke="none">10</text>
-      <use href="#heart" transform="translate(61 113) scale(1.75)" stroke-width="1.5"/>
-      <text x="144" y="242" fill="currentColor" stroke="none" text-anchor="end">10</text>
+    <path id="heart" d="M32 57C24 48 2 34 2 18C2 1 24 -3 32 12C40 -3 62 1 62 18C62 34 40 48 32 57Z"/>
+    <mask id="highlight" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <g transform="scale(2.667)" fill="white" shape-rendering="crispEdges">
+        <defs>
+    <pattern id="screen" width="2" height="2" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v1H0zM1 1h1v1H1z"/>
+    </pattern>
+    <pattern id="fine" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v1H0zM2 2h1v1H2z"/>
+    </pattern>
+  </defs>
+  <path d="M0 0H24V2H20V4H14V6H8V8H4V10H0Z"/>
+  <path fill="url(#screen)" d="M0 0H24V8H20V10H14V12H8V14H4V16H0Z"/>
+  <path fill="url(#fine)" d="M0 0H24V12H20V14H14V16H8V18H4V20H0Z"/>
+      </g>
+    </mask>
+    <g id="face" fill="#ce332f">
+      <use xlink:href="#heart" transform="translate(13 67) scale(.5)"/>
+      <g transform="translate(48 65) scale(1.06)">
+        <use xlink:href="#heart"/>
+        <use xlink:href="#heart" fill="#ff7651" mask="url(#highlight)"/>
+      </g>
     </g>
-
-    <g transform="translate(406 220) rotate(-10 82 264)" filter="url(#card-shadow)">
-      <rect width="164" height="264" rx="22" fill="#22292B" stroke="#F9FBFB" stroke-opacity=".12" stroke-width="2"/>
-      <text x="20" y="40" fill="currentColor" stroke="none">7</text>
-      <use href="#heart" transform="translate(61 113) scale(1.75)" stroke-width="1.5"/>
-      <text x="144" y="242" fill="currentColor" stroke="none" text-anchor="end">7</text>
-    </g>
-
-    <g transform="translate(630 220) rotate(10 82 264)" filter="url(#card-shadow)">
-      <rect width="164" height="264" rx="22" fill="#22292B" stroke="#F9FBFB" stroke-opacity=".12" stroke-width="2"/>
-      <text x="20" y="40" fill="currentColor" stroke="none">9</text>
-      <use href="#heart" transform="translate(61 113) scale(1.75)" stroke-width="1.5"/>
-      <text x="144" y="242" fill="currentColor" stroke="none" text-anchor="end">9</text>
-    </g>
-
-    <g transform="translate(518 190)" color="#00A6F4" filter="url(#card-shadow)">
-      <rect width="164" height="264" rx="22" fill="#22292B" stroke="currentColor" stroke-opacity=".45" stroke-width="2"/>
-      <text x="20" y="40" fill="currentColor" stroke="none">J</text>
-      <use href="#joker-mark" transform="translate(60 108) scale(1.85)"/>
-      <text x="144" y="242" fill="currentColor" stroke="none" text-anchor="end">J</text>
-    </g>
+  </defs>
+  <rect width="1200" height="630" fill="#116ceb"/>
+  <image xlink:href="tide/day.webp" width="1200" height="792" preserveAspectRatio="none" image-rendering="optimizeSpeed"/>
+  <g stroke-linejoin="round" transform="translate(157 24) scale(2.09 1.63)">
+    <use xlink:href="#wordmark" stroke="#091f75" stroke-width="8" fill="#091f75" y="5"/>
+    <use xlink:href="#wordmark" stroke="#092790" stroke-width="6" fill="#092790"/>
+    <use xlink:href="#wordmark" fill="#fff9de"/>
+    <use xlink:href="#wordmark" fill="url(#dots)" clip-path="url(#tint)"/>
+  </g>
+  <g transform="translate(211 336) rotate(-16 83 117) scale(1.3)" color="#ce332f">
+    <use xlink:href="#sheet"/>
+    <use xlink:href="#face"/><path transform="translate(11 4)" fill="currentColor" fill-rule="evenodd" d="M9 10Q0 10 0 20V28L4 33L0 38V45Q0 55 10 55H26Q36 55 36 45V38L32 33L36 28V20Q36 10 27 10ZM12 20H24V28H12ZM12 37H24V45H12Z"/>
+    <rect x="2" y="139" width="124" height="39" rx="10" fill="currentColor" opacity=".52" mask="url(#coast)"/>
+  </g>
+  <g transform="translate(823 336) rotate(16 83 117) scale(1.3)" color="#ce332f">
+    <use xlink:href="#sheet"/>
+    <use xlink:href="#face"/><path transform="translate(11 4)" fill="currentColor" fill-rule="evenodd" d="M10 10Q0 10 0 20V45Q0 55 10 55H20L26 62H37L31 54Q36 53 36 45V20Q36 10 26 10ZM12 20H24V45H12Z"/>
+    <rect x="2" y="139" width="124" height="39" rx="10" fill="currentColor" opacity=".52" mask="url(#coast)"/>
+  </g>
+  <g transform="translate(364 297) rotate(-8 83 117) scale(1.3)" color="#ce332f">
+    <use xlink:href="#sheet"/>
+    <use xlink:href="#face"/><path transform="translate(11 4)" fill="currentColor" fill-rule="evenodd" d="M10 10Q1 10 1 19V28Q1 38 11 38H24V45H3L5 55H26Q36 55 36 45V20Q36 10 26 10ZM13 20H24V28H13Z"/>
+    <rect x="2" y="139" width="124" height="39" rx="10" fill="currentColor" opacity=".52" mask="url(#coast)"/>
+  </g>
+  <g transform="translate(670 297) rotate(8 83 117) scale(1.3)" color="#ce332f">
+    <use xlink:href="#sheet"/>
+    <use xlink:href="#face"/><path transform="translate(11 4)" fill="currentColor" fill-rule="evenodd" d="M10 10H34V45Q34 55 24 55H10Q1 55 1 45V36H13V45H22V20H10Z"/>
+    <rect x="2" y="139" width="124" height="39" rx="10" fill="currentColor" opacity=".52" mask="url(#coast)"/>
+  </g>
+  <g transform="translate(517 284) rotate(0 83 117) scale(1.3)" color="#12368f">
+    <use xlink:href="#sheet"/>
+    <use xlink:href="#joker"/>
+    <rect x="2" y="139" width="124" height="39" rx="10" fill="currentColor" opacity=".52" mask="url(#coast)"/>
   </g>
 </svg>

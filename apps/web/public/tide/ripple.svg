@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 14" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="spray" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v1H0zM2 2h1v1H2z"/>
+    </pattern>
+    <pattern id="foam" width="2" height="2" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v1H0zM1 1h1v1H1z"/>
+    </pattern>
+  </defs>
+  <path d="M0 6h4V5h6V4h5v1h4v1h5v1h5V6h5V5h5V4h5v1h4V14H0Z" fill="url(#spray)"/>
+  <path d="M0 10h5V9h5V8h6v1h4v1h5v1h5v-1h5V9h4V8h6v1h3v5H0Z" fill="url(#foam)"/>
+  <path d="M1 5h4V4h5v1H6v1H1zM10 3h6v1h-6zM17 4h3v1h-3zM27 6h4v1h-4zM34 4h5v1h-5zM39 3h6v1h-6zM45 4h3v1h-3zM0 14v-1h6v-1h4v-1h6v1h5v1h4v1zm31 0v-1h4v-1h4v-1h6v1h3v2z"/>
+</svg>

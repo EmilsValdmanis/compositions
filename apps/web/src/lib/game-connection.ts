@@ -15,7 +15,6 @@ import {
 } from "@compositions/protocol";
 import {
   clearError,
-  emptySocialState,
   initialLobbyState,
   reduceIncomingMessage,
   withError,
@@ -42,6 +41,7 @@ type GameCommands = {
   leaveRoom: () => void;
   forfeitGame: () => Promise<ActionResult>;
   requestEndGame: () => Promise<ActionResult>;
+  setRematch: (gameId: string, ready: boolean) => Promise<ActionResult>;
   voteEndGame: (proposalId: string, approve: boolean) => Promise<ActionResult>;
   reportIssue: (description: string, requestAbort: boolean) => Promise<ActionResult>;
   sendEmote: (emoji: string) => void;
@@ -82,6 +82,7 @@ export function createGameConnection() {
   const store = createStore(initialLobbyState());
   const pendingActions = new Map<string, PendingAction>();
   let socket: WebSocket | null = null;
+  let drawPending = false;
   let reconnectTimer: number | undefined;
   let reconnectAttempt = 0;
 
@@ -151,6 +152,12 @@ export function createGameConnection() {
     });
   }
 
+  // Taps and drags share one draw per turn, even when the network is slow.
+  function draw(source: CommandData<"draw">["source"]) {
+    if (drawPending) return;
+    drawPending = !send("draw", { source });
+  }
+
   function clearReconnectTimer() {
     if (reconnectTimer === undefined) return;
     window.clearTimeout(reconnectTimer);
@@ -201,6 +208,7 @@ export function createGameConnection() {
       return;
     }
     socket = current;
+    drawPending = false;
 
     function handleConnectionLoss(error: string) {
       if (socket !== current) return;
@@ -211,10 +219,16 @@ export function createGameConnection() {
       scheduleReconnect();
     }
 
-    function expiredSession() {
+    function endSession(code: "auth_required" | "session_not_found" | "session_user_mismatch") {
       if (socket !== current) return;
       stop();
-      setConnectionError("auth_required");
+      // Retrying a revoked session cannot succeed. Retrying a replaced
+      // session would take control back from the other tab without consent.
+      store.setState(() => ({
+        ...initialLobbyState(),
+        connectionStatus: code === "session_not_found" ? "replaced" : "expired",
+        lastErrorCode: code,
+      }));
     }
 
     current.onopen = () => {
@@ -237,11 +251,19 @@ export function createGameConnection() {
           reconnectAttempt = 0;
           break;
         case "action_result":
+          if (event.data.action === "draw" && event.data.playerId === store.get().playerId)
+            drawPending = false;
           resolveReply(event.data);
           break;
         case "error": {
           const { requestId, action, message, code } = event.data;
-          if (code === "auth_required") return expiredSession();
+          if (action === "draw") drawPending = false;
+          if (
+            code === "auth_required" ||
+            code === "session_not_found" ||
+            code === "session_user_mismatch"
+          )
+            return endSession(code);
           if (action === "connect" && code === "internal_error")
             return handleConnectionLoss("connection_failed");
           if (requestId && pendingActions.get(requestId)?.action === action) {
@@ -255,7 +277,7 @@ export function createGameConnection() {
 
     current.onerror = () => handleConnectionLoss("connection_failed");
     current.onclose = ({ code, reason }) => {
-      if (code === 1008 && reason === "auth_required") return expiredSession();
+      if (code === 1008 && reason === "auth_required") return endSession(reason);
       handleConnectionLoss("connection_lost");
     };
   }
@@ -271,13 +293,10 @@ export function createGameConnection() {
 
   function disconnect() {
     stop();
-    store.setState((state) => ({
-      ...state,
+    store.setState(({ sessionId }) => ({
+      ...initialLobbyState(),
+      sessionId,
       connectionStatus: "disconnected",
-      room: null,
-      game: null,
-      isSpectating: false,
-      social: emptySocialState(),
     }));
   }
 
@@ -305,12 +324,13 @@ export function createGameConnection() {
     leaveRoom: () => send("leave_room", {}),
     forfeitGame: () => sendForResult("forfeit_game", {}),
     requestEndGame: () => sendForResult("request_end_game", { kind: "mutual_end" }),
+    setRematch: (gameId, ready) => sendForResult("set_rematch", { gameId, ready }),
     voteEndGame: (proposalId, approve) => sendForResult("vote_end_game", { proposalId, approve }),
     reportIssue: (description, requestAbort) =>
       sendForResult("report_issue", { description, requestAbort }),
     sendEmote: (emoji) => send("send_emote", { emoji }),
-    drawFromDeck: () => send("draw", { source: "deck" }),
-    drawFromDiscard: () => send("draw", { source: "discard" }),
+    drawFromDeck: () => draw("deck"),
+    drawFromDiscard: () => draw("discard"),
     updateTurnDrafts: (draft) => send("draft_update", draft),
     playTable: (play) => sendForResult("play", play),
     playTableAndDiscard: (play, cardIndex, card) =>

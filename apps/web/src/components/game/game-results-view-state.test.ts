@@ -88,6 +88,17 @@ describe("playersForResults", () => {
     expect(playersForResults(resultRoom, liveRoom)[0]?.activeEmote?.emoji).toBe("🎉");
   });
 
+  it("keeps the final roster after a player leaves and another joins the lobby", () => {
+    const liveRoom: RoomSnapshot = {
+      ...resultRoom,
+      phase: "lobby",
+      players: [{ ...resultRoom.players[0]!, playerId: "new", name: "Blair" }],
+    };
+    expect(playersForResults(resultRoom, liveRoom)).toEqual([
+      { ...resultRoom.players[0]!, connected: false, activeEmote: undefined },
+    ]);
+  });
+
   it("keeps the result snapshot when the live room is unrelated", () => {
     expect(playersForResults(resultRoom, { ...resultRoom, code: "OTHER", players: [] })).toBe(
       resultRoom.players,

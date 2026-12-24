@@ -1,5 +1,7 @@
 import { type ComponentProps, type ReactNode } from "react";
-import { ArrowRight01Icon, PaintBoardIcon, Target02Icon } from "@hugeicons/core-free-icons";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import PaintBoardIcon from "@hugeicons/core-free-icons/PaintBoardIcon";
+import Target02Icon from "@hugeicons/core-free-icons/Target02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 
 import { type CardSnapshot } from "@compositions/protocol";
@@ -31,7 +33,7 @@ function joker(): CardSnapshot {
 
 function RuleSection({ eyebrow, title, children }: RuleSectionProps) {
   return (
-    <Card size="sm">
+    <Card data-rule size="sm">
       <CardHeader>
         <Caption className="uppercase">{eyebrow}</Caption>
         <H6>{title}</H6>
@@ -124,7 +126,7 @@ function FlowStep({ children }: { children: ReactNode }) {
 
 function TurnFlow() {
   return (
-    <div className="flex items-center gap-1">
+    <div className="turn-flow flex items-center gap-1">
       <FlowStep>{m.draw()}</FlowStep>
       <HugeiconsIcon icon={ArrowRight01Icon} className="shrink-0" />
       <FlowStep>{m.build()}</FlowStep>
@@ -151,7 +153,7 @@ function ScorePills() {
 function ReclaimExample() {
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-end gap-3 overflow-x-auto pb-1">
+      <div className="flex flex-wrap items-end gap-3 pb-1">
         <CardLine cards={[card(3, 3), joker(), card(5, 3)]} label={m.reclaim_run_label()} />
         <HugeiconsIcon icon={ArrowRight01Icon} className="mb-6 shrink-0" />
         <CardLine cards={[card(4, 3)]} label={m.reclaim_exact_label()} />
@@ -202,7 +204,7 @@ function SpecialWinTile({
 
 export function GameRulesGuide({ className }: GameRulesGuideProps) {
   return (
-    <div className={cn("flex min-h-0 flex-col gap-4", className)}>
+    <div className={cn("rule-book flex min-h-0 flex-col gap-4", className)}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <Caption className="uppercase">{m.quick_rules()}</Caption>
@@ -223,14 +225,14 @@ export function GameRulesGuide({ className }: GameRulesGuideProps) {
 
         <RuleSection eyebrow={m.compositions()} title={m.compositions_title()}>
           <div className="flex flex-wrap gap-3">
-            <Item variant="outline" size="sm" className="w-fit min-w-52 items-start">
+            <Item variant="outline" size="sm" className="min-w-0 flex-1 basis-52 items-start">
               <ItemContent>
                 <RuleTitle>{m.set_same_rank()}</RuleTitle>
                 <CardLine cards={[card(7, 0), card(7, 1), card(7, 2)]} />
                 <RuleDescription>{m.set_description()}</RuleDescription>
               </ItemContent>
             </Item>
-            <Item variant="outline" size="sm" className="w-fit min-w-60 items-start">
+            <Item variant="outline" size="sm" className="min-w-0 flex-1 basis-60 items-start">
               <ItemContent>
                 <RuleTitle>{m.run()}</RuleTitle>
                 <CardLine cards={[card(5, 3), card(6, 3), card(7, 3), card(8, 3)]} />

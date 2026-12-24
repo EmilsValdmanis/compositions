@@ -1,12 +1,9 @@
+import type { AdminAnalyticsRange } from "@compositions/protocol/http";
+
 const ANALYTICS_TIME_ZONE = "Europe/Riga";
 const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 
 export type AnalyticsPeriod = "custom" | "week" | "month" | "year";
-
-export type AnalyticsDateRange = {
-  from: string;
-  to: string;
-};
 
 const ANALYTICS_DATE_FORMATTER = new Intl.DateTimeFormat("en", {
   timeZone: ANALYTICS_TIME_ZONE,
@@ -40,7 +37,7 @@ export function shiftCalendarDate(value: string, days: number) {
 export function analyticsPeriodRange(
   period: Exclude<AnalyticsPeriod, "custom">,
   anchor: string,
-): AnalyticsDateRange {
+): AdminAnalyticsRange {
   const date = parseCalendarDate(anchor);
   const year = date.getUTCFullYear();
   const month = date.getUTCMonth();
@@ -62,10 +59,10 @@ export function analyticsPeriodRange(
 }
 
 export function shiftAnalyticsPeriod(
-  range: AnalyticsDateRange,
+  range: AdminAnalyticsRange,
   period: AnalyticsPeriod,
   amount: number,
-): AnalyticsDateRange {
+): AdminAnalyticsRange {
   if (!Number.isInteger(amount)) throw new Error("invalid analytics period shift");
 
   if (period === "week") {
@@ -91,7 +88,7 @@ export function shiftAnalyticsPeriod(
   };
 }
 
-function parseCalendarDate(value: string) {
+export function parseCalendarDate(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) throw new Error("invalid calendar date");
 

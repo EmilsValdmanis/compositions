@@ -4,7 +4,17 @@ Run the [workspace setup](../../README.md#local-development) first. Use `bun run
 
 Vite+ runs `vp dev` and `vp build` inside this workspace. The production build uses Nitro's Bun preset. From the repository root, run `bun run build --filter=web` followed by `bun run --cwd apps/web start`.
 
-Bun runs the DOM tests with jsdom. Run `bun test ./apps/web` from the root. The dev-only [game board](http://localhost:3000/en/dev-ui) and [leaderboard](http://localhost:3000/en/dev-ui?view=elo) use local data. Replace `en` with `lv` to test Latvian.
+Bun runs the DOM tests with jsdom. Run `bun test ./apps/web` from the root. The dev-only [game board](http://localhost:3000/en/dev-ui) and [leaderboard](http://localhost:3000/en/dev-ui?view=elo) use local data. For focused previews open `/dev-ui?view=` with `start`, `lobby`, `deal`, `board`, `draw`, `busy`, `spectate`, `cards`, `results`, `winner`, `practice`, `rules`, `elo`, `analytics` or `profile`. The `signin` view uses the real local sign-in form and supports a six-character `room` parameter. Use `/lv/dev-ui` for Latvian.
+
+On the table, tap to select cards and tap a highlighted target to place them. Drag with a mouse or hold briefly before dragging on touch. Press Space to pick up a focused card, move with the arrow keys and press Space to drop or Escape to cancel. The player's own avatar opens hand actions. Use the account menu for sound, vibration on supported devices, or reduced motion.
+
+The TanStack developer controls stay out of narrow viewports and focused previews. To use React Scan on desktop, set `VITE_REACT_SCAN=true` in the local web environment before starting the development server.
+
+## Checking High Tide
+
+- At `/en/dev-ui?view=board`, switch between Light and Dark. Turn on Reduce motion in a signed-in account to check the instant change. On a high-refresh display, measure the transition and card movement at the display's native refresh rate. Frame rates from a 60 Hz preview cannot confirm 120 Hz performance.
+- At `/lv/dev-ui?view=results`, start the next round and choose a custom order. On a phone, open Results while preparing the deal. Closing it should preserve the cut and order. The `winner` preview also shows the four-seat rematch lobby.
+- For a real game, open the sign-in preview in two independent browser profiles. Join a Quick game through Share, finish it and vote for a rematch. Check that the dealer rotates and each player sees only their own hand. The [multiplayer notes](../../README.md#playing-together) cover guest access and reconnects.
 
 ## UI components
 
@@ -14,4 +24,4 @@ Run `bun run check` at the repository root. CI runs the same command, including 
 
 ## Generated files and shared code
 
-Edit translations in `messages`. The workspace postinstall and Vite+ plugin generate `src/paraglide`. TanStack Router generates `src/routeTree.gen.ts`. Import shared request and response types from `@compositions/protocol` and card helpers from `@compositions/game`.
+Edit translations in `messages`. The workspace postinstall and Vite+ plugin both read `project.inlang/paraglide.config.ts` when generating `src/paraglide`. Keep the language prefixes there so links work the same in tests and production. TanStack Router generates `src/routeTree.gen.ts`. Import shared request and response types from `@compositions/protocol` and card helpers from `@compositions/game`.

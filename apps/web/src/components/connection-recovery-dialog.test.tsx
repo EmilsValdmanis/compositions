@@ -13,6 +13,18 @@ const { ConnectionRecoveryDialog } = await import("#/components/connection-recov
 afterEach(cleanup);
 
 describe("ConnectionRecoveryDialog", () => {
+  it("offers a way back in when the server has stopped retrying", () => {
+    const view = render(<ConnectionRecoveryDialog connectionStatus="expired" />);
+    expect(screen.getByRole("dialog", { name: "Session ended" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+    expect(screen.queryByText(/reconnect automatically/)).toBeNull();
+
+    view.rerender(<ConnectionRecoveryDialog connectionStatus="replaced" />);
+    expect(screen.getByText(/another tab or device/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reload app" })).toBeTruthy();
+    expect(screen.queryByText(/reconnect automatically/)).toBeNull();
+  });
+
   it("opens during recovery and closes after the connection is restored", async () => {
     const view = render(<ConnectionRecoveryDialog connectionStatus="connecting" />);
 

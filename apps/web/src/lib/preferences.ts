@@ -19,3 +19,10 @@ export const gameSounds = createPreference({
   attribute: "data-game-sounds",
   storage: createLocalStorage("compositions.game-sounds-enabled"),
 });
+
+export const gameHaptics = createPreference({
+  values: ["true", "false"],
+  defaultValue: "true",
+  attribute: "data-game-haptics",
+  storage: createLocalStorage("compositions.game-haptics-enabled"),
+});

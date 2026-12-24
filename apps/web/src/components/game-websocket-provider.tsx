@@ -1,25 +1,15 @@
-import { createContext, use, useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { useSelector } from "@tanstack/react-store";
 import { shallow } from "@tanstack/store";
 import type { LobbyState } from "#/lib/game-lobby-state";
 import { createGameConnection } from "#/lib/game-connection";
-
-const GameWebSocketContext = createContext<ReturnType<typeof createGameConnection> | null>(null);
+import { GameWebSocketContext } from "#/components/game-contexts";
 
 export function GameWebSocketProvider({ children }: { children: React.ReactNode }) {
   const [connection] = useState(createGameConnection);
   const { stop } = connection.commands;
 
-  useEffect(() => {
-    window.addEventListener("beforeunload", stop);
-    window.addEventListener("pagehide", stop);
-
-    return () => {
-      window.removeEventListener("beforeunload", stop);
-      window.removeEventListener("pagehide", stop);
-      stop();
-    };
-  }, [stop]);
+  useEffect(() => stop, [stop]);
 
   return <GameWebSocketContext value={connection}>{children}</GameWebSocketContext>;
 }

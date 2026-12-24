@@ -1,5 +1,8 @@
 import { useState } from "react";
-import { Agreement01Icon, Bug01Icon, Flag02Icon, Logout02Icon } from "@hugeicons/core-free-icons";
+import Agreement01Icon from "@hugeicons/core-free-icons/Agreement01Icon";
+import Bug01Icon from "@hugeicons/core-free-icons/Bug01Icon";
+import Flag02Icon from "@hugeicons/core-free-icons/Flag02Icon";
+import Logout02Icon from "@hugeicons/core-free-icons/Logout02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { toast } from "#/components/ui/toast";
 import { useGameWebSocket } from "#/components/game-websocket-provider";
@@ -95,16 +98,21 @@ export function GameControlsMenu() {
           render={
             <Button
               type="button"
-              variant="ghost"
+              variant="raised"
               size="icon"
               aria-label={m.game_controls()}
               title={m.game_controls()}
             />
           }
         >
-          <HugeiconsIcon icon={Flag02Icon} />
+          <HugeiconsIcon icon={Flag02Icon} strokeWidth={2} />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" side="bottom" className="w-56">
+        <DropdownMenuContent
+          align="end"
+          side="bottom"
+          sideOffset={10}
+          className="w-64 max-w-[calc(100vw-1rem)]"
+        >
           <DropdownMenuGroup>
             <DropdownMenuItem disabled={hasActiveProposal} onSelect={() => setOpenDialog("end")}>
               <HugeiconsIcon icon={Agreement01Icon} />
@@ -180,7 +188,7 @@ export function GameControlsMenu() {
         open={openDialog === "report"}
         onOpenChange={(open) => setOpenDialog(open ? "report" : null)}
       >
-        <DialogContent className={dialogLayout}>
+        <DialogContent data-issue-form="" className={dialogLayout}>
           <DialogHeader>
             <DialogTitle>{m.report_title()}</DialogTitle>
             <DialogDescription>{m.report_description()}</DialogDescription>

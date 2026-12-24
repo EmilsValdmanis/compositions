@@ -1,4 +1,5 @@
-import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import ArrowLeft01Icon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Pagination as PaginationRoot,
@@ -16,7 +17,7 @@ type PaginationProps = {
 };
 
 const stepClasses = buttonVariants({
-  variant: "ghost",
+  variant: "secondary",
   className: "aria-disabled:pointer-events-none aria-disabled:opacity-50",
 });
 
@@ -28,7 +29,7 @@ export function Pagination({ page, pageCount, disabled, onPageChange }: Paginati
       disabled={disabled}
       onPageChange={onPageChange}
       aria-label={m.page_of({ page, total: pageCount })}
-      className="flex items-center gap-1"
+      className="flex items-center gap-2"
     >
       <PaginationPrevious
         aria-label={m.previous()}

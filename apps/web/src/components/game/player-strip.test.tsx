@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { type GameSnapshot, type PlayerSnapshot } from "@compositions/protocol";
 
-const { cleanup, render, screen } = await import("@testing-library/react");
-const { afterEach, describe, expect, it } = await import("bun:test");
+const { act, cleanup, render, screen } = await import("@testing-library/react");
+const { afterEach, describe, expect, it, vi } = await import("bun:test");
 const { PlayerStrip } = await import("#/components/game/player-strip");
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe("PlayerStrip", () => {
   it("composes player rows from item primitives", () => {
@@ -29,7 +32,7 @@ describe("PlayerStrip", () => {
     expect(container.querySelector('[data-slot="item-actions"]')).toBeTruthy();
   });
 
-  it("uses a subtle shaded surface and glow for the active turn", () => {
+  it("marks the active player with a turn indicator and a screen reader announcement", () => {
     const players: PlayerSnapshot[] = [
       {
         playerId: "player-1",
@@ -127,7 +130,8 @@ describe("PlayerStrip", () => {
     );
   });
 
-  it("renders active emotes outside the scrollable player list", () => {
+  it("shows each emote above the list and removes it when the animation finishes", async () => {
+    vi.useFakeTimers();
     const players: PlayerSnapshot[] = [
       {
         playerId: "player-1",
@@ -144,10 +148,25 @@ describe("PlayerStrip", () => {
       },
     ];
 
-    render(<PlayerStrip players={players} game={null} />);
+    const view = render(<PlayerStrip players={players} game={null} />);
 
     const emote = screen.getByLabelText("Player emote");
     expect(emote.parentElement).toBe(document.body);
     expect(emote.classList.contains("fixed")).toBe(true);
+    expect(emote.textContent).toContain("Avery 🔥");
+
+    await act(async () => vi.advanceTimersByTime(4_000));
+    expect(screen.queryByLabelText("Player emote")).toBeNull();
+
+    const next = players.map((player) => ({
+      ...player,
+      activeEmote: {
+        id: "emote-2",
+        emoji: "👏",
+        expiresAt: new Date(Date.now() + 4000).toISOString(),
+      },
+    }));
+    view.rerender(<PlayerStrip players={next} game={null} />);
+    expect(screen.getByLabelText("Player emote").textContent).toContain("Avery 👏");
   });
 });

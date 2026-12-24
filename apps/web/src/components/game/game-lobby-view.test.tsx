@@ -1,46 +1,12 @@
 // @vitest-environment jsdom
 
 import "#/test/popovers";
-import { type ReactNode } from "react";
 import type * as React from "react";
 import { type CompletedGameSnapshot } from "#/lib/game-lobby-state";
 import { type GameSnapshot, type PlayerSnapshot, type RoomSnapshot } from "@compositions/protocol";
 
 const { act, cleanup, fireEvent, render } = await import("@testing-library/react");
 const { afterEach, beforeEach, describe, expect, it, vi } = await import("bun:test");
-
-let dndContextProps: {
-  onDragEnd?: (event: any) => void;
-} = {};
-
-await vi.mock("@dnd-kit/core", () => ({
-  DndContext: ({ children, ...props }: { children: ReactNode }) => {
-    dndContextProps = props;
-    return <>{children}</>;
-  },
-  closestCenter: vi.fn(),
-}));
-
-await vi.mock("@dnd-kit/sortable", () => ({
-  SortableContext: ({ children }: { children: ReactNode }) => <>{children}</>,
-  verticalListSortingStrategy: vi.fn(),
-  arrayMove: <T,>(items: T[], from: number, to: number) => {
-    const next = [...items];
-    const [item] = next.splice(from, 1);
-    if (item !== undefined) {
-      next.splice(to, 0, item);
-    }
-    return next;
-  },
-  useSortable: () => ({
-    attributes: {},
-    listeners: {},
-    setNodeRef: vi.fn(),
-    transform: null,
-    transition: undefined,
-    isDragging: false,
-  }),
-}));
 
 const { GameLobbyView } = await import("#/components/game/game-lobby-view");
 
@@ -106,8 +72,6 @@ function renderLobby(overrides: Partial<React.ComponentProps<typeof GameLobbyVie
     onChooseDealing: vi.fn(),
     onLeaveRoom: vi.fn(),
     onSendEmote: vi.fn(),
-    onCopyRoomCode: vi.fn(),
-    onCopyRoomLink: vi.fn(),
     ...overrides,
   };
 
@@ -120,12 +84,10 @@ function renderLobby(overrides: Partial<React.ComponentProps<typeof GameLobbyVie
 describe("GameLobbyView", () => {
   beforeEach(() => {
     cleanup();
-    dndContextProps = {};
   });
 
   afterEach(() => {
     cleanup();
-    dndContextProps = {};
   });
 
   it("supports the create and join lobby flow", () => {
@@ -230,12 +192,16 @@ describe("GameLobbyView", () => {
       onSendEmote,
     });
 
-    expect(view.getByLabelText("Player emote").textContent).toBe("🔥");
+    expect(view.getByLabelText("Player emote").textContent).toBe("Avery 🔥");
 
-    fireEvent.click(view.getByRole("button", { name: "Open emotes" }));
+    const picker = view.getByRole("button", { name: "Open emotes" });
+    expect(picker.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    expect(picker.textContent).toBe("");
+    fireEvent.click(picker);
     await act(async () => fireEvent.click(view.getByRole("button", { name: "Send 👍" })));
 
     expect(onSendEmote).toHaveBeenCalledWith("👍");
+    expect(picker.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("lets the host select a quick game before starting", () => {
@@ -361,13 +327,13 @@ describe("GameLobbyView", () => {
         onChooseDealing={onChooseDealing}
         onLeaveRoom={vi.fn()}
         onSendEmote={vi.fn()}
-        onCopyRoomCode={vi.fn()}
-        onCopyRoomLink={vi.fn()}
       />,
     );
     const { rerender } = view;
 
-    fireEvent.input(view.getByLabelText("Cut size"), { target: { value: "7" } });
+    const slider = view.getByRole("slider", { name: "Cut size" });
+    expect(slider.closest('[data-slot="slider-track"]')).toBeNull();
+    fireEvent.input(slider, { target: { value: "7" } });
     expect(
       view.container.querySelector('[data-deck-pile="lifted"]')?.getAttribute("data-card-count"),
     ).toBe("7");
@@ -409,8 +375,6 @@ describe("GameLobbyView", () => {
         onChooseDealing={onChooseDealing}
         onLeaveRoom={vi.fn()}
         onSendEmote={vi.fn()}
-        onCopyRoomCode={vi.fn()}
-        onCopyRoomLink={vi.fn()}
       />,
     );
 
@@ -418,12 +382,16 @@ describe("GameLobbyView", () => {
     fireEvent.input(view.getByLabelText("Cut size"), { target: { value: "4" } });
     fireEvent.click(view.getByRole("button", { name: /Continue/ }));
     fireEvent.click(view.getByRole("button", { name: "Custom order" }));
-    act(() => {
-      dndContextProps.onDragEnd?.({
-        active: { id: "deal-player-1" },
-        over: { id: "deal-player-0" },
-      });
-    });
+    const blake = view.getByRole("option", { name: "Blake" });
+    blake.focus();
+    for (const key of [" ", "ArrowDown", "Escape"]) {
+      fireEvent.keyDown(blake, { key });
+    }
+    expect(view.getAllByRole("option")[0]).toBe(blake);
+    for (const key of [" ", "End", " "]) {
+      fireEvent.keyDown(blake, { key });
+    }
+    expect(view.getAllByRole("option")[2]).toBe(blake);
     fireEvent.click(view.getByRole("button", { name: "Start round" }));
 
     expect(onChooseDealing).toHaveBeenLastCalledWith({
@@ -432,4 +400,91 @@ describe("GameLobbyView", () => {
       order: [2, 0, 1],
     });
   });
+});
+
+it("disables ranked games in guest rooms and keeps the Quick action available", () => {
+  const mixed = players.map((player, i) => (i === 1 ? { ...player, isGuest: true } : player));
+  const onGameModeChange = vi.fn();
+  const view = renderLobby({
+    onGameModeChange,
+    room: makeRoom({ players: mixed }),
+    players: mixed,
+    currentPlayerId: "player-1",
+    roomActions: {
+      canCreateRoom: false,
+      canJoinRoom: false,
+      canLeaveRoom: true,
+      canStartGame: true,
+      canSelectGameMode: true,
+    },
+  });
+  expect(view.getByText("Guest")).toBeTruthy();
+  expect(view.getByText(/Tables with guests/)).toBeTruthy();
+  const ranked = view.getByRole("button", { name: "Ranked" });
+  expect(ranked.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(ranked);
+  expect(onGameModeChange).not.toHaveBeenCalled();
+  expect(view.getByRole("button", { name: "Quick" }).getAttribute("aria-pressed")).toBe("true");
+  expect((view.getByRole("button", { name: "Start game" }) as HTMLButtonElement).disabled).toBe(
+    false,
+  );
+  cleanup();
+});
+
+it("encodes the same localized home link in the QR code without forwarding private URL data", async () => {
+  const { roomShareUrl } = await import("#/lib/room-code");
+  const { default: encoder } = await import("qrcode-generator");
+  const before = location.href;
+  const previous = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  const writeText = vi.fn(async (_text: string) => {});
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  history.replaceState(null, "", "/en/dev-ui?view=lobby&secret=abc#section");
+  try {
+    const view = renderLobby({ room: makeRoom(), players, currentPlayerId: "player-1" });
+    fireEvent.click(view.getByRole("button", { name: "Share" }));
+    fireEvent.click(await view.findByRole("menuitem", { name: "Show QR code" }));
+    const qr = await view.findByRole("img", { name: "QR code for room ABCD12" });
+    const url = new URL(roomShareUrl("ABCD12"));
+    expect(url.origin).toBe(location.origin);
+    expect(url.pathname).toBe("/en");
+    expect(url.search).toBe("?room=ABCD12");
+    expect(url.hash).toBe("");
+    const expected = encoder(0, "M");
+    expected.addData(url.href);
+    expected.make();
+    const n = expected.getModuleCount();
+    expect(qr.getAttribute("viewBox")).toBe(`-4 -4 ${n + 8} ${n + 8}`);
+    const matrix = Array.from({ length: n }, () => Array<boolean>(n).fill(false));
+    const path = qr.querySelector("path")!.getAttribute("d")!;
+    for (const run of path.matchAll(/M(\d+) (\d+)h(\d+)v1H\d+z/g)) {
+      const [x, y, length] = run.slice(1).map(Number) as [number, number, number];
+      matrix[y]!.fill(true, x, x + length);
+    }
+    expect(matrix).toEqual(
+      Array.from({ length: n }, (_, i) =>
+        Array.from({ length: n }, (_, j) => expected.isDark(i, j)),
+      ),
+    );
+    fireEvent.click(view.getByRole("button", { name: "Copy link" }));
+    expect(writeText).toHaveBeenCalledWith(url.href);
+  } finally {
+    if (previous) Object.defineProperty(navigator, "clipboard", previous);
+    else Reflect.deleteProperty(navigator, "clipboard");
+    history.replaceState(null, "", before);
+    cleanup();
+  }
+});
+
+it("shares the active language even if the current address is a deep link", async () => {
+  const { roomShareUrl } = await import("#/lib/room-code");
+  const { getLocale, overwriteGetLocale } = await import("#/paraglide/runtime.js");
+  const current = getLocale;
+  try {
+    for (const locale of ["en", "lv"] as const) {
+      overwriteGetLocale(() => locale);
+      expect(roomShareUrl("W23Z4D")).toBe(location.origin + "/" + locale + "?room=W23Z4D");
+    }
+  } finally {
+    overwriteGetLocale(current);
+  }
 });

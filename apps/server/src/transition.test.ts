@@ -232,3 +232,77 @@ it("expires emotes without leaking them into later snapshots and rejects inactiv
   );
   expect(() => act(act(sent, b, withdraw), b, propose)).toThrow("player_inactive");
 });
+
+it("authorizes a replay only for the same seats and game, with a rotating dealer", () => {
+  const asking = act(started("quick"), a, propose);
+  const completed = act(asking, b, vote(asking, true));
+  const table = resetRoom(completed);
+  const gameId = completed.match!.id;
+  expect(table.rematch).toEqual({ gameId, gameMode: "quick", dealerIndex: 1, readyPlayerIds: [] });
+  const ready = { type: "set_rematch", data: { gameId, ready: true } } as const;
+  const offered = act(table, b, ready);
+  expect(act(offered, b, ready)).toEqual(offered);
+  expect(table.rematch?.readyPlayerIds).toEqual([]);
+  expect(restoredRoom(table.code, offered)).toEqual(offered);
+  expect(
+    act(offered, b, { ...ready, data: { gameId, ready: false } }).rematch?.readyPlayerIds,
+  ).toEqual([]);
+  expect(() => transition(offered, a, ready, () => false)).toThrow("players_disconnected");
+  expect(() =>
+    act(offered, a, { ...ready, data: { gameId: crypto.randomUUID(), ready: true } }),
+  ).toThrow("rematch_expired");
+  expect(join(offered, c).rematch).toBeUndefined();
+  expect(act(offered, b, leave).rematch).toBeUndefined();
+  expect(act(offered, a, start).rematch).toBeUndefined();
+  const next = act(offered, a, ready);
+  expect(next.rematch).toBeUndefined();
+  expect(next.pending).toMatchObject({ dealerIndex: 1, chooserIndex: 0, gameMode: "quick" });
+  expect(() => act(next, b, ready)).toThrow("rematch_expired");
+  expect(() =>
+    restoredRoom(table.code, {
+      ...offered,
+      rematch: { ...offered.rematch, readyPlayerIds: [c.playerId] },
+    }),
+  ).toThrow("Inconsistent");
+});
+it("keeps a guest table unranked and strips guest account IDs from public snapshots", () => {
+  const mixed = lobby({ ...b, isGuest: true });
+  expect(() => act(mixed, a, start)).toThrow("guest_quick_only");
+  expect(() =>
+    restoredRoom(mixed.code, { ...mixed, pending: act(lobby(b), a, start).pending }),
+  ).toThrow("Inconsistent");
+  expect(publicRoom(mixed, online, 0).players[1]?.userId).toBeUndefined();
+  expect(publicRoom(mixed, online, 0).gameMode).toBe("quick");
+  expect(
+    act(mixed, a, { ...start, data: { ...start.data, gameMode: "quick" } }).pending?.gameMode,
+  ).toBe("quick");
+});
+
+it("keeps ranked rematches ranked and skips the forfeited next dealer", () => {
+  const original = started("full", c, d);
+  const withoutNext = act(original, b, withdraw);
+  const requested = act(withoutNext, a, propose);
+  const approved = act(requested, c, vote(requested, true));
+  const finished = act(approved, d, vote(approved, true));
+  const table = resetRoom(finished);
+  expect(table.players).toEqual([a, c, d]);
+  expect(table.rematch?.dealerIndex).toBe(1);
+  const ready = { type: "set_rematch", data: { gameId: original.match!.id, ready: true } } as const;
+  expect(() => act(table, b, ready)).toThrow("player_inactive");
+  const two = act(act(table, c, ready), a, ready);
+  expect(two.pending).toBeUndefined();
+  expect(two.rematch?.readyPlayerIds).toEqual([c.playerId, a.playerId]);
+  const next = act(two, d, ready);
+  expect(next.pending).toEqual({
+    chooserIndex: 0,
+    chooserPlayerId: a.playerId,
+    dealerIndex: 1,
+    gameMode: "full",
+  });
+  const replay = act(next, a, choose);
+  expect(replay.match?.id).not.toBe(original.match!.id);
+  expect(replay.match?.game.players.map((p) => p.id)).toEqual([a.playerId, c.playerId, d.playerId]);
+  expect(replay.match?.game.gameMode).toBe("full");
+  expect(replay.match?.game.dealerIndex).toBe(1);
+  expect(replay.match?.game.round).toBe(1);
+});

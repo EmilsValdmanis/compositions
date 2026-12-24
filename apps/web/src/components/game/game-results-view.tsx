@@ -1,7 +1,15 @@
+import { useIsMobile } from "#/hooks/use-mobile";
+import { DealSummary } from "#/components/game/deal-summary";
+import RankingIcon from "@hugeicons/core-free-icons/RankingIcon";
+import { Coast } from "#/components/coast";
+import { SeatPortrait } from "#/components/game/player-strip";
 import { keyedCards } from "#/components/game/card";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Cards01Icon, Home01Icon, Sent02Icon, UserIcon } from "@hugeicons/core-free-icons";
+import Cards01Icon from "@hugeicons/core-free-icons/Cards01Icon";
+import Home01Icon from "@hugeicons/core-free-icons/Home01Icon";
+import Sent02Icon from "@hugeicons/core-free-icons/Sent02Icon";
+import UserIcon from "@hugeicons/core-free-icons/UserIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { type CompletedGameSnapshot } from "#/lib/game-lobby-state";
 import {
@@ -35,11 +43,11 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table";
-import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "#/components/ui/popover";
 import { Caption, P } from "#/components/typography";
 import { fireCelebrationConfetti, fireStreamingCelebrationConfetti } from "#/lib/confetti";
 import { useShouldReduceMotion } from "#/lib/reduced-motion";
-import { cn, getUserInitials } from "#/lib/utils";
+import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 
 type GameResultsViewProps = {
@@ -49,6 +57,7 @@ type GameResultsViewProps = {
   playerId: string;
   dealChoice: DealChoiceState;
   onStartNextRound?: () => void;
+  rematchAction?: ReactNode;
   onBackToLobby?: () => void;
   onChooseDealing: (choice: DealingChoiceRequest) => void;
   onSendEmote: (emoji: string) => void;
@@ -94,8 +103,6 @@ function rankingRows(
     }));
 }
 
-function noopResetDraftCompositions() {}
-
 function GradualScoreNumber({
   from,
   value,
@@ -117,19 +124,15 @@ function GradualScoreNumber({
   useEffect(() => {
     if (!isCounting || shouldReduceMotion || from === value) return;
 
-    const direction = value > from ? 1 : -1;
-    const distance = Math.abs(value - from);
-    let currentValue = from;
+    // NumberFlow interpolates between targets at the display refresh rate.
+    // Avoid restarting its animations once per point for three-digit scores.
+    const steps = Math.min(Math.abs(value - from), Math.ceil(duration / 40));
+    let step = 0;
     const timer = window.setInterval(() => {
-      const nextValue = currentValue + direction;
-      const hasReachedTarget =
-        (direction > 0 && nextValue >= value) || (direction < 0 && nextValue <= value);
-
-      currentValue = hasReachedTarget ? value : nextValue;
-      setDisplayedValue(currentValue);
-
-      if (hasReachedTarget) window.clearInterval(timer);
-    }, duration / distance);
+      step++;
+      setDisplayedValue(Math.round(from + (value - from) * (step / steps)));
+      if (step >= steps) window.clearInterval(timer);
+    }, duration / steps);
 
     return () => window.clearInterval(timer);
   }, [duration, from, isCounting, shouldReduceMotion, value]);
@@ -239,10 +242,12 @@ function WinnerCrown({ large = false }: { large?: boolean }) {
     <motion.span
       aria-hidden="true"
       className={cn(
-        "absolute z-20 origin-bottom-left font-emoji drop-shadow-sm",
-        large ? "-top-9 right-1 text-5xl/none" : "-top-4 -right-0.5 rotate-18 text-sm/none",
+        "absolute z-20 origin-bottom-left",
+        large ? "-top-8 right-1 w-16" : "-top-2.5 -right-0.5 w-4",
       )}
-      initial={{ opacity: 0, y: shouldReduceMotion ? 0 : -16, rotate: large ? -12 : 2, scale: 0.5 }}
+      initial={
+        shouldReduceMotion ? false : { opacity: 0, y: -16, rotate: large ? -12 : 2, scale: 0.5 }
+      }
       animate={{ opacity: 1, y: 0, rotate: large ? 8 : 18, scale: 1 }}
       transition={{
         delay: shouldReduceMotion ? 0 : large ? 0.45 : 0.16,
@@ -251,7 +256,7 @@ function WinnerCrown({ large = false }: { large?: boolean }) {
         damping: 17,
       }}
     >
-      👑
+      <img src="/tide/crown.svg" alt="" width="32" height="24" className="w-full" />
     </motion.span>
   );
 }
@@ -279,8 +284,8 @@ function GameWinnerTakeover({
   return (
     <motion.div
       data-slot="game-winner-takeover"
-      className="fixed inset-0 z-100 grid place-items-center overflow-hidden winner-spotlight p-6 text-center"
-      initial={{ opacity: 0 }}
+      className="winner-spotlight fixed inset-0 z-100 isolate grid place-items-center overflow-y-auto p-6 text-center"
+      initial={false}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: shouldReduceMotion ? 0.15 : 0.38 }}
@@ -288,39 +293,35 @@ function GameWinnerTakeover({
       aria-live="assertive"
       aria-label={m.wins_game({ name: winner.name })}
     >
+      <Coast />
       <motion.div
-        className="relative z-10 flex flex-col items-center"
+        className="champion relative z-10 flex min-w-0 flex-col items-center"
         initial={{ y: shouldReduceMotion ? 0 : 28, scale: shouldReduceMotion ? 1 : 0.82 }}
         animate={{ y: 0, scale: 1 }}
         transition={{ delay: 0.12, type: "spring", stiffness: 240, damping: 20 }}
       >
-        <Caption className="mb-8 font-semibold tracking-winner text-primary uppercase">
+        <Caption className="mb-10 rounded-full bg-card px-5 py-2 font-extrabold tracking-winner text-brand uppercase shadow-tide">
           {m.match_champion()}
         </Caption>
         <div className="relative mb-7">
           <Avatar className="size-28 md:size-36">
             {winner.imageUrl ? <AvatarImage src={winner.imageUrl} alt={winner.name} /> : null}
             <AvatarFallback>
-              <span className="text-3xl md:text-4xl">{getUserInitials(winner.name)}</span>
+              <SeatPortrait player={winner} />
             </AvatarFallback>
           </Avatar>
           <WinnerCrown large />
         </div>
         <motion.h1
-          className="font-heading text-4xl/none font-bold tracking-tighter text-balance md:text-7xl/none"
+          className="max-w-full font-heading text-4xl/none font-extrabold tracking-tight text-balance wrap-anywhere md:text-7xl/none"
           initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: shouldReduceMotion ? 0 : 0.42, duration: 0.45 }}
         >
           {winner.name}
         </motion.h1>
-        <P className="mt-4 text-muted-foreground">{m.wins_game({ name: winner.name })}</P>
-        <Button
-          type="button"
-          variant="secondary"
-          className="pointer-events-auto mt-10"
-          onClick={onComplete}
-        >
+        <P className="mt-4 font-bold">{m.wins_game({ name: winner.name })}</P>
+        <Button type="button" size="hero" className="pointer-events-auto mt-9" onClick={onComplete}>
           {m.final_scores()}
         </Button>
       </motion.div>
@@ -328,7 +329,7 @@ function GameWinnerTakeover({
   );
 }
 
-function LeftoverHandTooltip({
+function LeftoverHandPopover({
   handCount,
   hand,
   playerName,
@@ -343,12 +344,12 @@ function LeftoverHandTooltip({
     : m.cards_left({ count: handCount });
 
   return (
-    <Tooltip>
-      <TooltipTrigger
+    <Popover openOnHover delay={180}>
+      <PopoverTrigger
         render={
           <Button
             type="button"
-            variant="ghost"
+            variant="secondary"
             size="sm"
             className="ml-auto w-fit"
             disabled={!hasRevealedHand}
@@ -365,13 +366,19 @@ function LeftoverHandTooltip({
           <AnimatedNumber value={handCount} />
         </P>
         <HugeiconsIcon icon={Cards01Icon} data-icon="inline-end" />
-      </TooltipTrigger>
-      <TooltipContent className="flex max-w-53 flex-wrap justify-center">
-        {keyedCards(hand).map(({ card, key }) => (
-          <GameCard key={key} card={card} size="compact" />
-        ))}
-      </TooltipContent>
-    </Tooltip>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        className="max-h-(--available-height) w-[min(22rem,calc(100vw-2rem))] overflow-auto"
+      >
+        <PopoverTitle>{m.leftover_hand({ name: playerName })}</PopoverTitle>
+        <div className="flex flex-wrap justify-center gap-1.5 pb-1">
+          {keyedCards(hand).map(({ card, key }) => (
+            <GameCard key={key} card={card} size="compact" />
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -568,7 +575,7 @@ function ResultsScoreTable({
                 </P>
               </TableCell>
               <TableCell>
-                <div className="flex w-fit items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <Avatar
                     size="sm"
                     aria-label={
@@ -582,19 +589,23 @@ function ResultsScoreTable({
                       {playerName === m.unknown_player() ? (
                         <HugeiconsIcon icon={UserIcon} strokeWidth={2} />
                       ) : (
-                        getUserInitials(playerName)
+                        <SeatPortrait player={player ?? { name: playerName, seat: rank - 1 }} />
                       )}
                     </AvatarFallback>
                     {isRoundWinner ? <WinnerCrown /> : null}
                   </Avatar>
-                  <P size="sm" className={cn("font-medium", isRoundWinner && "text-primary")}>
+                  <P
+                    size="sm"
+                    title={playerName}
+                    className={cn("truncate font-bold", isRoundWinner && "text-primary")}
+                  >
                     {playerName}
                   </P>
                 </div>
               </TableCell>
               <TableCell className="text-right">
                 {playerState.hand && playerState.hand.length !== 0 ? (
-                  <LeftoverHandTooltip
+                  <LeftoverHandPopover
                     handCount={playerState.handCount}
                     hand={playerState.hand}
                     playerName={playerName}
@@ -618,16 +629,20 @@ export function GameResultsView({
   dealChoice,
   onStartNextRound,
   onBackToLobby,
+  rematchAction,
   onChooseDealing,
   onSendEmote,
   social,
   onSendFriendRequest,
 }: GameResultsViewProps) {
-  const winner = players.find(
-    (player) =>
-      player.playerId ===
-      (room?.conclusion?.winnerPlayerId ?? game.players[game.roundWinnerIndex]?.playerId),
-  );
+  const winner =
+    room?.conclusion?.kind === "technical_abort" || room?.conclusion?.kind === "mutual_end"
+      ? undefined
+      : players.find(
+          (player) =>
+            player.playerId ===
+            (room?.conclusion?.winnerPlayerId ?? game.players[game.roundWinnerIndex]?.playerId),
+        );
   const isGameOver = room?.phase === "game_over";
   const isHost = room?.hostPlayerId === playerId;
   const conclusion = room?.conclusion;
@@ -688,6 +703,112 @@ export function GameResultsView({
     void fireCelebrationConfetti({ delayMs: 250 });
   }, [isGameOver, isWinner, scoreRevealKey]);
 
+  const mobile = useIsMobile();
+  const nextDeal = !isGameOver && dealChoice.pendingDealChoice;
+  const waitingForDeal = nextDeal && !dealChoice.isDealChooser;
+  const scoreTable = (
+    <ResultsScoreTable
+      rows={visibleRows}
+      revealState={revealState}
+      scorePlayerIds={scorePlayerIds}
+      shouldReduceMotion={shouldReduceMotion}
+    />
+  );
+  const scoreSheet = (
+    <div className="result-screen" inert={winnerTakeover}>
+      <div className="result-players">
+        <GameBoardPlayers
+          players={players}
+          game={game}
+          showTurnIndicator={false}
+          onSendEmote={onSendEmote}
+          currentPlayerId={playerId}
+          social={social}
+          onSendFriendRequest={onSendFriendRequest}
+        />
+      </div>
+      <Card className="min-w-0" data-results>
+        <CardHeader>
+          <div className="result-heading">
+            {winner ? <img src="/tide/trophy.svg" alt="" width={54} height={54} /> : null}
+            <div className="min-w-0 flex-1">
+              <CardTitle>{resultTitle}</CardTitle>
+              <CardDescription>{resultDescription}</CardDescription>
+            </div>
+            <Badge variant={isGameOver ? "default" : "secondary"}>{resultBadge}</Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+          <div className="grid content-start gap-4">
+            {scoreTable}
+            {waitingForDeal ? (
+              <P
+                size="sm"
+                role="status"
+                className="text-center font-semibold text-muted-foreground"
+              >
+                {m.waiting_for_deal_chooser({
+                  name: dealChoice.dealChooserName ?? m.deal_chooser_fallback(),
+                })}
+                {" · "}
+                {m.dealer_named({ name: players[nextDeal.dealerIndex]?.name ?? m.a_player() })}
+              </P>
+            ) : null}
+          </div>
+        </CardContent>
+        {isGameOver ? (
+          <CardFooter className="shrink-0 justify-end">
+            {rematchAction}
+            <Button
+              type="button"
+              size="lg"
+              variant={rematchAction ? "outline" : "default"}
+              onClick={onBackToLobby}
+            >
+              <HugeiconsIcon icon={Home01Icon} data-icon="inline-start" />
+              {m.back_to_lobby()}
+            </Button>
+          </CardFooter>
+        ) : !dealChoice.pendingDealChoice ? (
+          <CardFooter className="shrink-0 flex-wrap justify-end">
+            {!isHost ? (
+              <P size="sm" className="mr-3 text-muted-foreground">
+                {m.waiting_for_host()}
+              </P>
+            ) : null}
+            <Button type="button" size="lg" onClick={onStartNextRound} disabled={!isHost}>
+              {m.start_next_round()}
+            </Button>
+          </CardFooter>
+        ) : null}
+      </Card>
+    </div>
+  );
+  if (nextDeal && dealChoice.isDealChooser) {
+    return (
+      <div className="lobby-layout round-deal" data-choosing={mobile || undefined}>
+        <DealChoicePanel
+          players={players}
+          dealChoice={dealChoice}
+          onChooseDealing={onChooseDealing}
+        />
+        {mobile ? (
+          <DealSummary
+            title={m.results()}
+            icon={<HugeiconsIcon icon={RankingIcon} />}
+            description={resultDescription}
+            onSendEmote={onSendEmote}
+          >
+            <div className="min-w-0" data-results>
+              {scoreTable}
+            </div>
+          </DealSummary>
+        ) : (
+          scoreSheet
+        )}
+      </div>
+    );
+  }
   return (
     <>
       <AnimatePresence>
@@ -700,68 +821,7 @@ export function GameResultsView({
         ) : null}
       </AnimatePresence>
 
-      <div className="m-auto grid w-full max-w-5xl gap-4 p-1 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <Card className="min-w-0">
-          <CardHeader>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <CardTitle>{resultTitle}</CardTitle>
-                <CardDescription>{resultDescription}</CardDescription>
-              </div>
-              <Badge variant={isGameOver ? "default" : "secondary"}>{resultBadge}</Badge>
-            </div>
-          </CardHeader>
-          <CardContent className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
-            <div className="grid content-start gap-4">
-              <ResultsScoreTable
-                rows={visibleRows}
-                revealState={revealState}
-                scorePlayerIds={scorePlayerIds}
-                shouldReduceMotion={shouldReduceMotion}
-              />
-
-              {!isGameOver ? (
-                <DealChoicePanel
-                  players={players}
-                  dealChoice={dealChoice}
-                  onChooseDealing={onChooseDealing}
-                />
-              ) : null}
-            </div>
-          </CardContent>
-          {isGameOver ? (
-            <CardFooter className="shrink-0 justify-end">
-              <Button type="button" onClick={onBackToLobby}>
-                <HugeiconsIcon icon={Home01Icon} data-icon="inline-start" />
-                {m.back_to_lobby()}
-              </Button>
-            </CardFooter>
-          ) : !dealChoice.pendingDealChoice ? (
-            <CardFooter className="shrink-0 flex-wrap justify-end">
-              {!isHost ? (
-                <P size="sm" className="mr-3 text-muted-foreground">
-                  {m.waiting_for_host()}
-                </P>
-              ) : null}
-              <Button type="button" onClick={onStartNextRound} disabled={!isHost}>
-                {m.start_next_round()}
-              </Button>
-            </CardFooter>
-          ) : null}
-        </Card>
-
-        <GameBoardPlayers
-          players={players}
-          game={game}
-          hasDraftedCompositions={false}
-          showTurnIndicator={false}
-          onResetDraftCompositions={noopResetDraftCompositions}
-          onSendEmote={onSendEmote}
-          currentPlayerId={playerId}
-          social={social}
-          onSendFriendRequest={onSendFriendRequest}
-        />
-      </div>
+      {scoreSheet}
     </>
   );
 }

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="screen" width="2" height="2" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v1H0zM1 1h1v1H1z"/>
+    </pattern>
+    <pattern id="fine" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v1H0zM2 2h1v1H2z"/>
+    </pattern>
+  </defs>
+  <path d="M0 0H24V2H20V4H14V6H8V8H4V10H0Z"/>
+  <path fill="url(#screen)" d="M0 0H24V8H20V10H14V12H8V14H4V16H0Z"/>
+  <path fill="url(#fine)" d="M0 0H24V12H20V14H14V16H8V18H4V20H0Z"/>
+</svg>

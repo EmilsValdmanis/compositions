@@ -1,5 +1,9 @@
 # Refactor decisions
 
+## Visual direction
+
+High Tide uses a dithered coast, pearl card faces and ink outlines. The interactive prototype's depth comes from perspective on the piles and card turns. Keep ranks and touch targets on the plane of the screen. The day and night layers share the same horizon so the theme can change in place without moving the board. The development board at `/en/dev-ui` exercises the design with the real controls and local game state.
+
 ## Game board
 
 - Use one table-draft planner for validation, editing, the request, and spectator previews. The four paths separately grouped insertions, reversed entries at the start of a composition, and excluded joker replacements. Keep the start insertion order and separate reclaim operation required by the game.
@@ -13,14 +17,14 @@
 - Share backend URL resolution and cookie forwarding at the frontend request boundary. Auth, admin, and leaderboard proxy calls each implemented the same forwarding policy. Keep public profile requests anonymous and keep private response cache policy where required.
 - Read the request session directly and return the verification result at the game connection endpoint. The client only needed to know whether a session exists. Remove the unused session functions, the former auth library's call shape, and the Google-only sign-in method's provider switch.
 - Define the sidebar state cookie next to its serialization policy. The router, shell, and sidebar each knew a piece of the cookie contract.
-- Share the theme and motion bootstrap settings with the runtime. Keep the document’s motion attribute in sync when another tab changes or clears storage. Use one media query for the sidebar and toast placement.
+- Share the theme and motion bootstrap settings with the runtime. Keep the document’s motion attribute in sync when another tab changes or clears storage. Keep toasts centered at the top at every viewport width, independently of the sidebar breakpoint.
 - Calculate notification expiry from each incoming snapshot and schedule from the earliest live invite. An invite that arrived after expiring could otherwise remain visible indefinitely.
 - Keep the development route guard and route identity together. The shared protected route and the development route both had to know the development URL exception.
 
 ## Realtime client
 
-- Keep wire types and lobby state transitions outside the React provider. View code currently imports its data contract from a component that owns socket timers and lifecycle. Give each provider its own store, shared by its descendants.
-- Use a single request identity for WebSocket commands and pending replies. Preserve reconnect backoff, resume after a transient failure, and pending action rejection on disconnect.
+- Keep wire types and lobby state transitions outside the React provider. Each provider owns one store shared by its descendants. Clear private data when the server assigns a new seat or ends the session.
+- Use a single request identity for WebSocket commands and pending replies. Retry transient failures with backoff, reject pending actions on disconnect and never replay a move when the page resumes. An expired session or a takeover in another tab requires an explicit restart.
 - Keep reply matching separate from state transitions. The server sends action results to multiple recipients, so promises match the initiating request and, for compatibility, its expected action and player.
 
 ## Backend server and storage

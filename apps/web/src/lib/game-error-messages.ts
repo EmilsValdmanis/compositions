@@ -2,6 +2,12 @@ import { m } from "#/paraglide/messages.js";
 
 export function gameErrorMessage(code: unknown) {
   switch (code) {
+    case "rematch_expired":
+      return m.rematch_expired();
+    case "guest_social":
+      return m.guest_social();
+    case "guest_quick_only":
+      return m.guest_quick_only();
     case "internal_error":
       return m.error_internal_error();
     case "rate_limit_exceeded":

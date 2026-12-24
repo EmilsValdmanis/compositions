@@ -1,7 +1,12 @@
 import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import { ClientError, type SocialState, type SocialUser } from "@compositions/protocol";
+import {
+  ClientError,
+  emptySocialState,
+  type SocialState,
+  type SocialUser,
+} from "@compositions/protocol";
 import type { Database, Transaction } from "./client";
 import { friendships as friends, invites, user } from "./schema";
 
@@ -12,14 +17,7 @@ const publicProfile = (t: typeof user) => ({ id: t.id, name: t.name, image: t.im
 // accepted friends get the active game, never requests or invites.
 export async function socialStates(db: Database, ids: string[], presence: Presence) {
   const states = new Map<string, SocialState>();
-  for (const userId of ids)
-    states.set(userId, {
-      userId,
-      friends: [],
-      incomingFriendRequests: [],
-      outgoingFriendRequestUserIds: [],
-      gameInvites: [],
-    });
+  for (const userId of ids) states.set(userId, emptySocialState(userId));
   if (!ids.length) return states;
   const recipient = alias(user, "recipient");
   const [pairs, offers] = await Promise.all([
@@ -133,7 +131,10 @@ export async function requireFriend(db: Database | Transaction, userId: string, 
 
 export async function requestFriend(db: Database, senderId: string, recipientId: string) {
   validatePair(senderId, recipientId);
-  const [recipient] = await db.select({ id: user.id }).from(user).where(eq(user.id, recipientId));
+  const [recipient] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(and(eq(user.id, recipientId), eq(user.isAnonymous, false)));
   if (!recipient) throw new ClientError("social_user_not_found");
   const [request] = await db
     .insert(friends)

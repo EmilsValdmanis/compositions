@@ -141,6 +141,7 @@ function FlyingCard({
           "--x": bounds.left + "px",
           "--y": bounds.top + "px",
           "--width": bounds.width + "px",
+          "--table-card-width": bounds.width + "px",
           "--height": bounds.height + "px",
           "--layer": layer,
         } as CSSProperties
@@ -148,7 +149,7 @@ function FlyingCard({
       aria-hidden="true"
     >
       {card ? (
-        <GameCard card={card} className="shadow-xl ring-1 ring-foreground/10" />
+        <GameCard card={card} className="h-full" />
       ) : (
         <div className="size-full rounded-xl border border-dashed border-border bg-background" />
       )}

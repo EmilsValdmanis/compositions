@@ -1,11 +1,12 @@
 import { draftPreviewForComposition } from "#/components/game/table-draft";
 // @vitest-environment jsdom
 
-import { DndContext } from "@dnd-kit/core";
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 import { GameBoardTable } from "#/components/game/game-board-table";
-import { type CardSnapshot } from "@compositions/protocol";
+import { type CardSnapshot, type TurnActivitySnapshot } from "@compositions/protocol";
+import type { TableCompositionView, DraftedCompositionView } from "./game-board-view-state";
+import { boardTableState } from "./game-board-table-state";
 
 // jsdom does not animate the number-flow custom element.
 await vi.mock("@number-flow/react", () => ({
@@ -13,6 +14,22 @@ await vi.mock("@number-flow/react", () => ({
 }));
 
 afterEach(cleanup);
+
+function TableFromSnapshots({
+  tableCompositions,
+  newCompositions,
+  turnActivity,
+  showDraftTotal,
+  ...props
+}: Omit<Parameters<typeof GameBoardTable>[0], "table"> & {
+  tableCompositions: TableCompositionView[];
+  newCompositions: DraftedCompositionView[];
+  turnActivity?: TurnActivitySnapshot;
+  showDraftTotal: boolean;
+}) {
+  const table = boardTableState(tableCompositions, newCompositions, turnActivity, showDraftTotal);
+  return <GameBoardTable {...props} table={table} />;
+}
 
 function renderDraftTable(
   showDraftTotal: boolean,
@@ -24,8 +41,8 @@ function renderDraftTable(
   viewerPlayerId?: string,
 ) {
   return render(
-    <DndContext>
-      <GameBoardTable
+    <>
+      <TableFromSnapshots
         tableCompositions={[]}
         newCompositions={[]}
         players={[]}
@@ -44,22 +61,22 @@ function renderDraftTable(
         viewerPlayerId={viewerPlayerId}
         showDraftTotal={showDraftTotal}
       />
-    </DndContext>,
+    </>,
   );
 }
 
 describe("GameBoardTable empty state", () => {
   it("uses the Empty component when the table has no compositions", () => {
     const view = render(
-      <DndContext>
-        <GameBoardTable
+      <>
+        <TableFromSnapshots
           tableCompositions={[]}
           newCompositions={[]}
           players={[]}
           canCompose={false}
           showDraftTotal={false}
         />
-      </DndContext>,
+      </>,
     );
 
     expect(view.container.querySelector('[data-slot="empty"]')).toBeTruthy();
@@ -70,8 +87,8 @@ describe("GameBoardTable empty state", () => {
 describe("GameBoardTable composition overflow", () => {
   it("keeps the start of an oversized composition reachable", () => {
     const view = render(
-      <DndContext>
-        <GameBoardTable
+      <>
+        <TableFromSnapshots
           tableCompositions={[
             {
               tableIndex: 0,
@@ -90,7 +107,7 @@ describe("GameBoardTable composition overflow", () => {
           canCompose={false}
           showDraftTotal={false}
         />
-      </DndContext>,
+      </>,
     );
 
     const compositionLane = view.container.querySelector('[data-slot="table-compositions"]');
@@ -103,8 +120,8 @@ describe("GameBoardTable composition overflow", () => {
 describe("draftPreviewForComposition", () => {
   it("does not reserve flex gaps for empty composition edge drafts", () => {
     const view = render(
-      <DndContext>
-        <GameBoardTable
+      <>
+        <TableFromSnapshots
           tableCompositions={[
             {
               tableIndex: 0,
@@ -127,7 +144,7 @@ describe("draftPreviewForComposition", () => {
           canCompose={false}
           showDraftTotal={false}
         />
-      </DndContext>,
+      </>,
     );
 
     const edgeDraftZones = view.container.querySelectorAll(
@@ -141,8 +158,8 @@ describe("draftPreviewForComposition", () => {
   it("animates additions and joker reclaims for spectators, not the acting player", () => {
     const renderPreview = (viewerPlayerId: string) =>
       render(
-        <DndContext>
-          <GameBoardTable
+        <>
+          <TableFromSnapshots
             tableCompositions={[
               {
                 tableIndex: 0,
@@ -180,7 +197,7 @@ describe("draftPreviewForComposition", () => {
             viewerPlayerId={viewerPlayerId}
             showDraftTotal={false}
           />
-        </DndContext>,
+        </>,
       );
     const view = renderPreview("player-2");
 
@@ -206,8 +223,8 @@ describe("draftPreviewForComposition", () => {
 
   it("includes the final added card in a completed composition's overlap", () => {
     const view = render(
-      <DndContext>
-        <GameBoardTable
+      <>
+        <TableFromSnapshots
           tableCompositions={[
             {
               tableIndex: 0,
@@ -242,7 +259,7 @@ describe("draftPreviewForComposition", () => {
           viewerPlayerId="player-2"
           showDraftTotal={false}
         />
-      </DndContext>,
+      </>,
     );
 
     const completedComposition = view.container.querySelector(
@@ -385,8 +402,8 @@ describe("GameBoardTable draft total", () => {
 
   it("counts a jack used to reclaim a joker toward the opening total", () => {
     const view = render(
-      <DndContext>
-        <GameBoardTable
+      <>
+        <TableFromSnapshots
           tableCompositions={[
             {
               tableIndex: 0,
@@ -431,7 +448,7 @@ describe("GameBoardTable draft total", () => {
           viewerPlayerId="player-1"
           showDraftTotal
         />
-      </DndContext>,
+      </>,
     );
 
     const total = [...view.container.querySelectorAll('[data-slot="badge"]')].find((badge) =>
@@ -454,12 +471,9 @@ describe("GameBoardTable draft placement", () => {
       value: scrollIntoView,
     });
 
-    const renderTable = (
-      newCompositions: Parameters<typeof GameBoardTable>[0]["newCompositions"],
-      showCue = false,
-    ) => (
-      <DndContext>
-        <GameBoardTable
+    const renderTable = (newCompositions: DraftedCompositionView[], showCue = false) => (
+      <>
+        <TableFromSnapshots
           tableCompositions={[]}
           newCompositions={newCompositions}
           showNewCompositionDropCue={showCue}
@@ -467,7 +481,7 @@ describe("GameBoardTable draft placement", () => {
           canCompose
           showDraftTotal={false}
         />
-      </DndContext>
+      </>
     );
     const view = render(renderTable([]));
     expect(scrollIntoView).not.toHaveBeenCalled();

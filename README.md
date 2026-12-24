@@ -23,7 +23,14 @@ bun run dev
 
 Open [the web app](http://localhost:3000/en) or [the development game board](http://localhost:3000/en/dev-ui). The API listens on port 8080. Docker exposes Postgres on loopback port 55432. `bun run db:down` stops the container and keeps its volume.
 
-The development board and [leaderboard](http://localhost:3000/en/dev-ui?view=elo) use local scenarios. Real multiplayer requires Google OAuth credentials in `apps/server/.env`. Register `http://localhost:8080/api/auth/callback/google` as the local redirect URI.
+The development board and [leaderboard](http://localhost:3000/dev-ui?view=elo) use local scenarios. To test real multiplayer, open the [guest sign-in screen](http://localhost:3000/dev-ui?view=signin) in two separate browser profiles. The local sample OAuth values are enough for guests. For Google accounts, configure the OAuth credentials in `apps/server/.env` and register `http://localhost:8080/api/auth/callback/google` as the local redirect URI.
+
+## Playing together
+
+- The lobby's **Share** menu copies a room code or link and can display a QR code. The browser generates the QR code locally. The link opens the localized home page and carries the room code through sign-in. A phone scanning a link needs access to the same web host, so a localhost link only works on that computer.
+- A guest can create or join Quick games, skip the introductory practice turn and replay it from the account menu. If anyone at the table is a guest, the server restricts that table to Quick mode. Guest play has no public profile, friend requests, spectator access or Elo. Returning in the same browser reconnects a valid session. Signing out or losing the last session to expiry releases the seat and forfeits an active game. Routine maintenance removes abandoned guests after a day and preserves game records.
+- Choose **Rematch** in the results or lobby to play the same mode with the same players. Anyone can cancel their own vote. When everyone agrees and is online, the next active player clockwise deals. A seat change or a new game clears the offer.
+- A temporary disconnect reconnects automatically. If a session ends, **Sign in** returns you to the current page through the sign-in flow. If another tab takes over your seat, use **Reload app** to resume here. The game never resends a move on reconnect.
 
 ## Workspace
 
@@ -34,7 +41,7 @@ The development board and [leaderboard](http://localhost:3000/en/dev-ui?view=elo
 | [packages/protocol](packages/protocol) | Zod contracts and inferred types for HTTP and WebSocket messages |
 | [packages/game](packages/game) | Card rules, scoring, legal moves, snapshots and shared draft helpers |
 | [packages/db](packages/db) | Drizzle, Bun SQL, Postgres migrations, analytics, social data and Elo |
-| [packages/auth](packages/auth) | Better Auth, Google OAuth and database sessions |
+| [packages/auth](packages/auth) | Better Auth, Google OAuth, guest access and database sessions |
 
 Turbo 2.11.17 orchestrates `dev` and `build`. Use `--filter=web` or `--filter=server` to select an app. Database migrations are explicit. Run `bun run db:generate` after editing the schema, review the SQL, then run `bun run db:check` and `bun run db:migrate`.
 

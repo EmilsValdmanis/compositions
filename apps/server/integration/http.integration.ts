@@ -240,3 +240,72 @@ it("passes the verified peer address to Better Auth on both public entry points"
   }
   expect(handler).toHaveBeenCalledTimes(2);
 });
+
+it("rejects malformed, oversized and cross-origin guest requests before issuing a cookie", async () => {
+  const post = (body: string, origin?: string, knownLength = true) =>
+    app.request(
+      config.BASE_URL + "/auth/guest",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(knownLength ? { "Content-Length": String(body.length) } : {}),
+          ...(origin ? { origin } : {}),
+        },
+        body,
+      },
+      { ip: "127.0.0.21" },
+    );
+  const valid = JSON.stringify({ name: "Lina" });
+  const oversized = JSON.stringify({ name: "Lina", padding: "x".repeat(1024) });
+  for (const [body, origin, expected, knownLength] of [
+    [valid, undefined, 403],
+    [valid, "https://other.example", 403],
+    ["{", config.FRONTEND_URL, 400],
+    [oversized, config.FRONTEND_URL, 413, true],
+    [oversized, config.FRONTEND_URL, 413, false],
+  ] as const) {
+    const response = await post(body, origin, knownLength);
+    expect(response.status).toBe(expected);
+    if (expected === 413)
+      expect(await response.json()).toMatchObject({ code: "payload_too_large" });
+    expect(response.headers.has("set-cookie")).toBe(false);
+  }
+});
+
+it("issues a signed guest session, validates names and never overwrites an existing login", async () => {
+  const guest = (name: string, cookie = "", origin = config.FRONTEND_URL) =>
+    app.request(
+      config.BASE_URL + "/auth/guest",
+      {
+        method: "POST",
+        headers: { origin, cookie, "Content-Type": "application/json" },
+        body: JSON.stringify({ name, isAdmin: true }),
+      },
+      { ip: "127.0.0.22" },
+    );
+  expect((await guest("A", "", "")).status).toBe(403);
+  for (const name of ["   ", "a".repeat(21), "a\nadmin", "<fake>", "a\u202eb"])
+    expect((await guest(name)).status).toBe(400);
+  const response = await guest("  Āris Ozols ");
+  expect(response.status).toBe(204);
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(await response.text()).toBe("");
+  const setCookie = response.headers.getSetCookie().find((s) => s.includes("session_token="))!;
+  expect(setCookie.toLowerCase()).toContain("httponly");
+  const cookie = setCookie.split(";")[0]!;
+  const identity = authSessionSchema.parse(
+    await (await request("/auth/session", cookie)).json(),
+  )!.user;
+  expect(identity).toMatchObject({ isGuest: true, name: "Āris Ozols", email: "", isAdmin: false });
+  expect((await request("/api/players/" + identity.id)).status).toBe(404);
+  expect((await request("/api/players/" + identity.id + "/games")).status).toBe(404);
+  expect((await guest("Another", cookie)).headers.getSetCookie()).toHaveLength(0);
+  const google = await login("Host");
+  expect((await guest("Another", google.cookie)).headers.getSetCookie()).toHaveLength(0);
+  expect((await request("/auth/onboarding/complete", cookie, "POST")).status).toBe(204);
+  expect((await request("/auth/logout", cookie, "POST")).status).toBe(204);
+  expect(await (await request("/auth/session", cookie)).json()).toBeNull();
+  for (let i = 0; i < 2; i++) expect((await guest("")).status).toBe(400);
+  expect((await guest("Nora")).status).toBe(429);
+});

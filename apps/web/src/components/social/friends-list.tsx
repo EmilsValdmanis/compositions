@@ -1,10 +1,8 @@
-import {
-  GameController03Icon,
-  UserGroupIcon,
-  UserIcon,
-  UserRemove01Icon,
-  ViewIcon,
-} from "@hugeicons/core-free-icons";
+import GameController03Icon from "@hugeicons/core-free-icons/GameController03Icon";
+import UserGroupIcon from "@hugeicons/core-free-icons/UserGroupIcon";
+import UserIcon from "@hugeicons/core-free-icons/UserIcon";
+import UserRemove01Icon from "@hugeicons/core-free-icons/UserRemove01Icon";
+import ViewIcon from "@hugeicons/core-free-icons/ViewIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -138,8 +136,16 @@ export function SidebarFriendsList({
   }
 
   return (
-    <SidebarGroup className="min-h-0 flex-1 overflow-hidden">
-      <SidebarGroupLabel>{m.friends()}</SidebarGroupLabel>
+    <SidebarGroup data-friends="" className="min-h-0 flex-1 overflow-hidden">
+      <SidebarGroupLabel>
+        {m.friends()}
+        {friends.length ? (
+          <span className="ml-auto flex items-center gap-1.5 tabular-nums">
+            <span className="size-2 rounded-full bg-success" aria-hidden="true" />
+            {friends.filter((friend) => friend.online).length} {m.friend_online()}
+          </span>
+        ) : null}
+      </SidebarGroupLabel>
       <SidebarGroupContent
         className="no-scrollbar min-h-0 flex-1 overflow-y-auto"
         aria-busy={isLoading}
@@ -179,7 +185,7 @@ export function SidebarFriendsList({
                       render={
                         <SidebarMenuButton
                           type="button"
-
+                          data-online={friend.online}
                           className="group-data-[collapsible=icon]:justify-center"
                           aria-label={m.open_friend_menu({ name: friend.name })}
                           tooltip={friend.name}
@@ -196,11 +202,11 @@ export function SidebarFriendsList({
                           variant={friend.online ? "default" : "destructive"}
                         />
                       </Avatar>
-                      <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5 group-data-[collapsible=icon]:hidden">
-                        <span className="min-w-0 truncate">{friend.name}</span>
+                      <div className="flex min-w-0 flex-1 flex-col items-start group-data-[collapsible=icon]:hidden">
+                        <span className="max-w-full truncate">{friend.name}</span>
                         {friend.activeGame ? (
                           <span
-                            className="flex shrink-0 items-center gap-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+                            className="flex shrink-0 items-center gap-1 text-xs whitespace-nowrap text-success tabular-nums"
                             aria-label={m.friend_in_game_duration({
                               duration: formatGameDuration(friend.activeGame.startedAt, now),
                             })}
@@ -219,10 +225,17 @@ export function SidebarFriendsList({
                     <DropdownMenuContent
                       align="start"
                       side={isMobile ? "bottom" : "right"}
-                      className="w-52"
+                      className="w-60 max-w-[calc(100vw-1rem)]"
                     >
                       <DropdownMenuGroup>
-                        <DropdownMenuLabel>{friend.name}</DropdownMenuLabel>
+                        <DropdownMenuLabel>
+                          <div className="flex min-w-0 items-center justify-between gap-2">
+                            <span className="truncate font-bold text-brand">{friend.name}</span>
+                            <span className="shrink-0">
+                              {friend.online ? m.friend_online() : m.friend_offline()}
+                            </span>
+                          </div>
+                        </DropdownMenuLabel>
                         {friend.activeGame ? (
                           <DropdownMenuItem
                             disabled={!onSpectate || !canSpectate || pending}

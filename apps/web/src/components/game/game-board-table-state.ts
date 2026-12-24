@@ -62,7 +62,15 @@ export function boardTableState(
 
   // An absent total is hidden. A null total shows '?' until every joker is resolved.
   const total = showTotal ? draftTotal(compositions, stagedNewDrafts, newCompositions) : undefined;
-  return { compositions, activityByIndex, stagedNewDrafts, newCompositions, total };
+  return {
+    compositions,
+    activityByIndex,
+    stagedNewDrafts,
+    newCompositions,
+    total,
+    activity,
+    showTotal,
+  };
 }
 
 function draftTotal(

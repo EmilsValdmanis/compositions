@@ -1,4 +1,6 @@
+import { inArray } from "drizzle-orm";
 import {
+  schema,
   consumeInvite,
   getInvite,
   inviteFriend,
@@ -9,7 +11,12 @@ import {
   type Database,
 } from "@compositions/db";
 import { gameOver, roundOver } from "@compositions/game";
-import { ClientError, type Command, type SocialCommand } from "@compositions/protocol";
+import {
+  ClientError,
+  emptySocialState,
+  type Command,
+  type SocialCommand,
+} from "@compositions/protocol";
 import { Audience, send, type Peer } from "./audience";
 import type { Limits } from "./limits";
 import { newRoom, trackTime, type Seat } from "./room";
@@ -55,6 +62,35 @@ export class Lobby {
     await Promise.all(this.notifications);
   }
 
+  // A guest has no way to sign back in after the last session expires.
+  // Temporary disconnects keep their seat. Permanent expiry uses the normal
+  // leave or forfeit transition, including host transfer and scoring.
+  async releaseExpiredGuests() {
+    const guests = this.rooms.guestSeats();
+    if (!guests.length) return;
+    const sessions = await this.db
+      .select({ id: schema.session.userId })
+      .from(schema.session)
+      .where(
+        inArray(
+          schema.session.userId,
+          guests.map((g) => g.userId),
+        ),
+      );
+    const live = new Set(sessions.map((s) => s.id));
+    for (const seat of guests) {
+      if (!live.has(seat.userId)) await this.releaseGuest(seat.userId);
+    }
+  }
+
+  releaseGuest(userId: string) {
+    return this.users.run(userId, async () => {
+      const current = this.rooms.forUser(userId);
+      const seat = current?.players.find((p) => p.userId === userId && p.isGuest);
+      if (seat) await this.play(seat);
+    });
+  }
+
   connect(peer: Peer) {
     const { userId, name, imageUrl } = peer;
     return this.users.run(userId, async () => {
@@ -66,6 +102,7 @@ export class Lobby {
         userId,
         name,
         imageUrl,
+        isGuest: peer.isGuest,
         sessionId: prior?.sessionId ?? crypto.randomUUID(),
         playerId: prior?.playerId ?? crypto.randomUUID(),
       };
@@ -92,7 +129,9 @@ export class Lobby {
           this.audience.game(next, { target: peer });
         });
       } else register();
-      this.notify([userId], true);
+      // Guest clients still need their own identity, but have no friends or invites to load.
+      if (peer.isGuest) send(peer, { type: "social_state", data: emptySocialState(userId) });
+      else this.notify([userId], true);
     });
   }
 
@@ -118,7 +157,7 @@ export class Lobby {
             }
           });
       } finally {
-        this.notify([userId]);
+        if (!peer.isGuest) this.notify([userId]);
       }
     });
   }
@@ -150,9 +189,10 @@ export class Lobby {
         case "respond_game_invite":
         case "spectate_game":
         case "stop_spectating":
+          if (peer.isGuest) throw new ClientError("guest_social");
           return this.social(peer, seat, cmd);
         default:
-          return this.play(peer, seat, cmd);
+          return this.play(seat, { peer, cmd });
       }
     });
   }
@@ -169,11 +209,16 @@ export class Lobby {
     });
   }
 
-  private async play(peer: Peer, seat: Seat, cmd: RoomCommand) {
-    const current = this.rooms.forUser(peer.userId);
+  private async play(seat: Seat, request?: { peer: Peer; cmd: RoomCommand }) {
+    const current = this.rooms.forUser(seat.userId);
     if (!current) throw new ClientError("join_room_first");
     const friends = await this.rooms.run(current.code, async (previous) => {
       const now = Date.now();
+      // Resolve an expired guest's departure inside the room queue. A deal
+      // or the last vote to finish the game could have committed ahead of us.
+      const cmd: RoomCommand =
+        request?.cmd ??
+        (previous.match ? { type: "forfeit_game", data: {} } : { type: "leave_room", data: {} });
       const { room, report } = transition(previous, seat, cmd, this.audience.online, now);
       if (cmd.type === "send_emote") {
         this.rooms.updateLocal(room);
@@ -193,7 +238,7 @@ export class Lobby {
         (phase === roundOver && previous.match?.game.phase !== roundOver);
       const next = await this.rooms.save(result, { report, checkpoint }, now);
       if (cmd.type === "leave_room") {
-        send(peer, { type: "left_room", data: {} });
+        if (request) send(request.peer, { type: "left_room", data: {} });
         if (next.players.length) this.audience.announce(next);
         return;
       }
@@ -202,8 +247,9 @@ export class Lobby {
         return;
       }
       if (cmd.type !== "choose_dealing" && cmd.type !== "draft_update") {
-        for (const target of new Set([peer, ...this.audience.participants(result)]))
-          success(target, cmd, seat.playerId);
+        const participants = new Set(this.audience.participants(result));
+        if (request) participants.add(request.peer);
+        for (const target of participants) success(target, cmd, seat.playerId);
       }
       if (
         phase !== gameOver &&
@@ -217,15 +263,16 @@ export class Lobby {
         this.audience.finish(room.code);
         this.audience.announce(next);
       }
-      if (cmd.type === "forfeit_game") send(peer, { type: "left_room", data: {} });
+      if (cmd.type === "forfeit_game" && request)
+        send(request.peer, { type: "left_room", data: {} });
       if (
         phase === gameOver ||
         (cmd.type === "choose_dealing" && !previous.match) ||
         cmd.type === "forfeit_game"
       )
-        return room.players.map((p) => p.userId);
+        return room.players.filter((p) => !p.isGuest).map((p) => p.userId);
     });
-    if (friends) this.notify(friends);
+    if (friends?.length) this.notify(friends);
   }
 
   private async social(peer: Peer, seat: Seat, cmd: SocialCommand) {

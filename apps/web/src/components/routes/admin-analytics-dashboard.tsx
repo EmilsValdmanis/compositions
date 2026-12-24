@@ -1,48 +1,23 @@
-import {
-  Alert02Icon,
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  Calendar03Icon,
-  RefreshIcon,
-} from "@hugeicons/core-free-icons";
+import Alert02Icon from "@hugeicons/core-free-icons/Alert02Icon";
+import ArrowLeftIcon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import ArrowRightIcon from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import Calendar03Icon from "@hugeicons/core-free-icons/Calendar03Icon";
+import RefreshIcon from "@hugeicons/core-free-icons/RefreshIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useQuery } from "@tanstack/react-query";
-import { useReducer, useState, type ReactNode } from "react";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  Rectangle,
-  XAxis,
-  YAxis,
-  type BarShapeProps,
-} from "recharts";
+import { lazy, Suspense, useReducer, useState } from "react";
 import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Button } from "#/components/ui/button";
 import { Calendar } from "#/components/ui/calendar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "#/components/ui/chart";
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover";
 import { Separator } from "#/components/ui/separator";
 import { Skeleton } from "#/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
-import { H2 } from "#/components/typography";
-import {
-  type AdminAnalytics,
-  type AdminAnalyticsRange,
-  type AdminAnalyticsTotals,
-} from "@compositions/protocol/http";
+import { H1, H2 } from "#/components/typography";
+import { type AdminAnalyticsRange, type AdminAnalyticsTotals } from "@compositions/protocol/http";
+import { formatFullDate } from "#/lib/admin-analytics-format";
+import { formatPlaytime } from "#/lib/format-playtime";
 import { adminAnalyticsOptions } from "#/lib/admin-analytics";
 import {
   analyticsPeriodRange,
@@ -52,6 +27,9 @@ import {
 } from "#/lib/admin-analytics-date";
 import { m } from "#/paraglide/messages.js";
 import { getLocale, type Locale } from "#/paraglide/runtime.js";
+
+// Reports and totals can render independently of the timeline.
+const AnalyticsCharts = lazy(() => import("./admin-analytics-charts"));
 
 const NUMBER_FORMATTERS: Record<Locale, Intl.NumberFormat> = {
   en: new Intl.NumberFormat("en"),
@@ -63,30 +41,8 @@ const PERCENT_FORMATTERS: Record<Locale, Intl.NumberFormat> = {
   lv: new Intl.NumberFormat("lv", { style: "percent", maximumFractionDigits: 1 }),
 };
 
-const AXIS_DATE_FORMATTERS: Record<Locale, Intl.DateTimeFormat> = {
-  en: new Intl.DateTimeFormat("en", { month: "short", day: "numeric" }),
-  lv: new Intl.DateTimeFormat("lv", { month: "short", day: "numeric" }),
-};
-
-const FULL_DATE_FORMATTERS: Record<Locale, Intl.DateTimeFormat> = {
-  en: new Intl.DateTimeFormat("en", { dateStyle: "medium" }),
-  lv: new Intl.DateTimeFormat("lv", { dateStyle: "medium" }),
-};
-
 export function defaultDateRange(): AdminAnalyticsRange {
   return analyticsPeriodRange("month", currentAnalyticsDate());
-}
-
-function parseCalendarDate(value: string) {
-  return new Date(`${value}T00:00:00`);
-}
-
-function formatAxisDate(value: string) {
-  return AXIS_DATE_FORMATTERS[getLocale()].format(parseCalendarDate(value));
-}
-
-function formatFullDate(value: string) {
-  return FULL_DATE_FORMATTERS[getLocale()].format(parseCalendarDate(value));
 }
 
 function formatDateRange(value: AdminAnalyticsRange) {
@@ -123,7 +79,7 @@ export function DateRangePicker({
   }
 
   return (
-    <div className="flex w-full items-center gap-1 sm:w-auto">
+    <div className="range-controls">
       <Button
         variant="outline"
         size="icon"
@@ -149,9 +105,12 @@ export function DateRangePicker({
           }
         >
           <HugeiconsIcon icon={Calendar03Icon} data-icon="inline-start" />
-          <span className="truncate">{formatDateRange(value)}</span>
+          <span className="text-center leading-tight text-balance whitespace-normal">
+            {formatDateRange(value)}
+          </span>
         </PopoverTrigger>
         <PopoverContent
+          data-range-selector=""
           align="end"
           className="max-h-(--available-height) w-auto max-w-(--available-width) overflow-auto overscroll-contain"
           initialFocus='[data-slot="calendar-day"][tabindex="0"]'
@@ -212,43 +171,6 @@ export function DateRangePicker({
   );
 }
 
-function topStackRadius(
-  point: AdminAnalytics["points"][number],
-  dataKey: keyof AdminAnalytics["points"][number],
-  stackKeys: readonly (keyof AdminAnalytics["points"][number])[],
-): number | [number, number, number, number] {
-  const dataKeyIndex = stackKeys.indexOf(dataKey);
-  const isVisible = Number(point[dataKey]) > 0;
-  const hasVisibleSegmentAbove = stackKeys
-    .slice(dataKeyIndex + 1)
-    .some((key) => Number(point[key]) > 0);
-  return isVisible && !hasVisibleSegmentAbove ? [4, 4, 0, 0] : 0;
-}
-
-function roundedStackShape({
-  dataKey,
-  stackKeys,
-}: {
-  dataKey: keyof AdminAnalytics["points"][number];
-  stackKeys: readonly (keyof AdminAnalytics["points"][number])[];
-}) {
-  return (props: BarShapeProps) => (
-    <Rectangle
-      {...props}
-      radius={topStackRadius(props.payload as AdminAnalytics["points"][number], dataKey, stackKeys)}
-    />
-  );
-}
-
-function formatPlaytime(seconds: number) {
-  const minutes = Math.round(seconds / 60);
-  const hours = Math.floor(minutes / 60);
-  const remainingMinutes = minutes % 60;
-  return hours > 0
-    ? m.playtime_hours_minutes({ hours, minutes: remainingMinutes })
-    : m.playtime_minutes({ minutes });
-}
-
 function SummaryCard({ label, value }: { label: string; value: string }) {
   return (
     <Card size="sm">
@@ -265,7 +187,7 @@ function SummaryCard({ label, value }: { label: string; value: string }) {
 function SummaryGrid({ current }: { current: AdminAnalyticsTotals }) {
   const numberFormatter = NUMBER_FORMATTERS[getLocale()];
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="admin-totals">
       <SummaryCard label={m.games_played()} value={numberFormatter.format(current.games)} />
       <SummaryCard
         label={m.admin_analytics_active_players()}
@@ -273,7 +195,7 @@ function SummaryGrid({ current }: { current: AdminAnalyticsTotals }) {
       />
       <SummaryCard
         label={m.total_playtime()}
-        value={formatPlaytime(current.activePlaytimeSeconds)}
+        value={formatPlaytime(current.activePlaytimeSeconds, "round")}
       />
       <SummaryCard
         label={m.admin_analytics_healthy_finish_rate()}
@@ -283,198 +205,20 @@ function SummaryGrid({ current }: { current: AdminAnalyticsTotals }) {
   );
 }
 
-function AnalyticsChartCard({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
+function ChartSkeleton() {
   return (
-    <Card size="sm" className="min-w-0">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        <CardDescription>{description}</CardDescription>
-      </CardHeader>
-      <CardContent className="min-w-0">{children}</CardContent>
-    </Card>
-  );
-}
-
-function ChartXAxis() {
-  return (
-    <XAxis
-      dataKey="date"
-      tickLine={false}
-      axisLine={false}
-      tickMargin={8}
-      minTickGap={28}
-      tickFormatter={formatAxisDate}
-    />
-  );
-}
-
-function ChartYAxis() {
-  return <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={28} />;
-}
-
-function AnalyticsCharts({ analytics }: { analytics: AdminAnalytics }) {
-  const usageConfig = {
-    games: { label: m.games_label(), color: "var(--chart-1)" },
-    activePlayers: { label: m.admin_analytics_active_players(), color: "var(--chart-3)" },
-  } satisfies ChartConfig;
-  const playersConfig = {
-    newPlayers: { label: m.admin_analytics_new_players(), color: "var(--chart-2)" },
-    returningPlayers: { label: m.admin_analytics_returning_players(), color: "var(--chart-4)" },
-  } satisfies ChartConfig;
-  const playerStackKeys = ["newPlayers", "returningPlayers"] as const;
-  const outcomeConfig = {
-    completed: { label: m.admin_analytics_completed(), color: "var(--chart-1)" },
-    forfeit: { label: m.forfeit(), color: "var(--chart-2)" },
-    mutualEnd: { label: m.admin_analytics_mutual_end(), color: "var(--chart-3)" },
-    technicalAbort: { label: m.admin_analytics_technical_abort(), color: "var(--chart-4)" },
-    abandoned: { label: m.admin_analytics_abandoned(), color: "var(--chart-5)" },
-    inProgress: { label: m.admin_analytics_in_progress(), color: "var(--muted-foreground)" },
-  } satisfies ChartConfig;
-  const outcomeStackKeys = [
-    "completed",
-    "forfeit",
-    "mutualEnd",
-    "technicalAbort",
-    "abandoned",
-    "inProgress",
-  ] as const;
-  const bugConfig = {
-    bugReports: { label: m.admin_analytics_reports_created(), color: "var(--chart-2)" },
-    bugsResolved: { label: m.admin_analytics_reports_resolved(), color: "var(--chart-4)" },
-  } satisfies ChartConfig;
-  const medianResolution =
-    analytics.current.bugsResolved > 0
-      ? formatPlaytime(analytics.current.medianBugResolutionSeconds)
-      : "—";
-  const tooltipContent = (
-    <ChartTooltipContent
-      labelFormatter={(_, payload) => {
-        const point = payload[0]?.payload as { date?: string } | undefined;
-        return point?.date ? formatFullDate(point.date) : "";
-      }}
-    />
-  );
-
-  return (
-    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-      <AnalyticsChartCard
-        title={m.admin_analytics_usage_trend()}
-        description={m.admin_analytics_usage_trend_description()}
-      >
-        <ChartContainer config={usageConfig} className="h-64 w-full">
-          <LineChart accessibilityLayer data={analytics.points} margin={{ left: 0, right: 12 }}>
-            <CartesianGrid vertical={false} />
-            <ChartXAxis />
-            <ChartYAxis />
-            <ChartTooltip content={tooltipContent} />
-            <ChartLegend content={<ChartLegendContent />} />
-            <Line
-              dataKey="games"
-              type="monotone"
-              stroke={usageConfig.games.color}
-              strokeWidth={2}
-              dot={false}
-            />
-            <Line
-              dataKey="activePlayers"
-              type="monotone"
-              stroke={usageConfig.activePlayers.color}
-              strokeWidth={2}
-              dot={false}
-            />
-          </LineChart>
-        </ChartContainer>
-      </AnalyticsChartCard>
-
-      <AnalyticsChartCard
-        title={m.admin_analytics_player_mix()}
-        description={m.admin_analytics_player_mix_description()}
-      >
-        <ChartContainer config={playersConfig} className="h-64 w-full">
-          <BarChart accessibilityLayer data={analytics.points} margin={{ left: 0, right: 12 }}>
-            <CartesianGrid vertical={false} />
-            <ChartXAxis />
-            <ChartYAxis />
-            <ChartTooltip content={tooltipContent} />
-            <ChartLegend content={<ChartLegendContent />} />
-            <Bar
-              dataKey="newPlayers"
-              stackId="players"
-              fill={playersConfig.newPlayers.color}
-              shape={roundedStackShape({ dataKey: "newPlayers", stackKeys: playerStackKeys })}
-            />
-            <Bar
-              dataKey="returningPlayers"
-              stackId="players"
-              fill={playersConfig.returningPlayers.color}
-              shape={roundedStackShape({ dataKey: "returningPlayers", stackKeys: playerStackKeys })}
-            />
-          </BarChart>
-        </ChartContainer>
-      </AnalyticsChartCard>
-
-      <AnalyticsChartCard
-        title={m.admin_analytics_game_outcomes()}
-        description={m.admin_analytics_game_outcomes_description()}
-      >
-        <ChartContainer config={outcomeConfig} className="h-64 w-full">
-          <BarChart accessibilityLayer data={analytics.points} margin={{ left: 0, right: 12 }}>
-            <CartesianGrid vertical={false} />
-            <ChartXAxis />
-            <ChartYAxis />
-            <ChartTooltip content={tooltipContent} />
-            <ChartLegend content={<ChartLegendContent className="flex-wrap" />} />
-            {outcomeStackKeys.map((dataKey) => (
-              <Bar
-                key={dataKey}
-                dataKey={dataKey}
-                stackId="outcomes"
-                fill={outcomeConfig[dataKey].color}
-                shape={roundedStackShape({ dataKey, stackKeys: outcomeStackKeys })}
-              />
-            ))}
-          </BarChart>
-        </ChartContainer>
-      </AnalyticsChartCard>
-
-      <AnalyticsChartCard
-        title={m.admin_analytics_bug_activity()}
-        description={m.admin_analytics_bug_activity_description({ median: medianResolution })}
-      >
-        <ChartContainer config={bugConfig} className="h-64 w-full">
-          <AreaChart accessibilityLayer data={analytics.points} margin={{ left: 0, right: 12 }}>
-            <CartesianGrid vertical={false} />
-            <ChartXAxis />
-            <ChartYAxis />
-            <ChartTooltip content={tooltipContent} />
-            <ChartLegend content={<ChartLegendContent />} />
-            <Area
-              dataKey="bugReports"
-              type="monotone"
-              fill={bugConfig.bugReports.color}
-              fillOpacity={0.18}
-              stroke={bugConfig.bugReports.color}
-              strokeWidth={2}
-            />
-            <Area
-              dataKey="bugsResolved"
-              type="monotone"
-              fill={bugConfig.bugsResolved.color}
-              fillOpacity={0.18}
-              stroke={bugConfig.bugsResolved.color}
-              strokeWidth={2}
-            />
-          </AreaChart>
-        </ChartContainer>
-      </AnalyticsChartCard>
+    <div className="admin-charts">
+      {Array.from({ length: 4 }, (_, index) => (
+        <Card key={index} size="sm">
+          <CardHeader>
+            <Skeleton className="h-5 w-36" />
+            <Skeleton className="h-4 w-56 max-w-full" />
+          </CardHeader>
+          <CardContent>
+            <Skeleton className="h-64 w-full" />
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 }
@@ -482,7 +226,7 @@ function AnalyticsCharts({ analytics }: { analytics: AdminAnalytics }) {
 function AnalyticsSkeleton() {
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="admin-totals">
         {Array.from({ length: 4 }, (_, index) => (
           <Card key={index} size="sm">
             <CardHeader>
@@ -492,32 +236,26 @@ function AnalyticsSkeleton() {
           </Card>
         ))}
       </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {Array.from({ length: 4 }, (_, index) => (
-          <Card key={index} size="sm">
-            <CardHeader>
-              <Skeleton className="h-5 w-36" />
-              <Skeleton className="h-4 w-56 max-w-full" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-64 w-full" />
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <ChartSkeleton />
     </div>
   );
 }
 
-export function AdminAnalyticsDashboard() {
+export function AdminAnalyticsDashboard({
+  getOptions = adminAnalyticsOptions,
+}: {
+  getOptions?: typeof adminAnalyticsOptions;
+}) {
   const [dateRange, setDateRange] = useState(defaultDateRange);
-  const { data, isError, isPending, refetch } = useQuery(adminAnalyticsOptions(dateRange));
+  const { data, isError, isPending, refetch } = useQuery(getOptions(dateRange));
 
   return (
-    <Card className="min-w-0">
-      <CardHeader className="flex flex-col sm:flex-row sm:items-start sm:justify-between">
+    <Card data-analytics="" className="min-w-0">
+      <CardHeader className="flex flex-col flex-wrap sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <CardTitle>{m.admin_analytics_title()}</CardTitle>
+          <CardTitle>
+            <H1>{m.admin_analytics_title()}</H1>
+          </CardTitle>
           <CardDescription>{m.admin_analytics_description()}</CardDescription>
         </div>
         <DateRangePicker value={dateRange} onChange={setDateRange} />
@@ -540,7 +278,9 @@ export function AdminAnalyticsDashboard() {
         ) : (
           <div className="flex min-w-0 flex-col gap-4">
             <SummaryGrid current={data.current} />
-            <AnalyticsCharts analytics={data} />
+            <Suspense fallback={<ChartSkeleton />}>
+              <AnalyticsCharts analytics={data} />
+            </Suspense>
           </div>
         )}
       </CardContent>

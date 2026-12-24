@@ -1,3 +1,7 @@
+import type { ReactNode } from "react";
+import { useIsMobile } from "#/hooks/use-mobile";
+import { DealSummary } from "#/components/game/deal-summary";
+import { RoomShare } from "#/components/game/room-share";
 import { type CompletedGameSnapshot } from "#/lib/game-lobby-state";
 import {
   type DealingChoiceRequest,
@@ -7,18 +11,11 @@ import {
   type RoomSnapshot,
   type SocialState,
 } from "@compositions/protocol";
-import {
-  AddCircleIcon,
-  ChevronDownIcon,
-  Copy01Icon,
-  CopyLinkIcon,
-  JokerIcon,
-  Login02Icon,
-  RankingIcon,
-  Share08Icon,
-  UserGroupIcon,
-  ZapIcon,
-} from "@hugeicons/core-free-icons";
+import AddCircleIcon from "@hugeicons/core-free-icons/AddCircleIcon";
+import Login02Icon from "@hugeicons/core-free-icons/Login02Icon";
+import RankingIcon from "@hugeicons/core-free-icons/RankingIcon";
+import UserGroupIcon from "@hugeicons/core-free-icons/UserGroupIcon";
+import ZapIcon from "@hugeicons/core-free-icons/ZapIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { DealChoicePanel, type DealChoiceState } from "#/components/game/deal-choice-panel";
 import { PlayerEmotePicker } from "#/components/game/player-emotes";
@@ -28,12 +25,6 @@ import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "#/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "#/components/ui/dropdown-menu";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "#/components/ui/empty";
 import {
   Field,
@@ -51,12 +42,11 @@ import {
 } from "#/components/ui/input-group";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from "#/components/ui/item";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
-import { H2, H3 } from "#/components/typography";
+import { TitleScreen } from "#/components/game/title-screen";
+import { H2 } from "#/components/typography";
 import { isCompleteRoomCode, ROOM_CODE_LENGTH } from "#/lib/room-code";
 import { cn } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
-
-type AsyncAction = () => Promise<void> | void;
 
 type RoomActions = {
   canCreateRoom: boolean;
@@ -74,6 +64,7 @@ type GameLobbyViewProps = {
   roomCode: string;
   gameMode?: GameMode;
   roomActions: RoomActions;
+  rematchAction?: ReactNode;
   dealChoice: DealChoiceState;
   onRoomCodeChange: (roomCode: string) => void;
   onCreateRoom: () => void;
@@ -83,8 +74,6 @@ type GameLobbyViewProps = {
   onChooseDealing: (choice: DealingChoiceRequest) => void;
   onLeaveRoom: () => void;
   onSendEmote: (emoji: string) => void;
-  onCopyRoomCode: AsyncAction;
-  onCopyRoomLink: AsyncAction;
   social?: SocialState;
   currentPlayerId?: string;
   onSendFriendRequest?: (userId: string) => Promise<unknown>;
@@ -98,6 +87,7 @@ export function GameLobbyView({
   roomCode,
   gameMode = "full",
   roomActions,
+  rematchAction,
   dealChoice,
   onRoomCodeChange,
   onGameModeChange,
@@ -107,8 +97,6 @@ export function GameLobbyView({
   onChooseDealing,
   onLeaveRoom,
   onSendEmote,
-  onCopyRoomCode,
-  onCopyRoomLink,
   social,
   currentPlayerId,
   onSendFriendRequest,
@@ -116,81 +104,172 @@ export function GameLobbyView({
   const { canCreateRoom, canJoinRoom, canLeaveRoom, canStartGame, canSelectGameMode } = roomActions;
   const victorPlayerId = completedGame?.game.players[completedGame.game.roundWinnerIndex]?.playerId;
   const victor = players.find((player) => player.playerId === victorPlayerId) ?? null;
+  const isMobile = useIsMobile();
   const connectedCount = players.filter((player) => player.connected).length;
+  const guestTable = players.some((player) => player.isGuest);
   const isHost = Boolean(room && currentPlayerId === room.hostPlayerId);
   const canSubmitRoomCode = canJoinRoom && isCompleteRoomCode(roomCode);
 
-  return (
-    <div
-      className={cn(
-        "mx-auto my-auto grid w-full gap-4 p-2",
-        room ? "max-w-5xl lg:grid-cols-[minmax(0,1fr)_22rem]" : "max-w-lg",
-      )}
-    >
-      <Card className="min-w-0">
-        <CardHeader>
-          <div
-            className={cn(
-              "flex flex-wrap justify-between gap-3",
-              room ? "items-start" : "items-center",
-            )}
+  if (!room) {
+    return (
+      <TitleScreen>
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canSubmitRoomCode) {
+              onJoinRoom(roomCode.trim());
+            }
+          }}
+        >
+          <Button
+            type="button"
+            size="hero"
+            className="w-full"
+            onClick={onCreateRoom}
+            disabled={!canCreateRoom}
           >
-            <div className={cn("flex min-w-0 items-center gap-2", !room && "mx-auto")}>
-              <HugeiconsIcon icon={JokerIcon} className="size-7 text-primary" aria-hidden="true" />
-              <div className="min-w-0">
-                <H3>{m.compositions()}</H3>
+            <HugeiconsIcon icon={AddCircleIcon} data-icon="inline-start" />
+            {m.create_room()}
+          </Button>
+          <FieldGroup>
+            <Field>
+              <FieldLabel htmlFor="room-code" className="sr-only">
+                {m.room_code()}
+              </FieldLabel>
+              <InputGroup className="h-13 overflow-hidden">
+                <InputGroupInput
+                  id="room-code"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  value={roomCode}
+                  onChange={(event) => onRoomCodeChange(event.target.value.toUpperCase())}
+                  placeholder={m.room_code()}
+                  maxLength={ROOM_CODE_LENGTH}
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    type="submit"
+                    variant="secondary"
+                    size="sm"
+                    disabled={!canSubmitRoomCode}
+                  >
+                    <HugeiconsIcon icon={Login02Icon} data-icon="inline-start" />
+                    {m.join()}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+            </Field>
+          </FieldGroup>
+        </form>
+      </TitleScreen>
+    );
+  }
+  const roomBanner = (
+    <Item variant="muted" className="flex-nowrap" data-room-code>
+      <ItemContent>
+        <ItemDescription>{m.room_code()}</ItemDescription>
+        <ItemTitle>
+          <H2 className="tracking-wider tabular-nums">{room.code}</H2>
+        </ItemTitle>
+      </ItemContent>
+      <ItemActions>
+        <RoomShare code={room.code} />
+      </ItemActions>
+    </Item>
+  );
+  const leaveRoom = (
+    <Button
+      type="button"
+      variant="outline"
+      size="lg"
+      onClick={onLeaveRoom}
+      disabled={!canLeaveRoom}
+    >
+      {m.leave_room()}
+    </Button>
+  );
+  const seatList = (
+    <PlayerStrip
+      players={players}
+      game={game}
+      currentPlayerId={currentPlayerId}
+      social={social}
+      onSendFriendRequest={onSendFriendRequest}
+    />
+  );
+  const onlineCount = (
+    <Badge variant="secondary">
+      <AnimatedNumber value={connectedCount} />/{players.length} {m.online()}
+    </Badge>
+  );
+
+  if (dealChoice.pendingDealChoice) {
+    // Keep the cut and order controls in place across an orientation change.
+    // On small screens the chooser can still see the table or leave via the header.
+    const compact = isMobile && dealChoice.isDealChooser;
+    const table = (
+      <div className="lobby-seats">
+        {roomBanner}
+        {seatList}
+        {leaveRoom}
+      </div>
+    );
+    return (
+      <div className="lobby-layout" data-choosing={compact || undefined}>
+        <DealChoicePanel
+          players={players}
+          dealChoice={dealChoice}
+          onChooseDealing={onChooseDealing}
+        />
+        {compact ? (
+          <DealSummary
+            title={m.lobby()}
+            icon={<HugeiconsIcon icon={UserGroupIcon} />}
+            description={
+              <>
+                {m.players()} · {connectedCount}/{players.length} {m.online()}
+              </>
+            }
+            onSendEmote={onSendEmote}
+          >
+            {table}
+          </DealSummary>
+        ) : (
+          <Card className="min-w-0">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle>{m.lobby()}</CardTitle>
+                {onlineCount}
+                <PlayerEmotePicker onSendEmote={onSendEmote} />
               </div>
+            </CardHeader>
+            <CardContent>{table}</CardContent>
+          </Card>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="lobby-layout">
+      <div className="lobby-setup">
+        <Card className="min-w-0" data-lobby>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle>{m.lobby()}</CardTitle>
+              {onlineCount}
             </div>
-            {room ? (
-              <Badge variant="secondary">
-                <>
-                  <AnimatedNumber value={connectedCount} />/
-                  <AnimatedNumber value={players.length} /> {m.online()}
-                </>
-              </Badge>
-            ) : null}
-          </div>
-        </CardHeader>
-        <CardContent>
-          {room ? (
-            <div className="grid gap-4">
-              <Item variant="muted" className="flex-nowrap">
-                <ItemContent>
-                  <ItemDescription>{m.room_code()}</ItemDescription>
-                  <ItemTitle>
-                    <H2 className="tabular-nums">{room.code}</H2>
-                  </ItemTitle>
-                </ItemContent>
-                <ItemActions>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger render={<Button type="button" variant="outline" />}>
-                      <HugeiconsIcon icon={Share08Icon} strokeWidth={2} data-icon="inline-start" />
-                      {m.share()}
-                      <HugeiconsIcon
-                        icon={ChevronDownIcon}
-                        strokeWidth={2}
-                        data-icon="inline-end"
-                      />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
-                      <DropdownMenuItem onSelect={() => void onCopyRoomCode()}>
-                        <HugeiconsIcon icon={Copy01Icon} strokeWidth={2} />
-                        {m.copy_code()}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => void onCopyRoomLink()}>
-                        <HugeiconsIcon icon={CopyLinkIcon} strokeWidth={2} />
-                        {m.copy_link()}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </ItemActions>
-              </Item>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-5">
+              {roomBanner}
               {isHost ? (
                 <FieldSet>
                   <FieldLegend variant="label">{m.game_mode()}</FieldLegend>
                   <ToggleGroup
                     deselectable={false}
-                    value={[gameMode]}
+                    value={[guestTable ? "quick" : gameMode]}
                     onValueChange={(value) => {
                       const nextMode = value[0];
                       if (nextMode === "quick" || nextMode === "full") {
@@ -203,7 +282,7 @@ export function GameLobbyView({
                     className="grid w-full grid-cols-2"
                     aria-label={m.game_mode()}
                   >
-                    <ToggleGroupItem value="full">
+                    <ToggleGroupItem value="full" disabled={guestTable}>
                       <HugeiconsIcon icon={RankingIcon} data-icon="inline-start" />
                       {m.ranked()}
                     </ToggleGroupItem>
@@ -213,30 +292,32 @@ export function GameLobbyView({
                     </ToggleGroupItem>
                   </ToggleGroup>
                   <FieldDescription>
-                    {gameMode === "quick" ? m.quick_game_description() : m.full_game_description()}
+                    {guestTable
+                      ? m.guest_quick_only()
+                      : gameMode === "quick"
+                        ? m.quick_game_description()
+                        : m.full_game_description()}
                   </FieldDescription>
                 </FieldSet>
               ) : null}
-              <div className={cn("grid gap-2", isHost && "grid-cols-2")}>
+              {!isHost && guestTable ? (
+                <FieldDescription>{m.guest_quick_only()}</FieldDescription>
+              ) : null}
+              {rematchAction}
+              <div className={cn("room-actions", isHost && "grid-cols-2")}>
                 {isHost ? (
-                  <Button type="button" onClick={onStartGame} disabled={!canStartGame}>
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant={rematchAction ? "secondary" : "default"}
+                    onClick={onStartGame}
+                    disabled={!canStartGame}
+                  >
                     {m.start_game()}
                   </Button>
                 ) : null}
-                <Button
-                  type="button"
-                  variant="destructive"
-                  onClick={onLeaveRoom}
-                  disabled={!canLeaveRoom}
-                >
-                  {m.leave_room()}
-                </Button>
+                {leaveRoom}
               </div>
-              <DealChoicePanel
-                players={players}
-                dealChoice={dealChoice}
-                onChooseDealing={onChooseDealing}
-              />
               {completedGame ? (
                 <Alert>
                   <HugeiconsIcon icon={RankingIcon} />
@@ -250,97 +331,40 @@ export function GameLobbyView({
                 </Alert>
               ) : null}
             </div>
-          ) : (
-            <form
-              className="grid gap-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (canSubmitRoomCode) {
-                  onJoinRoom(roomCode.trim());
-                }
-              }}
-            >
-              <Button
-                type="button"
-                size="lg"
-                className="w-full"
-                onClick={onCreateRoom}
-                disabled={!canCreateRoom}
-              >
-                <HugeiconsIcon icon={AddCircleIcon} data-icon="inline-start" />
-                {m.create_room()}
-              </Button>
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="room-code" className="sr-only">
-                    {m.room_code()}
-                  </FieldLabel>
-                  <InputGroup className="h-10 overflow-hidden">
-                    <InputGroupInput
-                      id="room-code"
-                      value={roomCode}
-                      onChange={(event) => onRoomCodeChange(event.target.value.toUpperCase())}
-                      placeholder={m.room_code()}
-                      maxLength={ROOM_CODE_LENGTH}
-                    />
-                    <InputGroupAddon align="inline-end">
-                      <InputGroupButton
-                        type="submit"
-                        variant="ghost"
-                        size="sm"
-                        disabled={!canSubmitRoomCode}
-                      >
-                        <HugeiconsIcon icon={Login02Icon} data-icon="inline-start" />
-                        {m.join()}
-                      </InputGroupButton>
-                    </InputGroupAddon>
-                  </InputGroup>
-                </Field>
-              </FieldGroup>
-            </form>
-          )}
-        </CardContent>
-      </Card>
-
-      {room ? (
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card className="min-w-0">
-            <CardHeader>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <CardTitle>{m.players()}</CardTitle>
-                  <CardDescription>{players.length ? m.seats() : m.no_room_yet()}</CardDescription>
-                </div>
-                {players.length ? (
-                  <div className="flex items-center gap-2">
-                    <PlayerEmotePicker onSendEmote={onSendEmote} />
-                  </div>
-                ) : null}
+          </CardContent>
+        </Card>
+      </div>
+      <div className="lobby-seats">
+        <Card className="min-w-0">
+          <CardHeader>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <CardTitle>{m.players()}</CardTitle>
+                <CardDescription>{players.length ? m.seats() : m.no_room_yet()}</CardDescription>
               </div>
-            </CardHeader>
-            <CardContent className="min-w-0">
               {players.length ? (
-                <PlayerStrip
-                  players={players}
-                  game={game}
-                  currentPlayerId={currentPlayerId}
-                  social={social}
-                  onSendFriendRequest={onSendFriendRequest}
-                />
-              ) : (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">
-                      <HugeiconsIcon icon={UserGroupIcon} />
-                    </EmptyMedia>
-                    <EmptyDescription>{m.create_or_join_room()}</EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      ) : null}
+                <div className="flex items-center gap-2">
+                  <PlayerEmotePicker onSendEmote={onSendEmote} />
+                </div>
+              ) : null}
+            </div>
+          </CardHeader>
+          <CardContent className="min-w-0">
+            {players.length ? (
+              seatList
+            ) : (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <HugeiconsIcon icon={UserGroupIcon} />
+                  </EmptyMedia>
+                  <EmptyDescription>{m.create_or_join_room()}</EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

@@ -9,6 +9,19 @@ const TABLE_COMPOSITION_DROP_ID_PREFIX = "table-composition-";
 const TABLE_COMPOSITION_EDGE_DROP_ID_PREFIX = "table-composition-edge-";
 const TABLE_COMPOSITION_JOKER_DROP_ID_PREFIX = "table-composition-joker-";
 
+// Hit testing runs while the pointer moves. Decode the indices only when
+// the board needs the selected target, not for every overlapping rectangle.
+export function tableDropPriority(id: string) {
+  if (id.startsWith(TABLE_COMPOSITION_JOKER_DROP_ID_PREFIX)) return 3;
+  if (id.startsWith(TABLE_COMPOSITION_EDGE_DROP_ID_PREFIX)) return 2;
+  if (
+    id.startsWith(DRAFT_COMPOSITION_DROP_ID_PREFIX) ||
+    id.startsWith(TABLE_COMPOSITION_DROP_ID_PREFIX)
+  )
+    return 0;
+  return 1; // Individual cards in a draft.
+}
+
 export function draftCompositionDropId(compositionId: string) {
   return `${DRAFT_COMPOSITION_DROP_ID_PREFIX}${compositionId}`;
 }

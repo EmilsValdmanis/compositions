@@ -1,0 +1,57 @@
+import { useId, useTransition } from "react";
+import ReplayIcon from "@hugeicons/core-free-icons/ReplayIcon";
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import { HugeiconsIcon } from "@hugeicons/react";
+import type { RematchSnapshot } from "@compositions/protocol";
+import { Button } from "#/components/ui/button";
+import { Spinner } from "#/components/ui/spinner";
+import { toast } from "#/components/ui/toast";
+import { m } from "#/paraglide/messages.js";
+
+type Props = {
+  offer: RematchSnapshot;
+  playerId: string;
+  total: number;
+  connected: boolean;
+  onReady: (gameId: string, ready: boolean) => Promise<unknown>;
+};
+
+export function RematchButton({ offer, playerId, total, connected, onReady }: Props) {
+  const [pending, startTransition] = useTransition();
+  const id = useId();
+  const ready = offer.readyPlayerIds.includes(playerId);
+  const count = offer.readyPlayerIds.length;
+  function vote() {
+    startTransition(async () => {
+      try {
+        await onReady(offer.gameId, !ready);
+      } catch (error) {
+        // Server errors already reach the global toast. A lost reply has no frame.
+        if (error instanceof Error && error.message === "command_timeout")
+          toast.error(m.error_command_timeout());
+      }
+    });
+  }
+  return (
+    <div className="rematch-action">
+      <Button
+        size="lg"
+        variant={ready ? "secondary" : "default"}
+        disabled={pending || !connected}
+        onClick={vote}
+        aria-pressed={ready}
+        aria-describedby={id}
+      >
+        {pending ? <Spinner /> : <HugeiconsIcon icon={ready ? Cancel01Icon : ReplayIcon} />}
+        {ready ? m.cancel_rematch() : m.rematch()}
+        <span className="tabular-nums" aria-hidden="true">
+          {count}/{total}
+        </span>
+      </Button>
+      <span id={id} role="status" className="text-xs font-medium text-muted-foreground">
+        <span className="sr-only">{m.rematch_ready({ ready: count, total })}. </span>
+        {offer.gameMode === "quick" ? m.rematch_quick() : m.rematch_full()}
+      </span>
+    </div>
+  );
+}

@@ -1,9 +1,10 @@
 import { useRef } from "react";
-import { DndContext, DragOverlay } from "@dnd-kit/core";
+import { m } from "#/paraglide/messages.js";
 import type { GameSnapshot, PlayerSnapshot, SocialState } from "@compositions/protocol";
-import { overlayModifiers } from "#/components/game/board-dnd";
+import { BoardDrag, BoardDragHelp } from "#/components/game/board-dnd";
 import type { GameBoardOptions } from "#/components/game/use-game-board";
 import { useGameBoardInput } from "#/components/game/use-game-board-input";
+import { BoardSelection } from "./use-board-selection";
 import { GameBoardHand } from "#/components/game/game-board-hand";
 import { GameBoardPiles } from "#/components/game/game-board-piles";
 import { GameBoardPlayers } from "#/components/game/game-board-players";
@@ -37,83 +38,127 @@ export function GameBoardView(props: GameBoardViewProps) {
     onCollectionSettled,
   } = props;
   const boardRef = useRef<HTMLDivElement>(null);
-  const { board, input, overlay, revealedHandKey } = useGameBoardInput(props);
+  const { board, selection, input, active, overlay, revealedHandKey } = useGameBoardInput(
+    props,
+    boardRef,
+  );
   const isSpectating = viewerMode === "spectator";
   const hasDrafts = board.draftCompositions.length > 0;
 
+  const { table } = board;
+  const tableCount = table.compositions.length;
+  const draftCount = table.newCompositions.length + table.stagedNewDrafts.length;
+  const spread =
+    !guidance &&
+    tableCount > 0 &&
+    tableCount <= 2 &&
+    !hasDrafts &&
+    !table.activity?.draftCompositions?.length &&
+    table.compositions.every((row) => row.snapshot.cards.length <= 6);
   return (
-    <DndContext {...input}>
-      <div ref={boardRef} className="board-grid grid min-h-0 min-w-0 flex-1 gap-2 p-1 xl:gap-4">
-        <div className="board-players min-w-0 xl:flex xl:min-h-0">
-          <GameBoardPlayers
-            players={players}
-            game={game}
-            spectatorCount={spectatorCount}
-            canSendEmote={!isSpectating}
-            hasDraftedCompositions={hasDrafts}
-            compactOnMobile
-            onResetDraftCompositions={board.resetDraft}
-            onSendEmote={onSendEmote}
-            currentPlayerId={playerId}
-            social={social}
-            onSendFriendRequest={onSendFriendRequest}
-          />
-        </div>
+    <BoardDrag value={active}>
+      <span className="sr-only" id={input.instructions}>
+        {m.board_keyboard()}
+      </span>
+      <span className="sr-only" role="status">
+        {input.announcement}
+      </span>
+      <BoardDragHelp value={input.instructions}>
+        <BoardSelection value={isSpectating ? null : selection}>
+          <div ref={boardRef} className="board-frame">
+            <div
+              className="board-grid"
+              data-opening={(!tableCount && !draftCount && !guidance) || undefined}
+              data-spread={spread || undefined}
+              data-busy={tableCount + draftCount > 3 || undefined}
+              data-staging={draftCount > 0 || undefined}
+              data-spectating={isSpectating || undefined}
+              data-guided={guidance?.stage}
+            >
+              <div className="board-players">
+                <GameBoardPlayers
+                  players={players}
+                  game={game}
+                  spectatorCount={spectatorCount}
+                  canSendEmote={!isSpectating}
+                  onSendEmote={onSendEmote}
+                  currentPlayerId={playerId}
+                  social={social}
+                  onSendFriendRequest={onSendFriendRequest}
+                />
+              </div>
 
-        <div data-slot="game-board-table-region" className="board-table relative min-h-0 min-w-0">
-          <GameBoardTable
-            tableCompositions={board.tableCompositions}
-            newCompositions={board.newCompositions}
-            players={players}
-            turnActivity={board.turnActivity}
-            canCompose={turnState.canDiscard}
-            viewerPlayerId={playerId}
-            showDraftTotal={board.showDraftTotal}
-            invalidCompositionIds={board.validation?.invalidCompositionIds}
-            invalidEntryKeys={board.validation?.invalidEntryKeys}
-            showNewCompositionDropCue={guidance?.stage === "compose"}
-          />
-        </div>
+              <div
+                data-slot="game-board-table-region"
+                className="board-table relative min-h-0 min-w-0"
+              >
+                <GameBoardTable
+                  table={table}
+                  players={players}
+                  canCompose={turnState.canDiscard}
+                  viewerPlayerId={playerId}
+                  openingTurn={turnState.isMyTurn && table.showTotal}
+                  invalidCompositionIds={board.validation?.invalidCompositionIds}
+                  invalidEntryKeys={board.validation?.invalidEntryKeys}
+                  showNewCompositionDropCue={guidance?.stage === "compose"}
+                />
+              </div>
 
-        <div className="board-piles min-w-0">
-          <GameBoardPiles
-            drawPileCount={game?.drawPileCount ?? 0}
-            discardPileCount={game?.discardPile.length ?? 0}
-            topDiscardCard={game?.discardPile[0] ?? null}
-            canDrawDeck={turnState.canDrawDeck}
-            canDrawDiscard={turnState.canDrawDiscard}
-            canDiscard={turnState.canDiscard}
-          />
-        </div>
+              <div className="board-piles min-w-0">
+                <GameBoardPiles
+                  drawPileCount={game?.drawPileCount ?? 0}
+                  discardPileCount={game?.discardPile.length ?? 0}
+                  topDiscardCard={game?.discardPile[0] ?? null}
+                  canDrawDeck={turnState.canDrawDeck}
+                  canDrawDiscard={turnState.canDrawDiscard}
+                  canDiscard={turnState.canDiscard}
+                />
+              </div>
 
-        <div className="board-hand grid min-w-0">
-          <GameBoardHand
-            hasGame={Boolean(game)}
-            isSpectating={isSpectating}
-            hasDraftedCompositions={hasDrafts}
-            availableHandEntries={board.availableHandEntries}
-            sortableIds={board.sortableIds}
-            revealedHandKey={revealedHandKey}
-          />
-        </div>
-      </div>
-      <CardTransferAnimation boardRef={boardRef} game={game} viewerPlayerId={playerId} />
+              {!isSpectating ? (
+                <div className="board-hand">
+                  <span className="sr-only" role="status">
+                    {turnState.canDiscard
+                      ? selection.selected.length
+                        ? m.board_cards_selected({ count: selection.selected.length })
+                        : selection.turnPrompt()
+                      : null}
+                  </span>
+                  <GameBoardHand
+                    hasGame={Boolean(game)}
+                    hasDraftedCompositions={hasDrafts}
+                    availableHandEntries={board.availableHandEntries}
+                    revealedHandKey={revealedHandKey}
+                  />
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </BoardSelection>
+      </BoardDragHelp>
+      <CardTransferAnimation
+        pendingTap={selection.pendingTap}
+        boardRef={boardRef}
+        game={game}
+        viewerPlayerId={playerId}
+      />
       <CompletedCompositionAnimation
         boardRef={boardRef}
         game={game}
         viewerPlayerId={playerId}
         onSettled={onCollectionSettled}
       />
-      <DragOverlay dropAnimation={null} modifiers={overlayModifiers}>
+      <div
+        className="drag-layer pointer-events-none fixed top-0 left-0 z-50"
+        ref={input.layer}
+        aria-hidden="true"
+      >
         {overlay ? (
-          <GameCard
-            card={overlay.card}
-            faceDown={overlay.faceDown}
-            size="hand"
-            className="rotate-3 opacity-75 shadow-xl ring-1 ring-foreground/10"
-          />
+          <div className="card-in-flight" aria-hidden="true">
+            <GameCard card={overlay.card} faceDown={overlay.faceDown} size="hand" />
+          </div>
         ) : null}
-      </DragOverlay>
-    </DndContext>
+      </div>
+    </BoardDrag>
   );
 }

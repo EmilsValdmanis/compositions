@@ -1,3 +1,5 @@
+import { playGameSound } from "#/lib/game-sounds";
+import { Coast } from "#/components/coast";
 import { draftCompositionPointTotal } from "#/components/game/game-card-utils";
 import { cardsEqual } from "#/components/game/card";
 import {
@@ -9,12 +11,9 @@ import {
   type CSSProperties,
   type RefObject,
 } from "react";
-import {
-  ArrowRight01Icon,
-  CheckmarkCircle02Icon,
-  JokerIcon,
-  SparklesIcon,
-} from "@hugeicons/core-free-icons";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
+import SparklesIcon from "@hugeicons/core-free-icons/SparklesIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { GameBoardView } from "#/components/game/game-board-view";
@@ -51,7 +50,7 @@ const ORIENTATION_HAND_CARDS_SELECTOR =
 const ORIENTATION_PILES_SELECTOR =
   '[data-card-motion-source="deck"],[data-card-motion-source="discard"]';
 const ORIENTATION_COMPOSITION_SELECTOR = '[data-onboarding-target="table"]';
-// Below the board's xl breakpoint the piles sit under the hand, leaving no room for a floating hint.
+// Keep hints in their own row whenever the table is too narrow for a floating coach.
 const COMPACT_TUTORIAL_QUERY = "(width < 80rem), (max-height: 42.5rem)";
 
 type TutorialStage = (typeof TUTORIAL_STAGES)[number];
@@ -303,7 +302,23 @@ function useSpotlightRect(
             cornerRadius: Math.max(18, target.cornerRadius + padding),
           });
         }
-        setRects(nextRects);
+        setRects((previous) =>
+          previous.length === nextRects.length &&
+          previous.every((rect, index) => {
+            const next = nextRects[index];
+            return (
+              next &&
+              rect.id === next.id &&
+              rect.top === next.top &&
+              rect.left === next.left &&
+              rect.width === next.width &&
+              rect.height === next.height &&
+              rect.cornerRadius === next.cornerRadius
+            );
+          })
+            ? previous
+            : nextRects,
+        );
       });
     }
 
@@ -340,7 +355,7 @@ function useSpotlightRect(
       childList: true,
       subtree: true,
       attributes: stage === "compose",
-      attributeFilter: stage === "compose" ? ["class", "style"] : undefined,
+      attributeFilter: stage === "compose" ? ["class", "style", "aria-pressed"] : undefined,
     });
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
@@ -360,7 +375,7 @@ function useSpotlightRect(
 }
 
 const backdropClassName =
-  "pointer-events-none fixed z-20 bg-black/30 supports-backdrop-filter:backdrop-blur-sm";
+  "pointer-events-none fixed z-20 bg-scrim/45 supports-backdrop-filter:backdrop-blur-sm";
 
 function SpotlightBackdrop({ rects }: { rects: SpotlightRect[] }) {
   const maskId = `onboarding-spotlight-mask-${useId().replaceAll(":", "")}`;
@@ -411,7 +426,7 @@ function SpotlightBackdrop({ rects }: { rects: SpotlightRect[] }) {
           key={rect.id}
           data-onboarding-spotlight
           layout
-          className="pointer-events-none fixed top-(--y) left-(--x) z-30 h-(--height) w-(--width) rounded-(--corner) ring-2 ring-primary/80 ring-offset-2 ring-offset-transparent"
+          className="pointer-events-none fixed top-(--y) left-(--x) z-30 h-(--height) w-(--width) rounded-(--corner) ring-2 ring-action ring-offset-2 ring-offset-transparent"
           initial={false}
           style={
             {
@@ -569,6 +584,7 @@ function TutorialCoach({
   compositionProgress,
   isCompleting,
   onContinue,
+  onSkip,
   presentation,
 }: {
   stage: TutorialStage;
@@ -576,6 +592,7 @@ function TutorialCoach({
   compositionProgress: number;
   isCompleting: boolean;
   onContinue: () => void;
+  onSkip?: () => void;
   presentation: "inline" | "overlay";
 }) {
   const content = stageContent(stage);
@@ -632,6 +649,7 @@ function TutorialCoach({
             transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
           >
             <Card
+              data-coach
               size="sm"
               className={isInline ? "[@media(max-height:27rem)]:flex-row" : undefined}
               role="dialog"
@@ -678,6 +696,17 @@ function TutorialCoach({
                 </CardDescription>
               </CardContent>
               <CardFooter className="shrink-0 flex-wrap justify-end">
+                {stage === "intro" && onSkip ? (
+                  <Button
+                    type="button"
+                    className="mr-auto"
+                    variant="ghost"
+                    onClick={onSkip}
+                    disabled={isCompleting}
+                  >
+                    {m.skip_practice()}
+                  </Button>
+                ) : null}
                 {hasContinue ? (
                   <Button type="button" onClick={onContinue} disabled={isCompleting}>
                     {stage === "complete"
@@ -708,7 +737,9 @@ function TutorialCoach({
 export default function TutorialGame({
   isCompleting,
   onComplete,
+  allowSkip = false,
 }: {
+  allowSkip?: boolean;
   isCompleting: boolean;
   onComplete: () => Promise<void>;
 }) {
@@ -733,6 +764,7 @@ export default function TutorialGame({
   }
 
   function drawFromDeck() {
+    if (!game.turn.hasDrawn) playGameSound("card-draw");
     setGame((current) => {
       if (current.turn.hasDrawn) return current;
       const nextHand = [...current.hand, TUTORIAL_DRAW_CARD];
@@ -791,22 +823,24 @@ export default function TutorialGame({
       };
     });
     setStage("complete");
+    playGameSound("composition-create");
     void fireCelebrationConfetti({ count: 140, originY: 0.72, delayMs: 100 });
     return { action: "play_and_discard", playerId: TUTORIAL_PLAYER_ID, ok: true };
   }
 
   return (
     <motion.section
-      className="practice-game fixed inset-0 z-40 flex min-h-0 flex-col bg-background p-2"
+      className="practice-game fixed inset-0 z-40 isolate flex min-h-0 flex-col"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: shouldReduceMotion ? 0.08 : 0.2 }}
       aria-label={m.onboarding_practice_game()}
     >
+      <Coast />
       <header className="flex h-12 shrink-0 items-center gap-2 px-2 md:h-14 md:px-3">
-        <span className="grid size-8 place-items-center rounded-full bg-primary/10 text-primary">
-          <HugeiconsIcon icon={JokerIcon} aria-hidden="true" />
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-primary">
+          <img src="/tide/joker.svg" width={26} height={25} alt="" />
         </span>
         <div className="min-w-0">
           <p className="truncate font-heading text-sm font-semibold">
@@ -830,7 +864,11 @@ export default function TutorialGame({
         />
       ) : null}
 
-      <div ref={boardRef} className="flex min-h-0 flex-1 flex-col">
+      <div
+        ref={boardRef}
+        inert={stage === "intro" || stage === "complete" || stage === "orientation"}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         <GameBoardView
           game={game}
           roomCode="TUTORIAL"
@@ -845,6 +883,7 @@ export default function TutorialGame({
           onDrawFromDeck={drawFromDeck}
           onDrawFromDiscard={() => undefined}
           guidance={{
+            targetRun: TUTORIAL_RUN,
             stage:
               stage === "orientation"
                 ? "orientation"
@@ -884,6 +923,7 @@ export default function TutorialGame({
           compositionProgress={compositionProgress}
           isCompleting={isCompleting}
           onContinue={continueTutorial}
+          onSkip={allowSkip ? () => void onComplete() : undefined}
           presentation="overlay"
         />
       ) : null}

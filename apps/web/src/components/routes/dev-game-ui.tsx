@@ -1,6 +1,10 @@
+import { RematchButton } from "#/components/game/rematch-button";
 import { cardsEqual } from "#/components/game/card";
 import { useEffect, useRef, useState } from "react";
+import { initialLobbyState } from "#/lib/game-lobby-state";
+import { useGameSoundEvents } from "#/lib/game-sound-events";
 import { mockScenarios } from "#/dev/mock-game-scenarios";
+import { SpectatorNotice } from "#/components/game/spectator-notice";
 import { GameBoardView } from "#/components/game/game-board-view";
 import { GameCard } from "#/components/game/game-card";
 import { isCompleteDraftComposition } from "#/components/game/game-card-utils";
@@ -14,10 +18,11 @@ import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
 import {
   type ActionResult,
   type CardSnapshot,
-  type DealingChoiceRequest,
   type DraftCompositionSnapshot,
+  type GameMode,
   type GameSnapshot,
   type RoomSnapshot,
+  type PlayerSnapshot,
   type TablePlayRequest,
 } from "@compositions/protocol";
 import { m } from "#/paraglide/messages.js";
@@ -48,8 +53,6 @@ function CardDeckGallery() {
     </div>
   );
 }
-
-function handleChooseDealing(_choice: DealingChoiceRequest) {}
 
 function cloneCards(cards: CardSnapshot[]) {
   return cards.map((card) => ({ ...card }));
@@ -203,7 +206,7 @@ function drawFromDiscard(game: GameSnapshot) {
     turn: {
       ...game.turn,
       hasDrawn: true,
-      mustUseDiscardDraw: false,
+      mustUseDiscardDraw: true,
     },
   };
 }
@@ -319,24 +322,107 @@ function applyTablePlay(game: GameSnapshot, play: TablePlayRequest) {
   };
 }
 
-export function DevGameUi() {
-  const scenario = scenarios[0];
+type DevPreview =
+  | DevViewMode
+  | "lobby"
+  | "opening"
+  | "draw"
+  | "busy"
+  | "winner"
+  | "watch"
+  | "spectate";
+
+function previewGame(game: GameSnapshot, preview?: DevPreview) {
+  const snapshot = cloneGame(game);
+  if (preview === "board" || preview === "draw" || preview === "opening") {
+    snapshot.activeCompositions = snapshot.activeCompositions.slice(2, 4);
+    snapshot.hand = snapshot.hand.slice(0, preview === "board" ? 13 : 12);
+    snapshot.turn.hasDrawn = preview === "board";
+    snapshot.turnActivity = undefined;
+  }
+  if (preview === "opening") {
+    snapshot.round = 1;
+    snapshot.turn.number = 1;
+    snapshot.activeCompositions = [];
+    snapshot.drawPileCount = 59;
+    snapshot.discardPile = snapshot.discardPile.slice(0, 1);
+    for (const player of snapshot.players) {
+      player.handCount = 12;
+      player.totalPoints = 0;
+      player.hasOpened = false;
+    }
+  }
+  if (preview === "spectate") snapshot.hand = [];
+  return snapshot;
+}
+
+export function DevGameUi({ preview }: { preview?: DevPreview } = {}) {
+  const scenario = scenarios[preview === "watch" || preview === "spectate" ? 1 : 0];
+  const [gameMode, setGameMode] = useState<GameMode>("full");
   const [gameOverride, setGameOverride] = useState<GameSnapshot | null>(null);
-  const [viewMode, setViewMode] = useState<DevViewMode>("board");
-  const [resultsMode, setResultsMode] = useState<DevResultsMode>("round");
+  const [viewMode, setViewMode] = useState<DevViewMode>(
+    preview === "lobby"
+      ? "start"
+      : preview === "winner"
+        ? "results"
+        : preview === "start" || preview === "results" || preview === "deal" || preview === "cards"
+          ? preview
+          : "board",
+  );
+  const [resultsMode, setResultsMode] = useState<DevResultsMode>(
+    preview === "winner" ? "game" : "round",
+  );
+  const [dealingNextRound, setDealingNextRound] = useState(false);
   const [resultsReplayKey, setResultsReplayKey] = useState(0);
   const [boardReplayKey, setBoardReplayKey] = useState(0);
-  const [lobbyRoom, setLobbyRoom] = useState<RoomSnapshot | null>(null);
+  const [rematchReady, setRematchReady] = useState(false);
+  const [lobbyRoom, setLobbyRoom] = useState<RoomSnapshot | null>(() =>
+    preview === "lobby" && scenario
+      ? {
+          ...cloneRoom(scenario.room),
+          phase: "lobby",
+          code: "SKY82M",
+          pendingDealChoice: undefined,
+        }
+      : null,
+  );
   const [lobbyRoomCode, setLobbyRoomCode] = useState("");
   const completedDiscardTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const players = scenario?.players ?? [];
+  const [emote, setEmote] = useState<PlayerSnapshot["activeEmote"]>();
+  function previewEmote(emoji: string) {
+    setEmote({
+      id: Date.now().toString(),
+      emoji,
+      expiresAt: new Date(Date.now() + 4_000).toISOString(),
+    });
+  }
+  useEffect(() => {
+    if (!emote) return;
+    const timeout = setTimeout(() => setEmote(undefined), 4_000);
+    return () => clearTimeout(timeout);
+  }, [emote]);
+
+  const players =
+    scenario?.players.map((player) =>
+      emote && player.playerId === scenario.controlledPlayerId
+        ? { ...player, activeEmote: emote }
+        : player,
+    ) ?? [];
+  if (preview === "lobby" && players[1])
+    players[1] = { ...players[1], userId: undefined, isGuest: true };
   const room = scenario ? cloneRoom(scenario.room) : null;
   const rawGame = gameOverride
     ? cloneGame(gameOverride)
     : scenario
-      ? cloneGame(scenario.game)
+      ? previewGame(scenario.game, preview)
       : null;
+  if (rawGame && scenario && preview !== "spectate") {
+    const viewer = rawGame.players.find(
+      (player) => player.playerId === scenario.controlledPlayerId,
+    );
+    if (viewer) viewer.handCount = rawGame.hand.length;
+  }
   const game = rawGame;
   const resultsGame = rawGame
     ? {
@@ -355,9 +441,20 @@ export function DevGameUi() {
       }
     : null;
 
+  useGameSoundEvents({
+    ...initialLobbyState(),
+    playerId: resolvedPerspectiveId,
+    room: viewMode === "results" ? resultsRoom : viewMode === "board" ? room : lobbyRoom,
+    game: viewMode === "results" ? resultsGame : viewMode === "board" ? game : null,
+  });
+
   function updateGame(updater: (current: GameSnapshot) => GameSnapshot) {
     setGameOverride((current) => {
-      const baseGame = current ? cloneGame(current) : scenario ? cloneGame(scenario.game) : null;
+      const baseGame = current
+        ? cloneGame(current)
+        : scenario
+          ? previewGame(scenario.game, preview)
+          : null;
       return baseGame ? updater(baseGame) : null;
     });
   }
@@ -372,6 +469,24 @@ export function DevGameUi() {
   if (!import.meta.env.DEV || !scenario || !game || !room) {
     return null;
   }
+
+  const rematchAction =
+    preview === "winner" ? (
+      <RematchButton
+        offer={{
+          gameId: "0b853fbb-32ac-4c9e-b88a-c71640a898e9",
+          gameMode: "full",
+          dealerIndex: 1,
+          readyPlayerIds: players
+            .filter((p) => p.seat === 1 || (rematchReady && p.playerId === resolvedPerspectiveId))
+            .map((p) => p.playerId),
+        }}
+        playerId={resolvedPerspectiveId}
+        connected
+        total={players.length}
+        onReady={async (_, next) => setRematchReady(next)}
+      />
+    ) : null;
 
   async function handleDiscardCard(cardIndex: number, card: CardSnapshot) {
     updateGame((current) => discardFromHand(current, cardIndex, card));
@@ -397,12 +512,14 @@ export function DevGameUi() {
     } satisfies ActionResult;
   }
 
-  function handleStartNextRound() {
+  function handleChooseDealing() {
+    setDealingNextRound(false);
     setGameOverride(null);
     setViewMode("board");
   }
 
   function showResultsMode(mode: DevResultsMode) {
+    setDealingNextRound(false);
     setResultsMode(mode);
     setResultsReplayKey((current) => current + 1);
   }
@@ -438,54 +555,59 @@ export function DevGameUi() {
 
   return (
     <section className="mx-auto flex h-full min-h-0 w-full flex-1 flex-col gap-2 md:gap-4 [@media(max-height:600px)]:gap-2">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex min-h-8 max-w-full items-center gap-2 overflow-x-auto">
-          {viewMode === "results" ? (
-            <>
-              <ToggleGroup
-                deselectable={false}
-                value={[resultsMode]}
-                onValueChange={(value) => {
-                  const nextMode = value[0];
-                  if (nextMode === "round" || nextMode === "game") showResultsMode(nextMode);
-                }}
-                variant="outline"
-                size="sm"
-                spacing={0}
-                aria-label={m.results()}
-              >
-                <ToggleGroupItem value="round">{m.round_results()}</ToggleGroupItem>
-                <ToggleGroupItem value="game">{m.game_winner()}</ToggleGroupItem>
-              </ToggleGroup>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setResultsReplayKey((current) => current + 1)}
-              >
-                {m.replay_celebration()}
+      {preview === "spectate" && viewMode === "board" ? (
+        <SpectatorNotice onStopSpectating={async () => setViewMode("start")} />
+      ) : null}
+      {!preview ? (
+        <div className="dev-controls">
+          <div className="flex min-h-8 max-w-full items-center gap-2 overflow-x-auto">
+            {viewMode === "results" ? (
+              <>
+                <ToggleGroup
+                  deselectable={false}
+                  value={[resultsMode]}
+                  onValueChange={(value) => {
+                    const nextMode = value[0];
+                    if (nextMode === "round" || nextMode === "game") showResultsMode(nextMode);
+                  }}
+                  variant="outline"
+                  size="sm"
+                  spacing={0}
+                  aria-label={m.results()}
+                >
+                  <ToggleGroupItem value="round">{m.round_results()}</ToggleGroupItem>
+                  <ToggleGroupItem value="game">{m.game_winner()}</ToggleGroupItem>
+                </ToggleGroup>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setResultsReplayKey((current) => current + 1)}
+                >
+                  {m.replay_celebration()}
+                </Button>
+              </>
+            ) : viewMode === "board" ? (
+              <Button type="button" variant="outline" size="sm" onClick={replayCompletedDiscard}>
+                {m.replay_completed_discard()}
               </Button>
-            </>
-          ) : viewMode === "board" ? (
-            <Button type="button" variant="outline" size="sm" onClick={replayCompletedDiscard}>
-              {m.replay_completed_discard()}
-            </Button>
-          ) : null}
+            ) : null}
+          </div>
+          <Tabs
+            value={viewMode}
+            onValueChange={(value) => setViewMode(value as DevViewMode)}
+            className="max-w-full flex-none overflow-x-auto"
+          >
+            <TabsList aria-label={m.dev_preview_mode()}>
+              <TabsTrigger value="start">{m.start()}</TabsTrigger>
+              <TabsTrigger value="board">{m.board()}</TabsTrigger>
+              <TabsTrigger value="deal">{m.deal()}</TabsTrigger>
+              <TabsTrigger value="results">{m.results()}</TabsTrigger>
+              <TabsTrigger value="cards">{m.cards()}</TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
-        <Tabs
-          value={viewMode}
-          onValueChange={(value) => setViewMode(value as DevViewMode)}
-          className="max-w-full flex-none overflow-x-auto"
-        >
-          <TabsList aria-label={m.dev_preview_mode()}>
-            <TabsTrigger value="start">{m.start()}</TabsTrigger>
-            <TabsTrigger value="board">{m.board()}</TabsTrigger>
-            <TabsTrigger value="deal">{m.deal()}</TabsTrigger>
-            <TabsTrigger value="results">{m.results()}</TabsTrigger>
-            <TabsTrigger value="cards">{m.cards()}</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
+      ) : null}
 
       <div
         key={viewMode}
@@ -497,15 +619,20 @@ export function DevGameUi() {
           <div className="flex min-h-0 flex-1 overflow-auto">
             <GameLobbyView
               room={lobbyRoom}
+              rematchAction={lobbyRoom && rematchAction}
               game={null}
               completedGame={null}
-              players={lobbyRoom?.players ?? []}
+              players={lobbyRoom ? players : []}
               roomCode={lobbyRoomCode}
+              currentPlayerId={resolvedPerspectiveId}
+              gameMode={gameMode}
+              onGameModeChange={setGameMode}
               roomActions={{
                 canCreateRoom: lobbyRoom == null,
                 canJoinRoom: lobbyRoom == null && lobbyRoomCode.trim().length > 0,
                 canLeaveRoom: lobbyRoom != null,
                 canStartGame: lobbyRoom != null,
+                canSelectGameMode: lobbyRoom != null,
               }}
               dealChoice={{
                 pendingDealChoice: null,
@@ -518,13 +645,11 @@ export function DevGameUi() {
               onStartGame={() => setViewMode("board")}
               onChooseDealing={handleChooseDealing}
               onLeaveRoom={() => setLobbyRoom(null)}
-              onSendEmote={() => {}}
-              onCopyRoomCode={() => {}}
-              onCopyRoomLink={() => {}}
+              onSendEmote={previewEmote}
             />
           </div>
         ) : viewMode === "deal" ? (
-          <div className="mx-auto flex w-full max-w-xl flex-1 items-center-safe overflow-y-auto px-2 py-6">
+          <div className="mx-auto flex w-full max-w-xl flex-1 items-center-safe overflow-y-auto px-2 py-2">
             <DealChoicePanel
               players={players}
               dealChoice={{
@@ -548,20 +673,32 @@ export function DevGameUi() {
               players={players}
               playerId={resolvedPerspectiveId}
               dealChoice={{
-                pendingDealChoice: null,
-                dealChooserName: null,
-                isDealChooser: false,
+                pendingDealChoice: dealingNextRound
+                  ? {
+                      dealerIndex: players.length - 1,
+                      chooserIndex: 0,
+                      chooserPlayerId: resolvedPerspectiveId,
+                    }
+                  : null,
+                dealChooserName: dealingNextRound ? (players[0]?.name ?? null) : null,
+                isDealChooser: dealingNextRound,
               }}
-              onStartNextRound={handleStartNextRound}
-              onBackToLobby={() => setViewMode("start")}
+              onStartNextRound={() => setDealingNextRound(true)}
+              rematchAction={rematchAction}
+              onBackToLobby={() => {
+                enterLobbyRoom(room.code);
+                setViewMode("start");
+              }}
               onChooseDealing={handleChooseDealing}
-              onSendEmote={() => {}}
+              onSendEmote={previewEmote}
             />
           </div>
         ) : (
           <GameBoardView
             key={boardReplayKey}
             game={game}
+            viewerMode={preview === "spectate" ? "spectator" : "player"}
+            spectatorCount={preview === "spectate" ? 1 : 0}
             roomCode={room.code}
             playerId={resolvedPerspectiveId}
             players={players}
@@ -570,7 +707,7 @@ export function DevGameUi() {
             onDrawFromDeck={() => updateGame(drawFromDeck)}
             onDrawFromDiscard={() => updateGame(drawFromDiscard)}
             onPlayTableAndDiscard={handlePlayTableAndDiscard}
-            onSendEmote={() => {}}
+            onSendEmote={previewEmote}
           />
         )}
       </div>

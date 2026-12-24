@@ -1,4 +1,5 @@
 import {
+  emptySocialState,
   isSocialAction,
   type GameEvent,
   type GameSnapshot,
@@ -7,7 +8,13 @@ import {
 } from "@compositions/protocol";
 import { gameErrorMessage } from "#/lib/game-error-messages";
 
-type ConnectionStatus = "idle" | "disconnected" | "connecting" | "connected";
+type ConnectionStatus =
+  | "idle"
+  | "disconnected"
+  | "connecting"
+  | "connected"
+  | "expired"
+  | "replaced";
 
 export type CompletedGameSnapshot = {
   room: RoomSnapshot;
@@ -28,16 +35,6 @@ export type LobbyState = {
   social: SocialState;
 };
 
-export function emptySocialState(): SocialState {
-  return {
-    userId: "",
-    friends: [],
-    incomingFriendRequests: [],
-    outgoingFriendRequestUserIds: [],
-    gameInvites: [],
-  };
-}
-
 export function initialLobbyState(): LobbyState {
   return {
     connectionStatus: "idle",
@@ -50,7 +47,7 @@ export function initialLobbyState(): LobbyState {
     lastErrorId: 0,
     completedGame: null,
     isSpectating: false,
-    social: emptySocialState(),
+    social: emptySocialState(""),
   };
 }
 
@@ -78,21 +75,21 @@ export function clearError(current: LobbyState, partial?: Partial<LobbyState>): 
   };
 }
 
-function isRejectedSessionError(code: string) {
-  return code === "session_not_found" || code === "session_user_mismatch";
-}
-
 export function reduceIncomingMessage(current: LobbyState, event: GameEvent): LobbyState {
   const { type, data } = event;
   switch (type) {
-    case "connected":
-      return clearError(current, {
+    case "connected": {
+      // On reconnect the server only sends a board if we still have a seat.
+      // A new identity must not inherit another session's hand or results.
+      const changed = current.sessionId !== data.sessionId || current.playerId !== data.playerId;
+      return clearError(changed ? initialLobbyState() : current, {
         connectionStatus: "connected",
-        sessionId: data?.sessionId ?? current.sessionId,
-        playerId: data?.playerId ?? current.playerId,
-        ...(current.isSpectating && { room: null, game: null }),
+        sessionId: data.sessionId,
+        playerId: data.playerId,
+        ...(current.isSpectating && { room: null, game: null, completedGame: null }),
         isSpectating: false,
       });
+    }
     case "room_state": {
       const room = data?.room ?? null;
       const completedGame =
@@ -104,7 +101,7 @@ export function reduceIncomingMessage(current: LobbyState, event: GameEvent): Lo
         room,
         game: room?.phase === "lobby" ? null : current.game,
         isSpectating: current.isSpectating && room?.phase !== "lobby",
-        completedGame,
+        completedGame: room?.pendingDealChoice ? null : completedGame,
       });
     }
     case "game_state":
@@ -137,17 +134,7 @@ export function reduceIncomingMessage(current: LobbyState, event: GameEvent): Lo
       });
     case "social_state":
       return clearError(current, {
-        social: {
-          userId: data?.userId ?? current.social.userId,
-          friends: Array.isArray(data?.friends) ? data.friends : [],
-          incomingFriendRequests: Array.isArray(data?.incomingFriendRequests)
-            ? data.incomingFriendRequests
-            : [],
-          outgoingFriendRequestUserIds: Array.isArray(data?.outgoingFriendRequestUserIds)
-            ? data.outgoingFriendRequestUserIds
-            : [],
-          gameInvites: Array.isArray(data?.gameInvites) ? data.gameInvites : [],
-        },
+        social: { ...emptySocialState(current.social.userId), ...data },
       });
     case "error": {
       const code = data?.code ?? "internal_error";
@@ -158,7 +145,6 @@ export function reduceIncomingMessage(current: LobbyState, event: GameEvent): Lo
       return withError(current, code, {
         connectionStatus:
           current.connectionStatus === "connecting" ? "disconnected" : current.connectionStatus,
-        sessionId: isRejectedSessionError(code) ? "" : current.sessionId,
       });
     }
     default:

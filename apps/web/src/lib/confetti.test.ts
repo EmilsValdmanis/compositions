@@ -14,8 +14,8 @@ await vi.mock("canvas-confetti", () => ({
 const { fireCelebrationConfetti, fireStreamingCelebrationConfetti } =
   await import("#/lib/confetti");
 
-const LIGHT_THEME_COLORS = ["#0b2638", "#0d4d7d", "#176ca5", "#278bc7", "#55b6e8"];
-const DARK_THEME_COLORS = ["#f4fbff", "#a5d8f3", "#55b6e8", "#278bc7", "#176ca5"];
+const LIGHT_THEME_COLORS = ["#0937ba", "#50bfff", "#ff5939", "#ffce4d", "#22ceae"];
+const DARK_THEME_COLORS = ["#e5e6f3", "#ffbd53", "#78ccff", "#ff93a3", "#73e5bd"];
 
 describe("celebration confetti themes", () => {
   beforeEach(() => {
@@ -28,7 +28,7 @@ describe("celebration confetti themes", () => {
     vi.useRealTimers();
   });
 
-  it("uses dark contrasting flakes instead of white in light mode", async () => {
+  it("uses contrasting ocean and coral flakes in light mode", async () => {
     colorScheme.set("light");
 
     await fireCelebrationConfetti();

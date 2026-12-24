@@ -306,6 +306,20 @@ describe("GameOnboardingProvider", () => {
     );
   });
 
+  it("lets a guest go directly to an invited table and replay practice later", async () => {
+    render(
+      <GameOnboardingProvider completedVersion={0} requiredVersion={1} isGuest>
+        <ReplayTutorialButton />
+      </GameOnboardingProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Skip practice" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(completeOnboardingMock).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Replay tutorial" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Skip practice" })).toBeNull();
+  });
+
   it("uses each account's completion version instead of shared browser storage", async () => {
     const view = render(
       <GameOnboardingProvider key="returning-player" completedVersion={1} requiredVersion={1}>

@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { methodNotAllowed } from "hono/method-not-allowed";
 import { eq, sql } from "drizzle-orm";
@@ -19,6 +20,7 @@ import {
 } from "@compositions/db";
 import {
   adminAnalyticsRangeSchema,
+  guestNameSchema,
   DEFAULT_LEADERBOARD_METRIC,
   DEFAULT_LEADERBOARD_SCOPE,
   LEADERBOARD_PAGE_SIZE,
@@ -68,7 +70,8 @@ function sessionResponse({ user }: Session): AuthSession {
     user: {
       id: user.id,
       name: user.name,
-      email: user.email,
+      email: user.isAnonymous ? "" : user.email,
+      isGuest: user.isAnonymous || undefined,
       image: user.image ?? "",
       isAdmin: user.isAdmin,
       onboardingVersion: user.onboardingVersion,
@@ -83,9 +86,10 @@ interface Options {
   db: Database;
   limits: Limits;
   revoke: (sessionId: string) => void;
+  releaseGuest?: (userId: string) => Promise<void>;
   report: (error: unknown) => void;
 }
-export function createHttp({ db, auth, config, limits, revoke, report }: Options) {
+export function createHttp({ db, auth, config, limits, revoke, releaseGuest, report }: Options) {
   const app = new Hono<{ Bindings: { ip: string } }>({ strict: false });
   const session = (c: Context) => auth.api.getSession({ headers: c.req.raw.headers });
   async function requireUser(c: Context) {
@@ -141,6 +145,31 @@ export function createHttp({ db, auth, config, limits, revoke, report }: Options
   });
 
   // Expose just the OAuth callback and the endpoints used by the app.
+  app.post(
+    "/auth/guest",
+    bodyLimit({ maxSize: 1024, onError: (c) => c.json(problem("payload_too_large"), 413) }),
+    async (c) => {
+      if (c.req.header("origin") !== config.FRONTEND_URL)
+        throw new HttpError(403, "invalid_origin");
+      // A stale sign-in screen in another tab must never replace a signed-in user.
+      if (await session(c)) return c.body(null, 204);
+      if (!limits.allow("guest", c.env.ip)) throw new HttpError(429, "rate_limit_exceeded");
+      const parsed = z
+        .object({ name: guestNameSchema })
+        .safeParse(await c.req.json().catch(() => null));
+      if (!parsed.success) throw new HttpError(400, "invalid_guest_name");
+      // Supply only validated fields to Better Auth. Never expose its bearer token.
+      const { headers } = await auth.api.signInAnonymous({
+        headers: new Headers({
+          origin: config.FRONTEND_URL,
+          "x-guest-name": encodeURIComponent(parsed.data.name),
+        }),
+        returnHeaders: true,
+      });
+      for (const cookie of headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
+      return c.body(null, 204);
+    },
+  );
   app.get("/auth/google", (c) => signIn(auth, config.FRONTEND_URL, c.req.query("returnTo")));
   app.on("GET", ["/api/auth/callback/google", "/api/auth/error"], (c) => {
     // Better Auth cannot see the TCP peer. Forward only the address our
@@ -176,6 +205,7 @@ export function createHttp({ db, auth, config, limits, revoke, report }: Options
         .where(eq(schema.session.id, current.session.id));
       if (live) throw new Error("Session revocation failed");
       revoke(current.session.id);
+      if (current.user.isAnonymous) await releaseGuest?.(current.user.id);
     }
     for (const cookie of headers.getSetCookie()) c.header("Set-Cookie", cookie, { append: true });
     return c.body(null, 204);

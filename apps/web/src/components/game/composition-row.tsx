@@ -1,6 +1,8 @@
+import { use } from "react";
+import { BoardSelection } from "./use-board-selection";
+import { m } from "#/paraglide/messages.js";
 import { keyedCards, type HandEntry } from "#/components/game/card";
 import { useCompositionDrop } from "#/components/game/board-dnd";
-import { SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
 import { AnimatePresence, motion } from "motion/react";
 import {
   tableCompositionEdgeDropId,
@@ -10,10 +12,14 @@ import { type CompositionSnapshot, type PlayerSnapshot } from "@compositions/pro
 import { GameBoardDraftDropZone } from "#/components/game/game-board-draft-drop-zone";
 import { GameCard, type GameCardProps } from "#/components/game/game-card";
 import { SortableCard } from "#/components/game/game-card-input";
-import { isCompleteDraftComposition } from "#/components/game/game-card-utils";
+import {
+  isCompleteDraftComposition,
+  isValidDraftComposition,
+} from "#/components/game/game-card-utils";
 import {
   canReclaimJokerWithCard,
   cardsWithTableDraft,
+  planTableDraft,
   type TableDraftPlan,
 } from "#/components/game/table-draft";
 import {
@@ -103,12 +109,7 @@ function CompositionEdgeDraftZone({
       className={entries.length === 0 || complete ? "contents" : "flex shrink-0 items-center gap-2"}
     >
       {interactive ? (
-        <SortableContext
-          items={entries.map((entry) => entry.key)}
-          strategy={horizontalListSortingStrategy}
-        >
-          {cards}
-        </SortableContext>
+        cards
       ) : (
         <AnimatePresence initial={false} mode="popLayout">
           {cards}
@@ -121,46 +122,51 @@ function CompositionEdgeDraftZone({
 function CompositionEdgeDropTarget({
   compositionIndex,
   edge,
+  showButton,
   visible,
   active,
 }: {
   compositionIndex: number;
   edge: "start" | "end";
+  showButton: boolean;
   visible: boolean;
   active: boolean;
 }) {
   const edgeDropId = tableCompositionEdgeDropId(compositionIndex, edge);
+  const selection = use(BoardSelection);
+  const label = edge === "start" ? m.board_add_start : m.board_add_end;
 
   return (
     <GameBoardDraftDropZone
       id={edgeDropId}
-      activeClassName={null}
       className={cn(
-        "pointer-events-none absolute top-1/2 z-20 flex h-28 w-12 -translate-y-1/2 items-center justify-center overflow-visible",
-        edge === "start" ? "left-0 -translate-x-1/2" : "right-0 translate-x-1/2",
+        "pointer-events-none absolute top-1/2 z-20 flex h-full w-9 -translate-y-1/2 items-center justify-center overflow-visible",
+        edge === "start"
+          ? "edge-start left-0 -translate-x-1/2"
+          : "edge-end right-0 translate-x-1/2",
         active ? "pointer-events-auto" : null,
       )}
     >
-      <div className="pointer-events-none relative flex h-full w-full items-center justify-center">
-        <div
-          className={cn(
-            "absolute top-1/2 left-1/2 h-16 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors duration-150",
-            active ? "bg-primary/80 ring-1 ring-background" : "bg-transparent",
-          )}
-        />
+      {showButton && selection ? (
+        <button
+          className="draft-add"
+          data-edge={edge}
+          type="button"
+          aria-label={label({ number: compositionIndex + 1 })}
+          onClick={() => selection.place({ type: "table", target: { compositionIndex, edge } })}
+        >
+          +
+        </button>
+      ) : (
         <span
-          className={cn(
-            "absolute flex size-5 items-center justify-center rounded-full shadow-sm backdrop-blur-sm transition duration-150",
-            "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
-            visible ? "opacity-100" : "opacity-0",
-            active
-              ? "border border-primary/80 bg-primary text-primary-foreground opacity-100"
-              : "border border-border/60 bg-background/90 text-muted-foreground",
-          )}
+          className="drop-marker"
+          aria-hidden="true"
+          data-active={active || undefined}
+          data-visible={visible || undefined}
         >
           +
         </span>
-      </div>
+      )}
     </GameBoardDraftDropZone>
   );
 }
@@ -182,7 +188,6 @@ function JokerReclaimDropTarget({
   return (
     <GameBoardDraftDropZone
       id={jokerDropId}
-      activeClassName={null}
       className={cn(
         "pointer-events-none absolute inset-0 z-10 rounded-2xl transition-colors",
         highlighted ? "pointer-events-auto" : null,
@@ -190,7 +195,7 @@ function JokerReclaimDropTarget({
     >
       <div
         className={cn(
-          "flex h-full w-full items-center justify-center rounded-2xl border-2 border-dashed backdrop-blur-card transition duration-150",
+          "flex h-full w-full items-center justify-center rounded-2xl border-2 border-dashed transition duration-150",
           visible ? "opacity-100" : "opacity-0",
           highlighted
             ? "scale-102 border-primary/80 bg-primary/14 ring-1 ring-primary/20"
@@ -228,8 +233,10 @@ export function CompositionRow({
   };
   invalidEntryKeys?: Set<string>;
 }) {
-  const { setNodeRef, isOver, hovering, startActive, endActive, activeJokerIndex, draggedCard } =
+  const { dropId, isOver, hovering, startActive, endActive, activeJokerIndex, draggedCard } =
     useCompositionDrop(index, dropTargetsEnabled);
+  const selection = use(BoardSelection);
+  const selectedCard = selection?.selected.length === 1 ? selection.selected[0]?.card : undefined;
   const compositionCards = keyedCards(composition.cards);
   const reclaimByJokerIndex = new Map(
     draft?.reclaims.map((reclaim) => [reclaim.jokerIndex, reclaim]),
@@ -242,21 +249,29 @@ export function CompositionRow({
   const additionsAtEnd =
     draft?.additions.flatMap((addition) => (addition.insertIndex === 0 ? [] : addition.entries)) ??
     [];
+  const currentCards = draft ? cardsWithTableDraft(composition, draft) : composition.cards;
   const complete =
-    (!draft && composition.complete) ||
-    isCompleteDraftComposition(
-      draft ? cardsWithTableDraft(composition, draft) : composition.cards,
+    (!draft && composition.complete) || isCompleteDraftComposition(currentCards, composition.type);
+  // Only surface tap shortcuts on matching groups. Drag targets stay in
+  // place so a player can still build a draft in any order.
+  const selected = selection?.selected;
+  const showAdd = Boolean(
+    dropTargetsEnabled &&
+    selected?.length &&
+    isValidDraftComposition(
+      composition.type === "set" && !draft && composition.cards.some((card) => card.isJoker)
+        ? cardsWithTableDraft(composition, planTableDraft(composition, { entries: selected }))
+        : [...currentCards, ...selected.map((entry) => entry.card)],
       composition.type,
-    );
+    ),
+  );
+
   return (
     <div
-      ref={setNodeRef}
+      data-drop-id={dropId}
       data-over={isOver}
       data-completed-composition={complete || undefined}
-      className={cn(
-        "relative flex min-w-0 flex-col overflow-visible rounded-3xl border border-border/70 bg-muted/20 p-2 xl:p-3",
-        isNewComposition ? "border-primary/70 bg-primary/5" : null,
-      )}
+      className="composition-row"
     >
       {isNewComposition ? (
         <div className="mb-1.5 flex min-h-5 items-center xl:mb-2.5">
@@ -269,15 +284,13 @@ export function CompositionRow({
           <CompositionEdgeDropTarget
             compositionIndex={index}
             edge="start"
+            showButton={showAdd && composition.type === "run"}
             visible={hovering}
             active={startActive}
           />
         ) : null}
 
-        <div
-          className="composition-card-track flex w-fit max-w-none flex-nowrap items-center justify-start gap-2 overflow-visible xl:max-w-full xl:flex-wrap xl:justify-center xl:gap-3"
-          data-complete={complete}
-        >
+        <div className="composition-card-track" data-complete={complete}>
           {additionsAtStart.length > 0 || !stagedEntriesInteractive ? (
             <CompositionEdgeDraftZone
               entries={additionsAtStart}
@@ -339,6 +352,25 @@ export function CompositionRow({
                 }
               >
                 <div className={cn("relative", stagedEntriesInteractive ? null : "grid")}>
+                  {dropTargetsEnabled &&
+                  !reclaim &&
+                  card.isJoker &&
+                  selectedCard &&
+                  canReclaimJokerWithCard(composition, cardIndex, selectedCard) ? (
+                    <button
+                      className="joker-target"
+                      type="button"
+                      aria-label={m.board_take_joker({ number: index + 1 })}
+                      onClick={() =>
+                        selection?.place({
+                          type: "table",
+                          target: { compositionIndex: index, jokerIndex: cardIndex },
+                        })
+                      }
+                    >
+                      +
+                    </button>
+                  ) : null}
                   {card.isJoker && draggedCard ? (
                     <JokerReclaimDropTarget
                       compositionIndex={index}
@@ -393,6 +425,7 @@ export function CompositionRow({
           <CompositionEdgeDropTarget
             compositionIndex={index}
             edge="end"
+            showButton={showAdd}
             visible={hovering}
             active={endActive}
           />

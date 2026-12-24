@@ -15,46 +15,19 @@ afterEach(cleanup);
 
 describe("GameBoardPlayers", () => {
   it("hides the spectator badge when nobody is watching", () => {
-    render(
-      <GameBoardPlayers
-        players={[]}
-        game={null}
-        spectatorCount={0}
-        hasDraftedCompositions={false}
-        onResetDraftCompositions={() => {}}
-        onSendEmote={() => {}}
-      />,
-    );
+    render(<GameBoardPlayers players={[]} game={null} spectatorCount={0} onSendEmote={() => {}} />);
 
     expect(screen.queryByLabelText("Spectators: 0")).toBeNull();
   });
 
   it("shows the spectator badge when somebody is watching", () => {
-    render(
-      <GameBoardPlayers
-        players={[]}
-        game={null}
-        spectatorCount={2}
-        hasDraftedCompositions={false}
-        onResetDraftCompositions={() => {}}
-        onSendEmote={() => {}}
-      />,
-    );
+    render(<GameBoardPlayers players={[]} game={null} spectatorCount={2} onSendEmote={() => {}} />);
 
     expect(screen.getByLabelText("Spectators: 2")).toBeTruthy();
   });
 
   it("hides the current results table when not in a game", () => {
-    render(
-      <GameBoardPlayers
-        players={[]}
-        game={null}
-        hasDraftedCompositions={false}
-        compactOnMobile
-        onResetDraftCompositions={() => {}}
-        onSendEmote={() => {}}
-      />,
-    );
+    render(<GameBoardPlayers players={[]} game={null} onSendEmote={() => {}} />);
 
     expect(screen.queryByRole("button", { name: "Results" })).toBeNull();
   });
@@ -86,15 +59,7 @@ describe("GameBoardPlayers", () => {
       ],
     } as GameSnapshot;
 
-    render(
-      <GameBoardPlayers
-        players={players}
-        game={game}
-        hasDraftedCompositions={false}
-        onResetDraftCompositions={() => {}}
-        onSendEmote={() => {}}
-      />,
-    );
+    render(<GameBoardPlayers players={players} game={game} onSendEmote={() => {}} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Results" }));
 
@@ -106,8 +71,12 @@ describe("GameBoardPlayers", () => {
     expect(within(table).queryByText("9")).toBeNull();
     expect(screen.queryByText("online")).toBeNull();
     expect(table.querySelectorAll('[data-slot="avatar"]')).toHaveLength(2);
-    expect(within(table).getByText("A")).toBeTruthy();
-    expect(within(table).getByText("B")).toBeTruthy();
+    expect(within(table).getByRole("img", { name: "Avery" }).getAttribute("src")).toBe(
+      "/tide/seat-0.svg",
+    );
+    expect(within(table).getByRole("img", { name: "Blair" }).getAttribute("src")).toBe(
+      "/tide/seat-1.svg",
+    );
     expect(table.querySelectorAll('[data-slot="avatar-badge"]')).toHaveLength(2);
     expect(
       screen

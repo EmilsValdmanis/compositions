@@ -54,6 +54,12 @@ export class Rooms {
     return code;
   }
 
+  guestSeats() {
+    return Array.from(this.entries.values()).flatMap(({ room }) =>
+      remaining(room).filter((p) => p.isGuest),
+    );
+  }
+
   forUser(userId: string) {
     const code = this.seats.get(userId);
     return code ? this.get(code) : undefined;

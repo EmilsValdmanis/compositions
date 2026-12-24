@@ -1,30 +1,28 @@
+import { BoardDrag } from "./board-dnd";
 import {
   draftCompositionDropId,
   NEW_COMPOSITION_DROP_ID,
 } from "#/components/game/board-drop-targets";
+import { minimumOpeningPoints } from "@compositions/game";
 import { keyedCards } from "#/components/game/card";
-import { Cards01Icon } from "@hugeicons/core-free-icons";
+import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
+import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
+import Cards01Icon from "@hugeicons/core-free-icons/Cards01Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, type RefObject } from "react";
-import { useDroppable } from "@dnd-kit/core";
-import { SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
-import {
-  type DraftedCompositionView,
-  type TableCompositionView,
-} from "#/components/game/game-board-view-state";
+import { use, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { type DraftedCompositionView } from "#/components/game/game-board-view-state";
 import {
   type CompositionActivitySnapshot,
   type DraftCompositionSnapshot,
   type PlayerSnapshot,
-  type TurnActivitySnapshot,
 } from "@compositions/protocol";
 import { CompositionRow } from "#/components/game/composition-row";
 import { GameBoardDraftDropZone } from "#/components/game/game-board-draft-drop-zone";
 import { GameCard } from "#/components/game/game-card";
 import { SortableCard } from "#/components/game/game-card-input";
 import {
-  boardTableState,
+  type boardTableState,
   type ScoredDraft,
   type VisibleTableComposition,
 } from "#/components/game/game-board-table-state";
@@ -40,7 +38,7 @@ import {
 import { NewActivityLabel } from "#/components/game/game-view-utils";
 import { Badge } from "#/components/ui/badge";
 import { AnimatedNumber } from "#/components/ui/animated-number";
-import { Card } from "#/components/ui/card";
+import { BoardSelection } from "./use-board-selection";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "#/components/ui/empty";
 import { useShouldReduceMotion } from "#/lib/reduced-motion";
 import { cn } from "#/lib/utils";
@@ -67,7 +65,7 @@ function TableComposition({
   );
 
   return (
-    <div className="w-fit shrink-0 overflow-visible p-1">
+    <div className="table-set">
       <CompositionRow
         composition={composition.snapshot}
         index={composition.tableIndex}
@@ -87,12 +85,14 @@ function TableComposition({
 function TableCompositionsSection({
   tableCompositions,
   activityByIndex,
+  openingTurn,
   players,
   canCompose,
   viewerPlayerId,
   invalidEntryKeys,
 }: {
   tableCompositions: VisibleTableComposition[];
+  openingTurn: boolean;
   activityByIndex: Map<number, CompositionActivitySnapshot>;
   players: PlayerSnapshot[];
   canCompose: boolean;
@@ -101,13 +101,13 @@ function TableCompositionsSection({
 }) {
   if (tableCompositions.length === 0) {
     return (
-      <div className="w-full shrink-0 overflow-visible">
+      <div className="table-empty">
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <HugeiconsIcon icon={Cards01Icon} />
             </EmptyMedia>
-            <EmptyTitle>{m.no_compositions()}</EmptyTitle>
+            <EmptyTitle>{openingTurn ? m.opening_title() : m.no_compositions()}</EmptyTitle>
           </EmptyHeader>
         </Empty>
       </div>
@@ -115,10 +115,10 @@ function TableCompositionsSection({
   }
 
   return (
-    <div className="w-full shrink-0 overflow-visible">
+    <div className="table-main w-full shrink-0 overflow-visible">
       <div
         data-slot="table-compositions"
-        className="flex w-full flex-wrap items-center justify-center-safe gap-2 overflow-visible p-1 xl:gap-4"
+        className="table-sets flex w-full flex-wrap items-center justify-center-safe"
       >
         {tableCompositions.map((composition) => (
           <TableComposition
@@ -136,17 +136,17 @@ function TableCompositionsSection({
   );
 }
 
-function DraftTotal({ points }: { points: number | null }) {
+function DraftTotal({ points, opening }: { points: number | null; opening: boolean }) {
   return (
-    <div className="flex min-h-5 basis-full items-center justify-center">
+    <div className="flex min-h-5 shrink-0 items-center justify-center" role="status">
       <Badge variant="outline">
-        {m.draft_total()}{" "}
+        {!opening && m.draft_total()}{" "}
         {points === null ? (
           <span title={m.complete_drafts_points()}>?</span>
         ) : (
           <AnimatedNumber value={points} />
-        )}{" "}
-        {m.points_unit()}
+        )}
+        {opening && ` / ${minimumOpeningPoints}`} {m.points_unit()}
       </Badge>
     </div>
   );
@@ -166,11 +166,8 @@ function SpectatorNewDraft({
   const { pointTotal, complete } = composition;
 
   return (
-    <div
-      className="flex w-fit shrink-0 flex-col rounded-3xl border border-primary/70 bg-primary/5 p-3"
-      data-completed-composition={complete || undefined}
-    >
-      <div className="mb-2.5 flex min-h-5 items-center justify-between gap-2">
+    <div className="table-draft" data-completed-composition={complete || undefined}>
+      <div className="draft-line">
         <NewActivityLabel players={players} playerId={playerId} />
         <Badge variant="outline">
           {pointTotal === null ? (
@@ -212,29 +209,41 @@ function SpectatorNewDraft({
 }
 
 function EditableNewDraft({
+  number,
   composition,
   players,
   invalid,
 }: {
+  number: number;
   composition: ScoredDraft<DraftedCompositionView>;
   players: PlayerSnapshot[];
   invalid: boolean;
 }) {
   const { pointTotal, complete } = composition;
-
+  const selection = use(BoardSelection);
   return (
     <div data-onboarding-target="new-composition" className="w-fit rounded-3xl">
       <GameBoardDraftDropZone
         id={draftCompositionDropId(composition.id)}
         completedComposition={complete}
         className={cn(
-          "flex w-fit shrink-0 flex-col rounded-3xl border border-primary/70 bg-primary/5 p-3",
+          "table-draft",
           invalid ? "border-destructive bg-destructive/5 ring-1 ring-destructive/30" : null,
         )}
         invalid={invalid}
       >
-        <div className="mb-2.5 flex min-h-5 items-center justify-between gap-2">
+        <div className="draft-line">
           <NewActivityLabel players={players} />
+          {selection?.selected.length ? (
+            <button
+              type="button"
+              className="draft-add"
+              aria-label={m.board_add_draft({ number })}
+              onClick={() => selection.place({ type: "draft", id: composition.id })}
+            >
+              +
+            </button>
+          ) : null}
           <Badge variant="outline">
             {pointTotal === null ? (
               <span title={m.complete_composition_points()}>?</span>
@@ -244,25 +253,21 @@ function EditableNewDraft({
             {m.points_unit()}
           </Badge>
         </div>
-        <SortableContext
-          items={composition.entries.map((entry) => entry.key)}
-          strategy={horizontalListSortingStrategy}
-        >
-          <div className="composition-card-track flex items-start gap-2" data-complete={complete}>
-            {composition.entries.map((entry, entryIndex) => (
-              <div
-                key={entry.key}
-                data-composition-card-wrap
-                data-card-rank={entry.card.rank}
-                data-card-suit={entry.card.suit}
-                data-card-joker={entry.card.isJoker || undefined}
-                data-composition-card-overlap={complete && entryIndex > 0 ? "true" : undefined}
-              >
-                <SortableCard card={entry.card} id={entry.key} />
-              </div>
-            ))}
-          </div>
-        </SortableContext>
+
+        <div className="composition-card-track flex items-start gap-2" data-complete={complete}>
+          {composition.entries.map((entry, entryIndex) => (
+            <div
+              key={entry.key}
+              data-composition-card-wrap
+              data-card-rank={entry.card.rank}
+              data-card-suit={entry.card.suit}
+              data-card-joker={entry.card.isJoker || undefined}
+              data-composition-card-overlap={complete && entryIndex > 0 ? "true" : undefined}
+            >
+              <SortableCard card={entry.card} id={entry.key} />
+            </div>
+          ))}
+        </div>
       </GameBoardDraftDropZone>
     </div>
   );
@@ -270,6 +275,7 @@ function EditableNewDraft({
 
 function DraftCompositionsSection({
   sectionRef,
+  opening,
   total,
   stagedNewDrafts,
   newCompositions,
@@ -280,6 +286,7 @@ function DraftCompositionsSection({
   showNewCompositionDropCue,
 }: {
   sectionRef: RefObject<HTMLDivElement | null>;
+  opening: boolean;
   total: number | null | undefined;
   stagedNewDrafts: ScoredDraft<DraftCompositionSnapshot>[];
   newCompositions: ScoredDraft<DraftedCompositionView>[];
@@ -289,23 +296,22 @@ function DraftCompositionsSection({
   invalidCompositionIds: Set<string>;
   showNewCompositionDropCue: boolean;
 }) {
+  const selection = use(BoardSelection);
   return (
-    <div
-      ref={sectionRef}
-      className="flex w-full shrink-0 flex-wrap items-center justify-center gap-2 xl:gap-3"
-    >
+    <div ref={sectionRef} className="draft-sets">
       {showNewCompositionDropCue && newCompositions.length === 0 ? (
-        <div
+        <button
+          type="button"
           data-onboarding-target="new-composition"
-          className="pointer-events-none grid h-24 w-40 shrink-0 place-items-center rounded-2xl border border-dashed border-foreground/30 bg-background/70 px-4 text-center text-xs font-medium text-muted-foreground shadow-sm"
+          className="draft-cue"
+          disabled={!selection?.selected.length}
+          onClick={() => selection?.place({ type: "new" })}
         >
-          <span className="flex flex-col items-center gap-1.5">
-            <HugeiconsIcon icon={Cards01Icon} className="size-5 text-primary" aria-hidden="true" />
-            {m.onboarding_drop_cards_here()}
-          </span>
-        </div>
+          <HugeiconsIcon icon={Cards01Icon} className="size-5" aria-hidden="true" />
+          {m.onboarding_drop_cards_here()}
+        </button>
       ) : null}
-      {total !== undefined ? <DraftTotal points={total} /> : null}
+      {total !== undefined ? <DraftTotal points={total} opening={opening} /> : null}
 
       <AnimatePresence initial={false} mode="popLayout">
         {animateStagedDrafts
@@ -344,8 +350,9 @@ function DraftCompositionsSection({
           ))
         : null}
 
-      {newCompositions.map((composition) => (
+      {newCompositions.map((composition, index) => (
         <EditableNewDraft
+          number={index + 1}
           key={composition.id}
           composition={composition}
           players={players}
@@ -356,45 +363,114 @@ function DraftCompositionsSection({
   );
 }
 
+// Let the browser track the two edges. Nothing needs to re-render on scroll
+// until an edge enters or leaves the available table area.
+function TableScrollArea({ children }: { children: ReactNode }) {
+  const selection = use(BoardSelection);
+  const scroller = useRef<HTMLDivElement>(null);
+  const start = useRef<HTMLSpanElement>(null);
+  const end = useRef<HTMLSpanElement>(null);
+  const [above, setAbove] = useState(false);
+  const [below, setBelow] = useState(false);
+  const reduced = useShouldReduceMotion();
+  useEffect(() => {
+    if (
+      !scroller.current ||
+      !start.current ||
+      !end.current ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.target === start.current) setAbove(!entry.isIntersecting);
+          if (entry.target === end.current) setBelow(!entry.isIntersecting);
+        }
+      },
+      { root: scroller.current, rootMargin: "4px 0px" },
+    );
+    observer.observe(start.current);
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, []);
+
+  function page(direction: number) {
+    const node = scroller.current;
+    if (node)
+      node.scrollBy({
+        top: direction * node.clientHeight * 0.8,
+        behavior: reduced ? "instant" : "smooth",
+      });
+  }
+
+  return (
+    <>
+      <div ref={scroller} data-board-scroll="" className="table-scroll">
+        {selection?.canStartGroup ? (
+          <button
+            type="button"
+            className="table-guide"
+            aria-label={m.board_new_composition()}
+            onClick={() => selection.place({ type: "new" })}
+          />
+        ) : null}
+        <div className="table-groups">
+          <span ref={start} className="table-boundary top-0" aria-hidden="true" />
+          {children}
+          <span ref={end} className="table-boundary bottom-0" aria-hidden="true" />
+        </div>
+      </div>
+      {above ? (
+        <button
+          className="table-page top-1"
+          type="button"
+          onClick={() => page(-1)}
+          aria-label={m.board_scroll_up()}
+        >
+          <HugeiconsIcon icon={ArrowUp01Icon} />
+        </button>
+      ) : null}
+      {below ? (
+        <button
+          className="table-page bottom-1"
+          type="button"
+          onClick={() => page(1)}
+          aria-label={m.board_scroll_down()}
+        >
+          <HugeiconsIcon icon={ArrowDown01Icon} />
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 export function GameBoardTable({
-  tableCompositions,
-  newCompositions,
+  table,
   players,
-  turnActivity,
   canCompose,
   viewerPlayerId,
-  showDraftTotal,
+  openingTurn = false,
   invalidCompositionIds = new Set<string>(),
   invalidEntryKeys = new Set<string>(),
   showNewCompositionDropCue = false,
 }: {
-  tableCompositions: TableCompositionView[];
-  newCompositions: DraftedCompositionView[];
+  table: ReturnType<typeof boardTableState>;
   players: PlayerSnapshot[];
-  turnActivity?: TurnActivitySnapshot;
   canCompose: boolean;
   viewerPlayerId?: string;
-  showDraftTotal: boolean;
+  openingTurn?: boolean;
   invalidCompositionIds?: Set<string>;
   invalidEntryKeys?: Set<string>;
   showNewCompositionDropCue?: boolean;
 }) {
   const shouldReduceMotion = useShouldReduceMotion();
+  const { newCompositions, activity: turnActivity } = table;
   const draftSectionRef = useRef<HTMLDivElement>(null);
   const previousNewCompositionCountRef = useRef(newCompositions.length);
-  const {
-    active,
-    setNodeRef,
-    isOver: isOverNewCompositionBoard,
-  } = useDroppable({
-    id: NEW_COMPOSITION_DROP_ID,
-    disabled: !canCompose,
-  });
-  const table = boardTableState(tableCompositions, newCompositions, turnActivity, showDraftTotal);
-  const isDraggingHandCard =
-    active !== null &&
-    active.data.current?.drawSource === undefined &&
-    typeof active.id === "string";
+  const active = use(BoardDrag);
+  const isOverNewCompositionBoard = active?.over === NEW_COMPOSITION_DROP_ID;
+  const isDraggingHandCard = Boolean(active?.card);
 
   useEffect(() => {
     const previousCount = previousNewCompositionCountRef.current;
@@ -412,45 +488,41 @@ export function GameBoardTable({
   }, [newCompositions.length, shouldReduceMotion, showNewCompositionDropCue]);
 
   return (
-    <Card
-      ref={setNodeRef}
+    <div
+      data-drop-id={canCompose ? NEW_COMPOSITION_DROP_ID : undefined}
       data-onboarding-target="table"
       data-over={isOverNewCompositionBoard || undefined}
-      size="sm"
-      className="relative h-full min-h-0 max-w-full min-w-0 xl:flex-1"
+      className="table-surface"
     >
       {canCompose && isDraggingHandCard && isOverNewCompositionBoard ? (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-4xl bg-primary/5 ring-2 ring-primary/70 ring-inset"
-        />
+        <div aria-hidden="true" className="table-guide" />
       ) : null}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto overscroll-contain p-2 xl:p-3">
-        <div className="my-auto flex w-full shrink-0 flex-col gap-3 xl:gap-6">
-          <TableCompositionsSection
-            tableCompositions={table.compositions}
-            activityByIndex={table.activityByIndex}
-            players={players}
-            canCompose={canCompose}
-            viewerPlayerId={viewerPlayerId}
-            invalidEntryKeys={invalidEntryKeys}
-          />
+      <TableScrollArea>
+        <TableCompositionsSection
+          tableCompositions={table.compositions}
+          activityByIndex={table.activityByIndex}
+          openingTurn={openingTurn}
+          players={players}
+          canCompose={canCompose && !showNewCompositionDropCue}
+          viewerPlayerId={viewerPlayerId}
+          invalidEntryKeys={invalidEntryKeys}
+        />
 
-          <DraftCompositionsSection
-            sectionRef={draftSectionRef}
-            total={table.total}
-            stagedNewDrafts={table.stagedNewDrafts}
-            newCompositions={table.newCompositions}
-            players={players}
-            turnPlayerId={turnActivity?.playerId}
-            animateStagedDrafts={Boolean(
-              turnActivity?.playerId && turnActivity.playerId !== viewerPlayerId,
-            )}
-            invalidCompositionIds={invalidCompositionIds}
-            showNewCompositionDropCue={showNewCompositionDropCue}
-          />
-        </div>
-      </div>
-    </Card>
+        <DraftCompositionsSection
+          sectionRef={draftSectionRef}
+          opening={openingTurn}
+          total={table.total}
+          stagedNewDrafts={table.stagedNewDrafts}
+          newCompositions={table.newCompositions}
+          players={players}
+          turnPlayerId={turnActivity?.playerId}
+          animateStagedDrafts={Boolean(
+            turnActivity?.playerId && turnActivity.playerId !== viewerPlayerId,
+          )}
+          invalidCompositionIds={invalidCompositionIds}
+          showNewCompositionDropCue={showNewCompositionDropCue}
+        />
+      </TableScrollArea>
+    </div>
   );
 }
