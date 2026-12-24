@@ -42,7 +42,6 @@ export function GameBoardHand({
   revealedHandKey,
 }: GameBoardHandProps) {
   const count = availableHandEntries.length;
-  const compactCount = count > 7 ? Math.ceil(count / 2) : count;
   return (
     <div data-onboarding-target="hand" className="hand-zone">
       {hasGame ? (
@@ -55,35 +54,23 @@ export function GameBoardHand({
               <div
                 data-onboarding-target="hand-cards"
                 className="hand-fan mx-auto w-max"
-                style={{ "--count": count, "--compact-count": compactCount } as CSSProperties}
+                style={{ "--columns": count } as CSSProperties}
               >
-                {availableHandEntries.map((entry, index) => {
-                  const lastRow = index >= compactCount;
-                  const rowCount = lastRow ? count - compactCount : compactCount;
-                  const offset = index - (count - 1) / 2;
-                  const compactOffset = (index % compactCount) - (rowCount - 1) / 2;
-                  return (
-                    <div
-                      key={entry.key}
-                      className="hand-cell"
-                      data-hand-key={entry.key}
-                      style={
-                        {
-                          "--offset": offset,
-                          "--compact-offset": compactOffset,
-                          "--row-shift": lastRow && rowCount < compactCount ? 0.5 : 0,
-                        } as CSSProperties
-                      }
-                    >
-                      <SortableCard
-                        card={entry.card}
-                        size="hand"
-                        id={entry.key}
-                        className={entry.key === revealedHandKey ? "invisible" : undefined}
-                      />
-                    </div>
-                  );
-                })}
+                {availableHandEntries.map((entry, index) => (
+                  <div
+                    key={entry.key}
+                    className="hand-cell"
+                    data-hand-key={entry.key}
+                    style={{ "--position": index - (count - 1) / 2 } as CSSProperties}
+                  >
+                    <SortableCard
+                      card={entry.card}
+                      size="hand"
+                      id={entry.key}
+                      className={entry.key === revealedHandKey ? "invisible" : undefined}
+                    />
+                  </div>
+                ))}
               </div>
             </div>
           ) : (

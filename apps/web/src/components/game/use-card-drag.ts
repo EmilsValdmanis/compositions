@@ -134,7 +134,7 @@ export function useCardDrag(boardRef: RefObject<HTMLElement | null>, actions: Ac
         }
         const targets = measureKeyboardTargets(board);
         // Hovering a hand card immediately moves the source into its place.
-        // Follow that source on the next key, even across a wrapped row.
+        // Follow that source on the next key.
         const last = targets.find((t) => t.id === currentId);
         const moved = last?.inHand && targets.find((t) => t.id === source.id && t.inHand);
         const current = moved ||
