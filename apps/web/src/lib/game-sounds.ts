@@ -49,7 +49,10 @@ let context: AudioContext | undefined;
 let recording: Promise<AudioBuffer> | undefined;
 
 async function getRecording() {
-  const audio = (context ??= new AudioContext({ latencyHint: "interactive" }));
+  if (!context || context.state === "closed") {
+    context = new AudioContext({ latencyHint: "interactive" });
+  }
+  const audio = context;
   if (audio.state !== "running") await audio.resume();
   recording ??= fetch("/tide/effects.wav")
     .then(async (response) => {
@@ -63,22 +66,45 @@ async function getRecording() {
   return { audio, buffer: await recording };
 }
 
-// Unlock Web Audio inside a user gesture, including on iOS. Mounting the
-// application or receiving an unsolicited socket event must not start audio.
+// Mobile browsers can interrupt Web Audio each time the app goes into the
+// background. Keep gestures available in case automatic resume is blocked.
 export function listenForAudioGesture() {
   if (typeof AudioContext === "undefined") return;
   const controller = new AbortController();
+  const options = { passive: true, signal: controller.signal };
   const activate = () => {
+    if (context?.state === "running" && recording) return;
     if (gameSounds.get().value !== "true") return;
-    void getRecording().then(
-      () => controller.abort(),
-      () => {},
-    );
+    void getRecording().catch(() => {});
+  };
+  let clockCheck: ReturnType<typeof setTimeout> | undefined;
+  const restore = () => {
+    clearTimeout(clockCheck);
+    if (!context || document.hidden || gameSounds.get().value !== "true") return;
+    activate();
+
+    // A restored context can report "running" with a frozen audio clock.
+    // Check once after returning, leaving healthy audio uninterrupted.
+    const audio = context;
+    const time = audio.currentTime;
+    clockCheck = setTimeout(() => {
+      if (audio !== context || audio.state !== "running" || audio.currentTime !== time) return;
+      if (document.hidden || gameSounds.get().value !== "true") return;
+      void audio.close().catch(() => {});
+      context = undefined;
+      activate();
+    }, 350);
   };
   for (const event of ["pointerdown", "keydown", "touchend"]) {
-    document.addEventListener(event, activate, { passive: true, signal: controller.signal });
+    document.addEventListener(event, activate, options);
   }
-  return () => controller.abort();
+  document.addEventListener("visibilitychange", restore, options);
+  window.addEventListener("pageshow", restore, options);
+  window.addEventListener("focus", restore, options);
+  return () => {
+    clearTimeout(clockCheck);
+    controller.abort();
+  };
 }
 
 async function play([name, speed, level]: Cue, feedback = false) {

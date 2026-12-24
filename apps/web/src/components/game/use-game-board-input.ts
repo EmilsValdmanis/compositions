@@ -164,6 +164,7 @@ export function useGameBoardInput(
         : undefined;
 
   const input = useCardDrag(boardRef, {
+    tapHand: selection.toggle,
     start: onDragStart,
     hover: onDragOver,
     finish: finishDrag,

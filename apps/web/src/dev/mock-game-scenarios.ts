@@ -11,6 +11,52 @@ type MockScenario = {
   controlledPlayerId: string;
 };
 
+// A busy table with room for two adjacent additions beside another set.
+const watchedTable: GameSnapshot["activeCompositions"] = [
+  {
+    type: "run",
+    cards: [{ rank: 6, suit: 1 }, { rank: 7, suit: 1 }, { isJoker: true }, { rank: 9, suit: 1 }],
+    points: 30,
+    complete: false,
+  },
+  {
+    type: "set",
+    cards: [{ rank: 13, suit: 3 }, { rank: 13, suit: 2 }, { isJoker: true }],
+    points: 30,
+    complete: false,
+  },
+  {
+    type: "run",
+    cards: [
+      { rank: 6, suit: 3 },
+      { rank: 7, suit: 3 },
+      { rank: 8, suit: 3 },
+    ],
+    points: 21,
+    complete: false,
+  },
+  {
+    type: "set",
+    cards: [
+      { rank: 13, suit: 3 },
+      { rank: 13, suit: 1 },
+      { rank: 13, suit: 0 },
+    ],
+    points: 30,
+    complete: false,
+  },
+  {
+    type: "set",
+    cards: [
+      { rank: 2, suit: 1 },
+      { rank: 2, suit: 2 },
+      { rank: 2, suit: 3 },
+    ],
+    points: 6,
+    complete: false,
+  },
+];
+
 export const mockScenarios: MockScenario[] = [
   {
     id: "table-activity-showcase",
@@ -443,10 +489,10 @@ export const mockScenarios: MockScenario[] = [
         },
         {
           playerId: "player-casey",
-          handCount: 6,
+          handCount: 8,
           totalPoints: 8,
           pointsGained: 0,
-          hasOpened: true,
+          hasOpened: false,
         },
         {
           playerId: "player-devon",
@@ -469,80 +515,28 @@ export const mockScenarios: MockScenario[] = [
         { rank: 6, suit: 3 },
         { rank: 11, suit: 0 },
       ],
-      activeCompositions: [
-        {
-          type: "run",
-          cards: [
-            { rank: 9, suit: 0 },
-            { rank: 10, suit: 0 },
-            { rank: 11, suit: 0 },
-            { rank: 12, suit: 0 },
-          ],
-          points: 40,
-          complete: false,
-        },
-        {
-          type: "set",
-          cards: [
-            { rank: 8, suit: 0 },
-            { rank: 8, suit: 1 },
-            { rank: 8, suit: 3 },
-          ],
-          points: 30,
-          complete: false,
-        },
-      ],
+      activeCompositions: watchedTable,
       turnActivity: {
         playerId: "player-casey",
         round: 6,
         turnNumber: 14,
-        baselineCompositions: [
-          {
-            type: "run",
-            cards: [
-              { rank: 9, suit: 0 },
-              { rank: 10, suit: 0 },
-              { rank: 11, suit: 0 },
-              { rank: 12, suit: 0 },
-            ],
-            points: 40,
-            complete: false,
-          },
-          {
-            type: "set",
-            cards: [
-              { rank: 8, suit: 0 },
-              { rank: 8, suit: 1 },
-              { rank: 8, suit: 3 },
-            ],
-            points: 30,
-            complete: false,
-          },
-        ],
+        baselineCompositions: watchedTable,
         draftCompositions: [
           {
             id: "draft-new-casey",
             cards: [
-              { rank: 2, suit: 1 },
-              { rank: 3, suit: 1 },
-              { rank: 4, suit: 1 },
+              { rank: 1, suit: 0 },
+              { rank: 1, suit: 1 },
+              { rank: 1, suit: 3 },
             ],
           },
           {
-            id: "draft-table-0-casey",
-            tableIndex: 0,
-            cards: [{ rank: 13, suit: 0 }],
-          },
-        ],
-        compositionActivities: [
-          {
-            tableIndex: 0,
-            cardActivities: {
-              4: {
-                kind: "addition",
-                playerId: "player-casey",
-              },
-            },
+            id: "draft-table-2-casey",
+            tableIndex: 2,
+            cards: [
+              { rank: 9, suit: 3 },
+              { rank: 10, suit: 3 },
+            ],
           },
         ],
       },

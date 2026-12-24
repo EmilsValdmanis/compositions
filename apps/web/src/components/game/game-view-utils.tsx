@@ -38,20 +38,17 @@ function ActivityLabel({
   label = m.activity_new(),
   icon,
   className,
-  offsetClassName,
 }: {
   players: PlayerSnapshot[];
   playerId?: string;
   label?: string;
   icon?: React.ComponentProps<typeof HugeiconsIcon>["icon"];
   className?: string;
-  offsetClassName?: string;
 }) {
   return (
     <Caption
       className={cn(
         "activity-label flex h-5 items-center gap-1 text-card-label/4 font-bold tracking-wide uppercase",
-        offsetClassName,
         className,
       )}
     >

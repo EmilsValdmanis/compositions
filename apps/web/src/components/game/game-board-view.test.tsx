@@ -1138,6 +1138,35 @@ describe("GameBoardView tap controls", () => {
     } satisfies ComponentProps<typeof GameBoardView>;
   }
 
+  it.each(["touch", "mouse"])("selects the visible overlapping card once on %s", (pointerType) => {
+    const view = render(
+      <GameBoardView
+        {...options(
+          makeGame([
+            { rank: 4, suit: 1 },
+            { rank: 5, suit: 1 },
+            { rank: 6, suit: 1 },
+          ]),
+        )}
+      />,
+    );
+    const under = view.getByLabelText("4 of Diamonds");
+    const top = view.getByLabelText("5 of Diamonds");
+    fireEvent.click(under);
+    const tap = { ...pointer, pointerType, clientX: 55, clientY: 640 };
+    // A mobile browser can target the raised neighbour even though the
+    // next card is painted above it at the contact point.
+    using hit = vi.spyOn(document, "elementsFromPoint").mockReturnValue([top, under]);
+    fireEvent.pointerDown(under, tap);
+    fireEvent.pointerUp(under, { ...tap, buttons: 0 });
+    fireEvent.click(under, { ...tap, detail: 1 });
+    expect(under.getAttribute("aria-pressed")).toBe("true");
+    expect(top.getAttribute("aria-pressed")).toBe("true");
+    expect(hit).toHaveBeenCalledWith(55, 640);
+    fireEvent.click(under, { detail: 0 });
+    expect(under.getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("uses the piles and table as destinations and keeps hand actions inside the player's menu", async () => {
     const props = options(
       makeGame([
