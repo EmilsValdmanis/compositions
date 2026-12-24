@@ -114,16 +114,15 @@ export function createHttp({ db, auth, config, limits, revoke, releaseGuest, rep
 
   app.get("/health", async (c) => {
     c.header("Access-Control-Allow-Origin", "*");
-    const query = db.$client`select 1`;
-    const timeout = setTimeout(() => query.cancel(), 2000);
     try {
-      await query;
+      await db.ready();
+      const query = db.$client`select 1`;
+      const timeout = setTimeout(() => query.cancel(), 2000);
+      await query.finally(() => clearTimeout(timeout));
       return c.json({ status: "ok" });
     } catch (e) {
       report(e);
       return c.json({ status: "unavailable" }, 503);
-    } finally {
-      clearTimeout(timeout);
     }
   });
 
