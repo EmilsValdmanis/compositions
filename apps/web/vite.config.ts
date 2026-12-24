@@ -44,7 +44,7 @@ const config = defineConfig({
   plugins: [
     paraglideVitePlugin({ project: "./project.inlang" }),
     devtools(),
-    nitro(),
+    nitro({ plugins: ["./server/www.ts"] }),
     tailwindcss(),
     tanstackStart(),
     viteReact({ compiler: true }),
