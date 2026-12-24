@@ -11,7 +11,8 @@ export function resultScoreState(
 ) {
   const unadjustedTotal = player.unadjustedTotalPoints ?? player.totalPoints;
   const previousTotal = Math.max(0, unadjustedTotal - player.pointsGained);
-  const hasAdjustment = unadjustedTotal > 100 && unadjustedTotal !== player.totalPoints;
+  const isOverHundred = unadjustedTotal > 100;
+  const hasAdjustment = isOverHundred && unadjustedTotal !== player.totalPoints;
 
   return {
     displayedTotal:
@@ -21,6 +22,7 @@ export function resultScoreState(
           ? unadjustedTotal
           : player.totalPoints,
     displayedGained: phase === "previous" ? 0 : player.pointsGained,
+    isOverHundred,
     hasAdjustment,
     isShowingOverHundred: hasAdjustment && phase === "round",
     isShowingAdjustment: hasAdjustment && phase === "adjusted",

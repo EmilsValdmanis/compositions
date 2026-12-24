@@ -32,7 +32,7 @@ describe("GameBoardPlayers", () => {
     expect(screen.queryByRole("button", { name: "Results" })).toBeNull();
   });
 
-  it("opens the current results table from the icon button", () => {
+  it("keeps full names and points in the scoreboard and first names and card counts on the board", () => {
     const players: PlayerSnapshot[] = [
       {
         playerId: "player-1",
@@ -44,7 +44,7 @@ describe("GameBoardPlayers", () => {
       },
       {
         playerId: "player-2",
-        name: "Blair",
+        name: "Blair Morgan",
         connected: true,
         seat: 1,
         isHost: false,
@@ -61,10 +61,17 @@ describe("GameBoardPlayers", () => {
 
     render(<GameBoardPlayers players={players} game={game} onSendEmote={() => {}} />);
 
+    expect(screen.getByText("Avery")).toBeTruthy();
+    expect(screen.getByText("Blair")).toBeTruthy();
+    expect(screen.queryByText("Blair Morgan")).toBeNull();
+    expect(screen.getByLabelText("9 cards")).toBeTruthy();
+    expect(screen.queryByText("18")).toBeNull();
+    expect(screen.queryByText("42")).toBeNull();
+
     fireEvent.click(screen.getByRole("button", { name: "Results" }));
 
     const table = screen.getByRole("table");
-    expect(within(table).getByText("Blair")).toBeTruthy();
+    expect(within(table).getByText("Blair Morgan")).toBeTruthy();
     expect(within(table).getByText("18")).toBeTruthy();
     expect(within(table).queryByRole("columnheader", { name: "Cards" })).toBeNull();
     expect(within(table).queryByText("6")).toBeNull();
@@ -74,7 +81,7 @@ describe("GameBoardPlayers", () => {
     expect(within(table).getByRole("img", { name: "Avery" }).getAttribute("src")).toBe(
       "/tide/seat-0.svg",
     );
-    expect(within(table).getByRole("img", { name: "Blair" }).getAttribute("src")).toBe(
+    expect(within(table).getByRole("img", { name: "Blair Morgan" }).getAttribute("src")).toBe(
       "/tide/seat-1.svg",
     );
     expect(table.querySelectorAll('[data-slot="avatar-badge"]')).toHaveLength(2);

@@ -230,7 +230,9 @@ export function PlayerStrip({
             </ItemMedia>
             <ItemContent className="min-w-0">
               <ItemTitle className="w-full" title={player.name}>
-                <span className="truncate">{player.name}</span>
+                <span className="truncate">
+                  {isBoard ? player.name.trim().split(/\s+/, 1)[0] : player.name}
+                </span>
                 {player.isGuest ? (
                   <span className={isMenu || isBoard ? "sr-only" : "guest-badge"}>{m.guest()}</span>
                 ) : null}
@@ -266,11 +268,6 @@ export function PlayerStrip({
                   <AnimatedNumber value={gamePlayer.handCount} />
                   <HugeiconsIcon icon={Cards02Icon} aria-hidden="true" />
                 </Badge>
-              ) : null}
-              {gamePlayer && isBoard && showTurnIndicator ? (
-                <span className="seat-score">
-                  <AnimatedNumber value={gamePlayer.totalPoints} /> <span>{m.points_unit()}</span>
-                </span>
               ) : null}
             </ItemActions>
           </Item>

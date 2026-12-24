@@ -6,13 +6,27 @@ import { afterEach, describe, expect, it } from "bun:test";
 import { DrawCard } from "./game-card-input";
 import { GameCard } from "#/components/game/game-card";
 import { reducedMotion } from "#/lib/preferences";
+import { getLocale, overwriteGetLocale } from "#/paraglide/runtime.js";
+
+const originalGetLocale = getLocale;
 
 afterEach(() => {
+  overwriteGetLocale(originalGetLocale);
   reducedMotion.set("false");
   cleanup();
 });
 
 describe("GameCard", () => {
+  it("protects the printed J from translation while localizing the suit in Latvian", () => {
+    overwriteGetLocale(() => "lv");
+    const view = render(<GameCard card={{ rank: 11, suit: 1 }} />);
+
+    const jack = view.getByLabelText("Kārava J");
+    const rank = view.getByText("J");
+    expect(jack.contains(rank)).toBe(true);
+    expect(rank.getAttribute("translate")).toBe("no");
+  });
+
   it("contains face layers within the card's stacking context", () => {
     const view = render(<GameCard card={{ rank: 13, suit: 0 }} />);
 

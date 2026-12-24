@@ -252,6 +252,46 @@ describe("GameResultsView score reveal", () => {
     ).toBe("true");
   });
 
+  it("animates a plane for each final score above 100 without resetting the totals", async () => {
+    const roster = [...players, { ...players[1]!, playerId: "third", name: "Casey", seat: 2 }];
+    const finalGame = {
+      ...game,
+      players: [
+        { ...game.players[0]!, totalPoints: 100, unadjustedTotalPoints: 100 },
+        { ...game.players[1]!, totalPoints: 109, unadjustedTotalPoints: 109, pointsGained: 83 },
+        {
+          ...game.players[1]!,
+          playerId: "third",
+          totalPoints: 140,
+          unadjustedTotalPoints: 140,
+          pointsGained: 85,
+        },
+      ],
+    };
+    const view = render(
+      <GameResultsView
+        room={{ ...room, phase: "game_over", players: roster }}
+        game={finalGame}
+        players={roster}
+        playerId="winner"
+        dealChoice={{ pendingDealChoice: null, dealChooserName: null, isDealChooser: false }}
+        onChooseDealing={() => {}}
+        onSendEmote={() => {}}
+      />,
+    );
+
+    fireEvent.click(view.getByRole("button", { name: "Final scores" }));
+    const planes = () => view.container.querySelectorAll(".flying-score-plane");
+    await act(async () => vi.advanceTimersByTime(1_320));
+    expect(planes()).toHaveLength(0);
+    await act(async () => vi.advanceTimersByTime(180));
+    expect(planes()).toHaveLength(1);
+    expect(planes()[0]?.closest("td")?.textContent).toBe("109");
+    await act(async () => vi.advanceTimersByTime(1_000));
+    expect([...planes()].map((plane) => plane.closest("td")?.textContent)).toEqual(["109", "140"]);
+    expect(view.container.querySelector('[title*="reset from"]')).toBeNull();
+  });
+
   it("starts the score reveal after skipping the winner takeover", async () => {
     const onBackToLobby = vi.fn();
     const view = render(

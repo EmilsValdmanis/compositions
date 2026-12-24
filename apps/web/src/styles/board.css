@@ -165,7 +165,7 @@
   translate: none;
 }
 /* The avatar owns the menu, but its touch target includes the player's
-   name and score. There is only one focus stop per seat. */
+   name and card count. There is only one focus stop per seat. */
 [data-presentation="board"] [data-slot="item-media"] button::before {
   content: "";
   position: absolute;
@@ -207,21 +207,6 @@
 [data-presentation="board"] [data-slot="avatar"] {
   width: 2.375rem;
   height: 2.375rem;
-}
-.seat-score {
-  display: inline-flex;
-  gap: 0.25em;
-  align-items: center;
-  white-space: nowrap;
-}
-.seat-score::before {
-  content: "";
-  margin-right: 0.25em;
-  width: 0.25em;
-  height: 0.25em;
-  border-radius: 100%;
-  background: currentColor;
-  opacity: 0.6;
 }
 .player-turn-indicator {
   position: absolute;
@@ -952,9 +937,6 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
   [data-presentation="board"] [data-slot="item-actions"] {
     font-size: 0.735rem;
   }
-  [data-presentation="board"]:has(> :nth-child(4)) .seat-score > span {
-    display: none;
-  }
 }
 
 /* Short tablets have room for a single fan, even beside the open sidebar. */
@@ -989,13 +971,8 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
     font-size: 0.75rem;
   }
 }
-@container board (width < 25rem) {
-  [data-presentation="board"] .seat-score > span {
-    display: none;
-  }
-}
-/* In a narrow seat the avatar belongs beside the name. The counts
-   then get the full width of the second line, including on a small phone. */
+/* In a narrow seat the avatar sits beside the name, leaving the full
+   second line for the card count. */
 @container board (width < 29rem) {
   [data-presentation="board"]:has(> :nth-child(4)) {
     [data-slot="item"] {
