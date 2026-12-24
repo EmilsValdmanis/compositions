@@ -196,6 +196,16 @@ it("serves complete private reports, retires them once and groups activity by da
   expect((await request(path, admin.cookie)).status).toBe(404);
 });
 
+it("retries a refused connection when a health check wakes Postgres", async () => {
+  using open = spyOn(db.$client, "connect").mockRejectedValueOnce(
+    new SQL.PostgresError("offline", { code: "ERR_POSTGRES_CONNECTION_REFUSED" }),
+  );
+  const response = await request("/health");
+  expect(open).toHaveBeenCalledTimes(2);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ status: "ok" });
+});
+
 it("reports an unavailable Postgres connection without exposing the cause", async () => {
   const closed = connect(config.DATABASE_URL);
   await closed.$client.close();
@@ -209,7 +219,10 @@ it("reports an unavailable Postgres connection without exposing the cause", asyn
     revoke: () => {},
   });
   const check = (path: string) => offline.request(config.BASE_URL + path, {}, { ip: "127.0.0.1" });
-  expect((await check("/health")).status).toBe(503);
+  const health = await check("/health");
+  expect(health.status).toBe(503);
+  expect(await health.json()).toEqual({ status: "unavailable" });
+  expect(errors).toHaveLength(1);
   const profile = await check("/api/players/" + crypto.randomUUID());
   expect(profile.status).toBe(500);
   expect(await profile.json()).toEqual({ code: "internal_error", message: "internal error" });
