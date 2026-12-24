@@ -103,3 +103,30 @@ it("skips the probe on a fresh page and never resends an auth POST", async () =>
   expect(send).toHaveBeenCalledTimes(1);
   expect(send.mock.calls[0]![1]?.method).toBe("POST");
 });
+
+it("posts a guest name once with cookies and returns to a local invite", async () => {
+  vi.stubEnv("VITE_GAME_SERVER_URL", "https://api.example.test");
+  const origin = "https://play.example.test";
+  const assign = vi.fn<(url: URL) => void>();
+  vi.stubGlobal("window", { location: { assign, origin } });
+  using send = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+    .mockResolvedValueOnce(new Response(null, { status: 429 }))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  expect(await authClient.signInAsGuest("Jānis", "/lv?room=ABCDEF")).toBe("success");
+  const endpoint = send.mock.calls[0]![0];
+  expect(endpoint instanceof URL && endpoint.href).toBe("https://api.example.test/auth/guest");
+  expect(send.mock.calls[0]![1]).toMatchObject({
+    method: "POST",
+    credentials: "include",
+    body: JSON.stringify({ name: "Jānis" }),
+  });
+  expect(assign.mock.calls[0]![0].href).toBe(origin + "/lv?room=ABCDEF");
+  await authClient.signInAsGuest("Lina", "//not-local.example/steal");
+  expect(assign.mock.calls[1]![0].href).toBe(origin + "/");
+  expect(await authClient.signInAsGuest("Lina", "/")).toBe("limited");
+  await expect(authClient.signInAsGuest("Lina", "/")).rejects.toThrow();
+  expect(assign).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenCalledTimes(4);
+});

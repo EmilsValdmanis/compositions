@@ -3,13 +3,13 @@ import { cn } from "cn";
 import { useShouldReduceMotion } from "#/lib/reduced-motion";
 
 const numberTiming: KeyframeAnimationOptions = {
-  duration: 260,
+  duration: 220,
   easing: "cubic-bezier(0.23, 1, 0.32, 1)",
   fill: "both",
 };
 
 const opacityTiming: KeyframeAnimationOptions = {
-  duration: 180,
+  duration: 150,
   easing: "cubic-bezier(0.23, 1, 0.32, 1)",
   fill: "both",
 };
@@ -24,7 +24,7 @@ export function AnimatedNumber({ className, ...props }: AnimatedNumberProps) {
 
   return (
     <NumberFlow
-      className={cn("inline-block tabular-nums", className)}
+      className={cn("inline-block align-baseline tabular-nums", className)}
       transformTiming={numberTiming}
       spinTiming={numberTiming}
       opacityTiming={opacityTiming}

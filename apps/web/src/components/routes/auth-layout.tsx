@@ -1,25 +1,19 @@
 import { Outlet } from "@tanstack/react-router";
+import { TitleScreen } from "#/components/game/title-screen";
 import { LanguageSwitcher } from "#/components/language-switcher";
 import { ThemeSwitcher } from "#/components/theme-switcher";
-import { H1, P } from "#/components/typography";
 import { m } from "#/paraglide/messages.js";
 
-export function AuthLayout() {
+export function AuthLayout({ children = <Outlet /> }: { children?: React.ReactNode }) {
   return (
     <>
-      <ThemeSwitcher className="absolute top-4 left-4 z-10" align="start" />
-      <LanguageSwitcher className="absolute top-4 right-4 z-10" />
-      <div className="auth-pattern pointer-events-none absolute inset-0 -z-1" />
-
-      <div className="flex grow flex-col items-center justify-center gap-6 px-6">
-        <div className="flex max-w-2xl flex-col items-center gap-3 text-center">
-          <H1 className="relative bg-linear-to-b from-foreground to-muted-foreground bg-clip-text text-4xl/none font-bold text-transparent md:text-5xl/none">
-            {m.app_name()}
-          </H1>
-          <P className="max-w-xl text-muted-foreground">{m.social_description()}</P>
-        </div>
-        <Outlet />
-      </div>
+      <header className="app-header">
+        <ThemeSwitcher align="start" />
+        <LanguageSwitcher />
+      </header>
+      <main className="app-content">
+        <TitleScreen description={m.social_description()}>{children}</TitleScreen>
+      </main>
     </>
   );
 }

@@ -26,8 +26,8 @@ it("keeps a validation error accessible and dismissible while a dialog stays ope
 
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
   const region = await screen.findByRole("region", { name: "Notifications" });
-  expect(region.dataset.side).toBe("bottom");
-  expect(region.dataset.align).toBe("end");
+  expect(region.dataset.side).toBe("top");
+  expect(region.dataset.align).toBe("center");
   expect(within(region).getByText("Describe the problem")).toBeTruthy();
   expect(toast.toasts()[0]?.duration).toBe(4_000);
 
@@ -36,7 +36,7 @@ it("keeps a validation error accessible and dismissible while a dialog stays ope
   expect(screen.getByRole("dialog")).toBeTruthy();
 });
 
-it("keeps turn notices at the top on mobile and updates the same ID in place", async () => {
+it("keeps turn notices at the top center across viewport changes and updates the same ID in place", async () => {
   const mobile = Object.assign(new window.EventTarget(), { matches: true });
   vi.stubGlobal("matchMedia", (query: string) =>
     query === "(width < 48rem)"
@@ -59,7 +59,7 @@ it("keeps turn notices at the top on mobile and updates the same ID in place", a
     mobile.matches = false;
     mobile.dispatchEvent(new window.Event("change"));
   });
-  expect(region.dataset.side).toBe("bottom");
-  expect(region.dataset.align).toBe("end");
+  expect(region.dataset.side).toBe("top");
+  expect(region.dataset.align).toBe("center");
   expect(within(region).getByText("Your turn")).toBeTruthy();
 });

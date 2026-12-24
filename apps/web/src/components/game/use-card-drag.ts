@@ -1,0 +1,265 @@
+import { bindDrag, createAutoScroll } from "@ui-sdk/core";
+import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
+import { m } from "#/paraglide/messages.js";
+import {
+  boardTarget,
+  keyboardTarget,
+  measureKeyboardTargets,
+  overlayPosition,
+  type DragSource,
+} from "./board-dnd";
+import {
+  DISCARD_DROP_ID,
+  NEW_COMPOSITION_DROP_ID,
+  tableCompositionEdgeTargetFromDropId,
+  tableCompositionJokerTargetFromDropId,
+} from "./board-drop-targets";
+
+type Actions = {
+  start: (card: DragSource) => void;
+  hover: (target: string | null) => void;
+  finish: (target: string | null) => void;
+};
+
+function targetName(id: string, el: HTMLElement) {
+  const edge = tableCompositionEdgeTargetFromDropId(id);
+  if (edge)
+    return (edge.edge === "start" ? m.board_add_start : m.board_add_end)({
+      number: edge.compositionIndex + 1,
+    });
+  const joker = tableCompositionJokerTargetFromDropId(id);
+  if (joker) return m.board_take_joker({ number: joker.compositionIndex + 1 });
+  if (id === DISCARD_DROP_ID) return m.discard();
+  if (id === NEW_COMPOSITION_DROP_ID) return m.board_new_composition();
+  return el.getAttribute("aria-label") ?? el.textContent ?? "";
+}
+
+function sourceOf(target: EventTarget | null) {
+  const card =
+    target instanceof Element ? target.closest<HTMLButtonElement>("button[data-drag-id]") : null;
+  if (!card || card.disabled) return;
+  const source = card.dataset.drawSource;
+  return {
+    card,
+    id: card.dataset.dragId!,
+    drawSource: source === "deck" || source === "discard" ? source : undefined,
+  };
+}
+
+export function useCardDrag(boardRef: RefObject<HTMLElement | null>, actions: Actions) {
+  const instructions = useId();
+  const layer = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [announcement, announce] = useState("");
+  const latest = useRef(actions);
+  useLayoutEffect(() => {
+    latest.current = actions;
+  });
+  useLayoutEffect(() => {
+    const board = boardRef.current;
+    const overlay = layer.current;
+    if (!board || !overlay) return;
+    let cleanup: (() => void) | undefined;
+
+    const start = (source: NonNullable<ReturnType<typeof sourceOf>>, keyboard: boolean) => {
+      const { card, id } = source;
+      const rect = card.getBoundingClientRect();
+      overlay.style.width = rect.width + "px";
+      const move = (x: number, y: number) => {
+        overlay.style.transform = overlayPosition(x, y, rect.width, rect.height);
+      };
+      move(rect.left, rect.top);
+      // A quick press, move and release can all arrive before the first paint.
+      flushSync(() => latest.current.start(source));
+      let last: string | null = null;
+      const hover = (target: string | null) => {
+        if (last === target) return;
+        last = target;
+        setOver(target);
+        latest.current.hover(target);
+      };
+      const finish = (target: string | null, restoreFocus = true) => {
+        cleanup?.();
+        cleanup = undefined;
+        setOver(null);
+        latest.current.finish(target);
+        if (keyboard) {
+          announce(target ? m.board_dropped() : m.board_cancelled());
+          if (!restoreFocus) return;
+          requestAnimationFrame(() => {
+            if (!board.isConnected) return;
+            const cards = Array.from(
+              board.querySelectorAll<HTMLButtonElement>("[data-drag-id]:enabled"),
+            );
+            (cards.find((button) => button.dataset.dragId === id) ?? cards[0])?.focus({
+              preventScroll: true,
+            });
+          });
+        }
+      };
+      return { move, hover, finish, rect };
+    };
+
+    const onKey = (down: KeyboardEvent) => {
+      if (cleanup || down.code !== "Space" || down.repeat || down.defaultPrevented) return;
+      const source = sourceOf(down.target);
+      if (!source) return;
+      down.preventDefault();
+      const { move, hover, finish } = start(source, true);
+      let currentId = source.id;
+      announce(m.board_lifted({ card: source.card.getAttribute("aria-label") ?? "" }));
+      const cancel = () => finish(null, false);
+      const keydown = (event: KeyboardEvent) => {
+        const key = event.code;
+        if (
+          ![
+            "Escape",
+            "Enter",
+            "Space",
+            "Tab",
+            "ArrowRight",
+            "ArrowLeft",
+            "ArrowUp",
+            "ArrowDown",
+          ].includes(key)
+        )
+          return;
+        if (key !== "Tab") event.preventDefault();
+        event.stopPropagation();
+        if (key === "Escape" || key === "Tab") return finish(null, key !== "Tab");
+        if (key === "Space" || key === "Enter") {
+          if (!event.repeat) finish(currentId);
+          return;
+        }
+        const targets = measureKeyboardTargets(board);
+        // Hovering a hand card immediately moves the source into its place.
+        // Follow that source on the next key, even across a wrapped row.
+        const last = targets.find((t) => t.id === currentId);
+        const moved = last?.inHand && targets.find((t) => t.id === source.id && t.inHand);
+        const current = moved ||
+          last || {
+            id: source.id,
+            rect: source.card.getBoundingClientRect(),
+            el: source.card,
+            inHand: false,
+          };
+        const next = keyboardTarget(targets, current, key);
+        if (!next) return;
+        next.el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+        const rect = next.el.getBoundingClientRect();
+        move(rect.left, rect.top);
+        currentId = next.id;
+        hover(next.id);
+        announce(targetName(next.id, next.el));
+      };
+      document.addEventListener("keydown", keydown, true);
+      window.addEventListener("blur", cancel);
+      cleanup = () => {
+        document.removeEventListener("keydown", keydown, true);
+        window.removeEventListener("blur", cancel);
+      };
+    };
+
+    // A stationary long press activates on the timer, below the SDK's movement
+    // threshold. Some touch browsers still send a click after that pickup.
+    let heldCard: HTMLButtonElement | undefined;
+    const onClick = (event: MouseEvent) => {
+      if (
+        event.detail &&
+        heldCard &&
+        event.target instanceof Node &&
+        heldCard.contains(event.target)
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      heldCard = undefined;
+    };
+    const onPointer = (down: PointerEvent) => {
+      heldCard = undefined;
+      if (cleanup || down.button !== 0 || !down.isPrimary || down.defaultPrevented) return;
+      const source = sourceOf(down.target);
+      if (!source) return;
+      const touch = down.pointerType === "touch";
+      let session: ReturnType<typeof start> | undefined;
+      let point = down;
+      const activate = () => {
+        session = start(source, false);
+      };
+      const timer = touch
+        ? window.setTimeout(() => {
+            if (!source.card.isConnected || source.card.disabled) return;
+            // Capture at pickup, even if a long press ends without a move.
+            if (
+              board.hasPointerCapture?.(down.pointerId) ||
+              source.card.hasPointerCapture?.(down.pointerId)
+            ) {
+              board.setPointerCapture(down.pointerId);
+            }
+            activate();
+          }, 180)
+        : undefined;
+      // Preserve a quick horizontal swipe to scroll the hand. Once the hold
+      // activates, prevent the browser taking the pointer mid-drag.
+      const preventPan = (event: TouchEvent) => {
+        if (session && event.cancelable) event.preventDefault();
+      };
+      if (touch) document.addEventListener("touchmove", preventPan, { passive: false });
+      const hit = (event: PointerEvent) => boardTarget(board, event.clientX, event.clientY);
+      const scroll = createAutoScroll({
+        edge: 28,
+        speed: 9,
+        inset: (el) =>
+          el.hasAttribute("data-board-scroll") ? 0 : -Math.max(innerWidth, innerHeight),
+        onScroll: () => session?.hover(hit(point)),
+      });
+      const stop = bindDrag(board, down, {
+        threshold: touch ? 8 : 4,
+        cancelOnEscape: true,
+        onStart: () => {
+          if (touch && !session) {
+            cleanup?.();
+            cleanup = undefined;
+            return false;
+          }
+          if (!session) activate();
+        },
+        onMove: ({ x, y, event }) => {
+          if (!session) return;
+          point = event;
+          const target = hit(event);
+          session.move(session.rect.left + x - down.clientX, session.rect.top + y - down.clientY);
+          session.hover(target);
+          scroll.update(x, y);
+        },
+        onEnd: (event, cancelled) => {
+          if (session) {
+            const heldInPlace = touch && point === down;
+            if (heldInPlace && !cancelled) heldCard = source.card;
+            session.finish(cancelled || heldInPlace ? null : hit(event));
+          } else {
+            cleanup?.();
+            cleanup = undefined;
+          }
+        },
+      });
+      cleanup = () => {
+        window.clearTimeout(timer);
+        document.removeEventListener("touchmove", preventPan);
+        scroll.stop();
+        stop();
+      };
+    };
+    board.addEventListener("pointerdown", onPointer);
+    board.addEventListener("click", onClick, true);
+    board.addEventListener("keydown", onKey);
+    return () => {
+      cleanup?.();
+      board.removeEventListener("pointerdown", onPointer);
+      board.removeEventListener("click", onClick, true);
+      board.removeEventListener("keydown", onKey);
+    };
+  }, [boardRef]);
+  return { layer, over, instructions, announcement };
+}

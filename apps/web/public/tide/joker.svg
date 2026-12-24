@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 114" stroke="#132e80" stroke-linejoin="round" stroke-width="4">
+  <defs>
+    <pattern id="blue" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path fill="#143a9f" stroke="none" d="M0 0h3v3H0zM3 3h3v3H3z"/>
+    </pattern>
+    <pattern id="red" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path fill="#bc2535" stroke="none" d="M0 0h3v3H0zM3 3h3v3H3z"/>
+    </pattern>
+    <pattern id="gold" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path fill="#ed722c" stroke="none" d="M0 0h3v3H0zM3 3h3v3H3z"/>
+    </pattern>
+    <g id="bell">
+      <circle r="8" fill="#ffbd34"/>
+      <path fill="#fff6bb" stroke="none" d="M-5-4h5v4h-5z"/>
+    </g>
+  </defs>
+  <!-- The two curling sides sit behind the high point of the cap. -->
+  <path fill="#ff5c3a" d="M31 94Q29 57 11 64C9 35 38 27 56 50L60 90ZM67 86Q65 13 103 32Q110 36 109 50Q89 42 89 89Z"/>
+  <path fill="url(#red)" stroke="none" d="M13 57Q31 39 48 69L48 88L33 91Q30 57 13 62ZM73 74Q87 33 107 43L107 47Q86 41 87 85L73 85Z"/>
+  <path fill="#2474ef" d="M48 89Q26 26 58 10Q76 1 86 18Q57 13 71 50Q77 66 73 86Z"/>
+  <path fill="url(#blue)" stroke="none" d="M56 16Q40 35 54 53Q59 59 57 72L49 82H71Q76 67 69 50Q58 21 73 17Z"/>
+  <path fill="#8bdcff" stroke="none" d="M53 19h5v4h-5v5h-3v8h-4v-9h3v-4h4z"/>
+  <path fill="#ffcf43" d="M26 84Q53 68 92 78L94 99Q62 89 28 105Z"/>
+  <path fill="url(#gold)" stroke="none" d="M29 95Q58 80 91 89L92 96Q57 86 30 102Z"/>
+  <path fill="#143286" stroke="none" d="M40 83l6 5-5 8-6-5zM60 78l6 7-6 7-6-7zM81 79l6 7-6 6-6-7z"/>
+  <use href="#bell" x="11" y="65"/>
+  <use href="#bell" x="86" y="17"/>
+  <use href="#bell" x="109" y="51"/>
+  <path fill="#f69720" stroke="none" d="M21 13h4v6h6v4h-6v6h-4v-6h-6v-4h6zM104 79h4v5h5v4h-5v5h-4v-5h-5v-4h5z"/>
+</svg>

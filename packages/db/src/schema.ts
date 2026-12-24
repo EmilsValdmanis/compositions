@@ -35,6 +35,7 @@ export const user = pgTable(
     emailVerified: boolean().default(false).notNull(),
     image: text(),
     isAdmin: boolean().default(false).notNull(),
+    isAnonymous: boolean().default(false).notNull(),
     onboardingVersion: integer().default(0).notNull(),
     ...timestamps(),
   },

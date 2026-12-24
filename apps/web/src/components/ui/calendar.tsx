@@ -7,14 +7,19 @@ import { m } from "#/paraglide/messages.js";
 
 import { buttonVariants, type Button } from "#/components/ui/button";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeftIcon, ArrowRightIcon } from "@hugeicons/core-free-icons";
+import ArrowLeftIcon from "@hugeicons/core-free-icons/ArrowLeft01Icon";
+import ArrowRightIcon from "@hugeicons/core-free-icons/ArrowRight01Icon";
+
+// Short Latvian weekdays need distinct names for Monday and Friday.
+const shortLatvianDays = ["Sv", "P", "O", "T", "C", "Pk", "S"];
 
 function Calendar({
   className,
   months = 1,
   showOutsideDays = true,
   buttonVariant = "ghost",
-  weekdayFormat,
+  weekdayFormat = "two-letter",
+  locale,
   children,
   ...props
 }: React.ComponentProps<typeof CalendarPrimitive.Calendar> & {
@@ -25,6 +30,7 @@ function Calendar({
       months={months}
       showOutsideDays={showOutsideDays}
       weekdayFormat={weekdayFormat}
+      locale={locale}
       className={cn(
         "group/calendar w-fit bg-background p-3 [--cell-radius:var(--radius-4xl)] [--cell-size:--spacing(8)] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent",
         className,
@@ -58,7 +64,7 @@ function Calendar({
               key={offset}
               offset={offset}
               months={months}
-              shortWeekdays={weekdayFormat === undefined}
+              shortLatvian={weekdayFormat === "two-letter" && locale?.split("-")[0] === "lv"}
             />
           ))}
         </div>
@@ -70,11 +76,11 @@ function Calendar({
 function CalendarMonth({
   offset,
   months,
-  shortWeekdays,
+  shortLatvian,
 }: {
   offset: number;
   months: number;
-  shortWeekdays: boolean;
+  shortLatvian: boolean;
 }) {
   return (
     <CalendarPrimitive.CalendarGrid offset={offset} className="w-full border-collapse">
@@ -84,11 +90,11 @@ function CalendarMonth({
             <div className="flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)">
               {offset === 0 ? (
                 <CalendarPrimitive.CalendarHeading
-                  className={cn("text-sm font-medium select-none", months > 1 && "sr-only")}
+                  className={cn("text-sm font-semibold select-none", months > 1 && "sr-only")}
                 />
               ) : null}
               {months > 1 && (
-                <span aria-hidden="true" className="text-sm font-medium select-none">
+                <span aria-hidden="true" className="text-sm font-semibold select-none">
                   {grid.label}
                 </span>
               )}
@@ -98,9 +104,9 @@ function CalendarMonth({
             {(index) => (
               <CalendarPrimitive.CalendarWeekday
                 index={index}
-                className="flex-1 rounded-(--cell-radius) text-[0.8rem] font-normal text-muted-foreground select-none"
+                className="flex-1 rounded-(--cell-radius) text-xs font-semibold text-muted-foreground select-none"
               >
-                {shortWeekdays ? (state) => state.label.slice(0, 2) : undefined}
+                {shortLatvian ? ({ weekday }) => shortLatvianDays[weekday] : undefined}
               </CalendarPrimitive.CalendarWeekday>
             )}
           </CalendarPrimitive.CalendarWeekdays>

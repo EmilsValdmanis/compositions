@@ -1,17 +1,15 @@
 import { visibleLeaderboard } from "#/lib/leaderboard-pages";
 import { formatPlaytime } from "#/lib/format-playtime";
-import {
-  Alert02Icon,
-  ChampionIcon,
-  Clock01Icon,
-  GameController03Icon,
-  Globe02Icon,
-  RankingIcon,
-  Refresh01Icon,
-  RepeatIcon,
-  Target01Icon,
-  UserGroupIcon,
-} from "@hugeicons/core-free-icons";
+import Alert02Icon from "@hugeicons/core-free-icons/Alert02Icon";
+import ChampionIcon from "@hugeicons/core-free-icons/ChampionIcon";
+import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
+import GameController03Icon from "@hugeicons/core-free-icons/GameController03Icon";
+import Globe02Icon from "@hugeicons/core-free-icons/Globe02Icon";
+import RankingIcon from "@hugeicons/core-free-icons/RankingIcon";
+import Refresh01Icon from "@hugeicons/core-free-icons/Refresh01Icon";
+import RepeatIcon from "@hugeicons/core-free-icons/RepeatIcon";
+import Target01Icon from "@hugeicons/core-free-icons/Target01Icon";
+import UserGroupIcon from "@hugeicons/core-free-icons/UserGroupIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -96,7 +94,7 @@ function RatingScore({ player, metric }: { player: LeaderboardPlayer; metric: Le
   return (
     <span className="inline-flex flex-col-reverse items-end justify-end gap-1 sm:flex-row sm:items-center sm:gap-3">
       {player.tier ? (
-        <Badge variant="outline">{tierLabels.get(player.tier)?.() ?? player.tier}</Badge>
+        <Badge variant="secondary">{tierLabels.get(player.tier)?.() ?? player.tier}</Badge>
       ) : null}
       <span>{formatScore(metric, player.score)}</span>
     </span>
@@ -107,6 +105,7 @@ function RankBadge({ rank }: { rank: number }) {
   return (
     <Badge
       variant={rank === 1 ? "default" : rank <= 3 ? "secondary" : "outline"}
+      data-rank={rank}
       className="min-w-8"
     >
       {rank}
@@ -117,14 +116,14 @@ function RankBadge({ rank }: { rank: number }) {
 function PlayerIdentity({ player }: { player: LeaderboardPlayer }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
-      <Avatar size="sm" className="hidden shrink-0 sm:flex">
+      <Avatar size="sm" className="shrink-0">
         {player.imageUrl ? <AvatarImage src={player.imageUrl} alt="" /> : null}
         <AvatarFallback>{getUserInitials(player.name)}</AvatarFallback>
       </Avatar>
       <Link
         to="/players/$playerId"
         params={{ playerId: player.playerId }}
-        className="min-w-0 truncate font-medium underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="min-w-0 truncate py-2 font-bold underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         {player.name}
       </Link>
@@ -295,14 +294,15 @@ function LeaderboardTable({
   return (
     <Table
       containerRef={connect}
-      className="table-fixed sm:table-auto"
-      containerClassName="max-h-[min(62dvh,42rem)] touch-auto overflow-auto overscroll-contain"
+      data-rankings=""
+      className="table-fixed"
+      containerClassName="max-h-[min(62dvh,42rem)] touch-auto overflow-auto"
       aria-label={`${m.leaderboard()}: ${scope === "friends" ? m.friends() : m.global()}, ${metricPresentation[metric].label()}`}
     >
       <colgroup>
         <col className="w-14 sm:w-20" />
         <col />
-        <col className="w-36 sm:w-auto" />
+        <col className="w-36 sm:w-64" />
       </colgroup>
       <LeaderboardHeader metric={metric} />
       <TableBody>
@@ -333,9 +333,17 @@ function LeaderboardTable({
   );
 }
 
-export function LeaderboardPage({ playerId }: { playerId: string }) {
+export function LeaderboardPage({
+  playerId,
+  isGuest = false,
+}: {
+  playerId: string;
+  isGuest?: boolean;
+}) {
   const [metric, setMetric] = useState<LeaderboardMetric>(DEFAULT_LEADERBOARD_METRIC);
-  const [scope, setScope] = useState<LeaderboardScope>(DEFAULT_LEADERBOARD_SCOPE);
+  const [scope, setScope] = useState<LeaderboardScope>(
+    isGuest ? "global" : DEFAULT_LEADERBOARD_SCOPE,
+  );
   // react-doctor-disable-next-line react-hooks-js/no-event-handler, react-doctor/no-event-handler
   const queryOptions = leaderboardInfiniteOptions(playerId, metric, scope);
   const {
@@ -373,17 +381,19 @@ export function LeaderboardPage({ playerId }: { playerId: string }) {
   }
 
   return (
-    <section className="mx-auto w-full max-w-6xl space-y-4">
-      <header className="px-2 pt-2 md:px-0">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <section className="record-page" data-leaderboard="">
+      <header className="record-heading">
+        <div className="flex min-w-0 items-center gap-3">
+          <img src="/tide/trophy.svg" width="50" height="50" alt="" />
           <H1>{m.leaderboard()}</H1>
+        </div>
+        {!isGuest ? (
           <ToggleGroup
             deselectable={false}
             value={[scope]}
             onValueChange={handleScopeChange}
             variant="outline"
             spacing={0}
-            size="sm"
             aria-label={m.leaderboard_scope()}
           >
             <ToggleGroupItem value="friends">
@@ -395,12 +405,12 @@ export function LeaderboardPage({ playerId }: { playerId: string }) {
               {m.global()}
             </ToggleGroupItem>
           </ToggleGroup>
-        </div>
+        ) : null}
       </header>
 
-      <Card className="overflow-hidden">
+      <Card>
         <Tabs value={metric} onValueChange={handleMetricChange}>
-          <div className="scroll-fade-r overflow-x-auto border-b p-3">
+          <div className="metric-filter">
             <TabsList aria-label={m.leaderboard_statistic()}>
               {leaderboardMetricSchema.options.map((item) => (
                 <TabsTrigger key={item} value={item}>

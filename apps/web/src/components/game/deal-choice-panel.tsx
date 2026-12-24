@@ -1,20 +1,12 @@
-import { type CSSProperties, type Dispatch, type SetStateAction, useState } from "react";
-import { closestCenter, DndContext, type DragEndEvent, type Modifier } from "@dnd-kit/core";
-import {
-  arrayMove,
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import {
-  ArrangeIcon,
-  ArrowLeft02Icon,
-  ArrowRight01Icon,
-  Cards02Icon,
-  DragDropVerticalIcon,
-} from "@hugeicons/core-free-icons";
+import { type CSSProperties, type Dispatch, type SetStateAction, useId, useState } from "react";
+import { createChange, createReorder, definePrimitive, type ReorderDraft } from "@ui-sdk/core";
+import { createParts } from "@ui-sdk/react/primitive";
+import ArrangeIcon from "@hugeicons/core-free-icons/ArrangeIcon";
+import ArrowLeft02Icon from "@hugeicons/core-free-icons/ArrowLeft02Icon";
+import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
+import Cards02Icon from "@hugeicons/core-free-icons/Cards02Icon";
+import DragDropVerticalIcon from "@hugeicons/core-free-icons/DragDropVerticalIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { motion } from "motion/react";
 import {
   type DealingChoiceRequest,
   type PendingDealChoiceSnapshot,
@@ -47,38 +39,18 @@ import {
   ItemContent,
   ItemDescription,
   ItemFooter,
-  ItemGroup,
   ItemMedia,
   ItemTitle,
 } from "#/components/ui/item";
 import { Slider } from "#/components/ui/slider";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
-import { cn } from "#/lib/utils";
-import { useShouldReduceMotion } from "#/lib/reduced-motion";
 import { m } from "#/paraglide/messages.js";
 
 const GAME_DECK_CARD_COUNT = 108;
 const DECK_VISUAL_CARD_COUNT = 18;
-const DECK_STACK_BASE_BOTTOM = 18;
-const DECK_CARD_VERTICAL_OFFSET = 2;
 
 type DealMode = "round_robin" | "tap";
 type DealStep = "cut" | "deal";
-
-const restrictTapOrderDrag: Modifier = ({ activeNodeRect, containerNodeRect, transform }) => {
-  if (!activeNodeRect || !containerNodeRect) {
-    return { ...transform, x: 0 };
-  }
-
-  const minY = containerNodeRect.top - activeNodeRect.top;
-  const maxY = containerNodeRect.bottom - activeNodeRect.bottom;
-
-  return {
-    ...transform,
-    x: 0,
-    y: Math.min(Math.max(transform.y, minY), maxY),
-  };
-};
 
 export type DealChoiceState = {
   pendingDealChoice: PendingDealChoiceSnapshot | null;
@@ -106,14 +78,6 @@ function defaultTapOrder(players: PlayerSnapshot[], pendingDealChoice: PendingDe
   );
 }
 
-function dealPlayerId(playerIndex: number) {
-  return `deal-player-${playerIndex}`;
-}
-
-function playerIndexFromDealId(id: string) {
-  return Number(id.replace("deal-player-", ""));
-}
-
 function clampCutSize(rawCutSize: string, maxCutSize: number) {
   const parsed = Number.parseInt(rawCutSize, 10);
 
@@ -139,141 +103,145 @@ export function deckVisualizationLayerCounts(cutSize: number) {
   return { lifted, remaining: DECK_VISUAL_CARD_COUNT - lifted };
 }
 
-function DeckCutVisualization({
-  clampedCutSize,
-  prefersReducedMotion,
-}: {
-  clampedCutSize: number;
-  prefersReducedMotion: boolean;
-}) {
+function DeckCutVisualization({ clampedCutSize }: { clampedCutSize: number }) {
   const visualLayers = deckVisualizationLayerCounts(clampedCutSize);
-  const remainingCardCount = GAME_DECK_CARD_COUNT - clampedCutSize;
-  const transition = prefersReducedMotion
-    ? { duration: 0 }
-    : { type: "spring" as const, duration: 0.26, bounce: 0.04 };
-
   return (
-    <div
-      className="relative mx-auto h-32 w-full max-w-sm overflow-hidden transform-3d perspective-[480px]"
-      aria-hidden="true"
-    >
-      <motion.div
-        initial={false}
-        animate={{
-          opacity: clampedCutSize > 0 ? 0.48 : 0,
-          transform: `translate3d(-50%, 0, 0) scaleX(${0.78 + (clampedCutSize / GAME_DECK_CARD_COUNT) * 0.22})`,
-        }}
-        transition={transition}
-        className="absolute bottom-3 left-[28%] h-2.5 w-20 rounded-full bg-black/45 blur-md"
-        data-deck-pile="lifted"
-        data-card-count={clampedCutSize}
-      />
-      <motion.div
-        initial={false}
-        animate={{
-          opacity: 0.48,
-          transform: `translate3d(-50%, 0, 0) scaleX(${0.78 + (remainingCardCount / GAME_DECK_CARD_COUNT) * 0.22})`,
-        }}
-        transition={transition}
-        className="absolute bottom-3 left-[72%] h-2.5 w-20 rounded-full bg-black/45 blur-md"
-        data-deck-pile="remaining"
-        data-card-count={remainingCardCount}
-      />
-
+    <div className="cut-preview" aria-hidden="true">
+      <div data-deck-pile="lifted" data-card-count={clampedCutSize} />
+      <div data-deck-pile="remaining" data-card-count={GAME_DECK_CARD_COUNT - clampedCutSize} />
       {Array.from({ length: DECK_VISUAL_CARD_COUNT }, (_, index) => {
-        const firstLiftedIndex = visualLayers.remaining;
-        const isLifted = index >= firstLiftedIndex;
-        const stackIndex = isLifted ? index - firstLiftedIndex : index;
+        const isLifted = index >= visualLayers.remaining;
+        const stackIndex = isLifted ? index - visualLayers.remaining : index;
         const stackSize = isLifted ? visualLayers.lifted : visualLayers.remaining;
-        const isTopCard = stackIndex === stackSize - 1;
-        const rotation = isLifted ? -2.5 : 2.5;
-
         return (
-          <motion.div
+          <div
             key={index}
-            initial={false}
-            animate={{
-              bottom: DECK_STACK_BASE_BOTTOM + stackIndex * DECK_CARD_VERTICAL_OFFSET,
-              left: isLifted ? "28%" : "72%",
-              transform: `translate3d(-50%, 0, ${stackIndex * 0.3}px) rotateX(62deg) rotateZ(${rotation}deg)`,
-            }}
-            transition={transition}
-            className="pointer-events-none absolute h-24 w-17 origin-bottom transform-3d"
+            className="cut-layer"
             data-deck-card-pile={isLifted ? "lifted" : "remaining"}
+            style={{ "--layer": stackIndex } as CSSProperties}
           >
-            <GameCard
-              card={FACE_DOWN_CARD}
-              faceDown
-              size="default"
-              className={cn(
-                "size-full",
-                isTopCard ? "shadow-lg ring-1 ring-foreground/5" : "shadow-none",
-              )}
-            />
-          </motion.div>
+            {stackIndex === stackSize - 1 ? (
+              <GameCard card={FACE_DOWN_CARD} faceDown />
+            ) : (
+              <span className="cut-stock" />
+            )}
+          </div>
         );
       })}
     </div>
   );
 }
 
-function SortableDealOrderPlayer({
-  player,
-  playerIndex,
-  position,
+const dealOrder = definePrimitive({
+  name: "deal-order",
+  options: { value: "list", onValueChange: "callback" },
+  state: ({ value }: { value: string[]; onValueChange: (order: string[]) => void }) => ({
+    value,
+    moving: null as ReorderDraft | null,
+  }),
+  sync: ({ value }) => ({ value }),
+  api(context) {
+    const change = createChange(context);
+    return {
+      reorder: createReorder(context, {
+        slot: "seat",
+        key: "value",
+        draft: "moving",
+        set: (order, details) => change("value", order, details),
+        message: ({ label, position, total }) =>
+          m.deal_order_position({ player: label, position, total }),
+      }),
+    };
+  },
+  slots: (slot) => ({
+    root: slot<object, { order: string[] }>({
+      state: (state, { api }) => ({ order: api.reorder.order(state) }),
+      attrs: () => ({ role: "listbox" }),
+    }),
+    seat: slot<{ value: string }>({
+      props: { value: "string" },
+      attrs: (state, { api, key }) => ({
+        role: "option",
+        tabindex: "0",
+        "aria-selected": String(api.reorder.moving(state, key)),
+        "data-dragging": api.reorder.dragging(state, key) ? "" : undefined,
+      }),
+      on: {
+        keydown: (event, { api, key }) => api.reorder.keydown(event, key),
+        pointerdown: (event, { api, key }) => api.reorder.pointerdown(event, key),
+      },
+      bind: (el, part) => part.api.reorder.bind(el, part),
+    }),
+  }),
+});
+const Order = createParts(dealOrder, { root: "div", seat: "div" });
+
+function PlayerOrder({
+  players,
+  value,
+  onChange,
 }: {
-  player: PlayerSnapshot;
-  playerIndex: number;
-  position: number;
+  players: PlayerSnapshot[];
+  value: number[];
+  onChange: (order: number[]) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: dealPlayerId(playerIndex),
-  });
+  const hint = useId();
   return (
-    <div
-      ref={setNodeRef}
-      style={
-        {
-          "--drag-transform": transform
-            ? `translate3d(0, ${Math.round(transform.y)}px, 0)`
-            : undefined,
-          "--drag-transition": transition,
-        } as CSSProperties
-      }
-      className={cn(
-        "min-w-0 cursor-grab touch-none active:cursor-grabbing",
-        transform && "transform-(--drag-transform)",
-        transition && "drag-transition",
-        isDragging && "opacity-60",
-      )}
-      {...attributes}
-      {...listeners}
-    >
-      <Item variant="outline" size="sm">
-        <ItemMedia>
-          <Badge variant="secondary">{position + 1}</Badge>
-        </ItemMedia>
-        <ItemContent>
-          <ItemTitle>{player.name}</ItemTitle>
-          <ItemDescription>{m.seat_number({ number: player.seat + 1 })}</ItemDescription>
-        </ItemContent>
-        <ItemActions>
-          <HugeiconsIcon icon={DragDropVerticalIcon} strokeWidth={2} />
-        </ItemActions>
-      </Item>
-    </div>
+    <>
+      <span className="sr-only" id={hint}>
+        {m.deal_order_keyboard()}
+      </span>
+      <Order.Root
+        data-deal-order=""
+        aria-label={m.player_order()}
+        className="flex flex-col gap-2.5"
+        value={value.map(String)}
+        onValueChange={(order) => onChange(order.map(Number))}
+      >
+        {({ order }) =>
+          order.map((key, position) => {
+            const player = players[Number(key)];
+            if (!player) return null;
+            return (
+              <Order.Seat
+                key={player.playerId}
+                value={key}
+                aria-label={player.name}
+                aria-describedby={hint}
+                className="min-w-0 cursor-grab touch-none rounded-2xl select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing aria-selected:ring-2 aria-selected:ring-primary"
+              >
+                <Item variant="muted" size="sm">
+                  <ItemMedia>
+                    <Badge variant="secondary">{position + 1}</Badge>
+                  </ItemMedia>
+                  <ItemContent className="min-w-0 flex-row items-center justify-between">
+                    <ItemTitle className="min-w-0">
+                      <span className="truncate">{player.name}</span>
+                    </ItemTitle>
+                    <ItemDescription className="shrink-0">
+                      {m.seat_number({ number: player.seat + 1 })}
+                    </ItemDescription>
+                  </ItemContent>
+                  <ItemActions>
+                    <HugeiconsIcon icon={DragDropVerticalIcon} strokeWidth={2} />
+                  </ItemActions>
+                </Item>
+              </Order.Seat>
+            );
+          })
+        }
+      </Order.Root>
+    </>
   );
 }
 
 function DeckCutFieldGroup({
   clampedCutSize,
   maxCutSize,
-  prefersReducedMotion,
   setCutSize,
 }: {
   clampedCutSize: number;
   maxCutSize: number;
-  prefersReducedMotion: boolean;
   setCutSize: Dispatch<SetStateAction<string>>;
 }) {
   return (
@@ -288,10 +256,7 @@ function DeckCutFieldGroup({
         </ItemContent>
         <ItemFooter>
           <div className="w-full">
-            <DeckCutVisualization
-              clampedCutSize={clampedCutSize}
-              prefersReducedMotion={prefersReducedMotion}
-            />
+            <DeckCutVisualization clampedCutSize={clampedCutSize} />
             <div className="mx-auto grid w-full max-w-sm grid-cols-2 gap-6">
               <div className="flex justify-center">
                 <Badge variant="secondary">{m.lifted_cards({ count: clampedCutSize })}</Badge>
@@ -316,7 +281,7 @@ function DeckCutFieldGroup({
           max={maxCutSize}
           step={1}
           thumbAriaLabelledBy="cut-size-label"
-          value={[clampedCutSize]}
+          value={clampedCutSize}
           onValueChange={(value) => {
             const nextCutSize = Array.isArray(value) ? value[0] : value;
             setCutSize(String(nextCutSize ?? 0));
@@ -336,13 +301,13 @@ function DealModeFieldGroup({
   dealMode,
   tapOrder,
   setDealMode,
-  onTapOrderDragEnd,
+  onOrderChange,
 }: {
   players: PlayerSnapshot[];
   dealMode: DealMode;
   tapOrder: number[];
   setDealMode: Dispatch<SetStateAction<DealMode>>;
-  onTapOrderDragEnd: (event: DragEndEvent) => void;
+  onOrderChange: (order: number[]) => void;
 }) {
   return (
     <FieldGroup>
@@ -378,31 +343,7 @@ function DealModeFieldGroup({
       {dealMode === "tap" ? (
         <FieldSet>
           <FieldLegend variant="label">{m.player_order()}</FieldLegend>
-          <DndContext
-            autoScroll={false}
-            collisionDetection={closestCenter}
-            modifiers={[restrictTapOrderDrag]}
-            onDragEnd={onTapOrderDragEnd}
-          >
-            <SortableContext
-              items={tapOrder.map(dealPlayerId)}
-              strategy={verticalListSortingStrategy}
-            >
-              <ItemGroup className="max-h-56 overflow-y-auto">
-                {tapOrder.map((playerIndex, position) => {
-                  const player = players[playerIndex];
-                  return player ? (
-                    <SortableDealOrderPlayer
-                      key={player.playerId}
-                      player={player}
-                      playerIndex={playerIndex}
-                      position={position}
-                    />
-                  ) : null;
-                })}
-              </ItemGroup>
-            </SortableContext>
-          </DndContext>
+          <PlayerOrder players={players} value={tapOrder} onChange={onOrderChange} />
         </FieldSet>
       ) : null}
     </FieldGroup>
@@ -446,27 +387,7 @@ function DealChoicePanelContent({
   const activePlayerCount = players.filter((player) => !player.forfeited).length;
   const maxCutSize = Math.max(0, GAME_DECK_CARD_COUNT - activePlayerCount * 12);
   const clampedCutSize = clampCutSize(cutSize, maxCutSize);
-  const prefersReducedMotion = useShouldReduceMotion();
   const dealerName = players[pendingDealChoice.dealerIndex]?.name ?? null;
-  function handleTapOrderDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
-
-    if (!over || active.id === over.id) {
-      return;
-    }
-
-    const activeIndex = playerIndexFromDealId(String(active.id));
-    const overIndex = playerIndexFromDealId(String(over.id));
-    const oldIndex = tapOrder.indexOf(activeIndex);
-    const newIndex = tapOrder.indexOf(overIndex);
-
-    if (oldIndex < 0 || newIndex < 0) {
-      return;
-    }
-
-    setTapOrder((currentOrder) => arrayMove(currentOrder, oldIndex, newIndex));
-  }
-
   function handleChooseDealing() {
     if (dealMode === "tap") {
       onChooseDealing({
@@ -484,7 +405,7 @@ function DealChoicePanelContent({
   }
 
   return (
-    <Card size="sm" className="w-full">
+    <Card data-deal-step={dealStep} size="sm" className="w-full">
       <CardHeader>
         <CardTitle>{m.prepare_deal()}</CardTitle>
         <CardDescription>
@@ -505,7 +426,6 @@ function DealChoicePanelContent({
             <DeckCutFieldGroup
               clampedCutSize={clampedCutSize}
               maxCutSize={maxCutSize}
-              prefersReducedMotion={prefersReducedMotion}
               setCutSize={setCutSize}
             />
           ) : (
@@ -514,7 +434,7 @@ function DealChoicePanelContent({
               dealMode={dealMode}
               tapOrder={tapOrder}
               setDealMode={setDealMode}
-              onTapOrderDragEnd={handleTapOrderDragEnd}
+              onOrderChange={setTapOrder}
             />
           )
         ) : (
@@ -540,6 +460,7 @@ function DealChoicePanelContent({
             <Button
               type="button"
               variant="outline"
+              size="lg"
               className="mr-2"
               onClick={() => setDealStep("cut")}
             >
@@ -549,6 +470,7 @@ function DealChoicePanelContent({
           ) : null}
           <Button
             type="button"
+            size="lg"
             className="flex-1"
             onClick={() => {
               if (dealStep === "cut") {

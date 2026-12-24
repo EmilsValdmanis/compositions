@@ -23,7 +23,7 @@ export function createSocialMeta({
 }): SocialMetaDescriptor[] {
   // Social platforms cache preview images aggressively. Keep this URL versioned
   // whenever the card artwork changes so a deploy produces a fresh preview.
-  const image = `${origin}/social-card.png?v=2026-08-08`;
+  const image = `${origin}/social-card.png?v=2026-12-24-ink`;
 
   return [
     { name: "description", content: description },

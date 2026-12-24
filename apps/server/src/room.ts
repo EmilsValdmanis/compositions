@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { gameOver, gameStateSchema, snapshot } from "@compositions/game";
+import { activeSeat, gameOver, gameStateSchema, snapshot } from "@compositions/game";
 import {
   conclusion,
   dealChoice,
   endProposal,
   mode,
   player,
+  rematch,
   turnActivity,
   type RoomSnapshot,
   type GameSnapshot,
@@ -18,6 +19,7 @@ const seatSchema = z.object({
   name: z.string().min(1),
   imageUrl: z.string(),
   activeEmote: player.shape.activeEmote,
+  isGuest: player.shape.isGuest,
 });
 export type Seat = z.infer<typeof seatSchema>;
 
@@ -35,6 +37,7 @@ const roomSchema = z.object({
   hostPlayerId: z.uuid(),
   pending: dealChoice.extend({ gameMode: mode }).optional(),
   match: match.optional(),
+  rematch: rematch.optional(),
   proposal: endProposal
     .extend({ reportId: z.uuid().optional(), expiresAt: z.iso.datetime() })
     .optional(),
@@ -56,12 +59,24 @@ export function remaining(room: Room) {
 
 export function restoredRoom(code: string, state: unknown) {
   const room = roomSchema.parse(state);
-  const { match, players, pending } = room;
+  const { match, players, pending, rematch } = room;
   if (
     code !== room.code ||
     new Set(players.map((p) => p.userId)).size !== players.length ||
     new Set(players.map((p) => p.playerId)).size !== players.length ||
     !remaining(room).some((p) => p.playerId === room.hostPlayerId) ||
+    (players.some((player) => player.isGuest) &&
+      (pending?.gameMode === "full" ||
+        rematch?.gameMode === "full" ||
+        match?.game.gameMode === "full")) ||
+    (rematch &&
+      (match ||
+        pending ||
+        players.length < 2 ||
+        !players[rematch.dealerIndex] ||
+        rematch.readyPlayerIds.length >= players.length ||
+        new Set(rematch.readyPlayerIds).size !== rematch.readyPlayerIds.length ||
+        rematch.readyPlayerIds.some((id) => !players.some((p) => p.playerId === id)))) ||
     (pending &&
       (!players[pending.dealerIndex] ||
         players[pending.chooserIndex]?.playerId !== pending.chooserPlayerId)) ||
@@ -77,10 +92,22 @@ export function restoredRoom(code: string, state: unknown) {
 }
 
 export function resetRoom(room: Room): Room {
+  const players = remaining(room);
+  const match = room.match!;
+  const dealer = room.players[activeSeat(match.game.players, match.game.dealerIndex)]!;
   return {
+    rematch:
+      players.length > 1
+        ? {
+            gameId: match.id,
+            gameMode: match.game.gameMode,
+            dealerIndex: players.indexOf(dealer),
+            readyPlayerIds: [],
+          }
+        : undefined,
     code: room.code,
     hostPlayerId: room.hostPlayerId,
-    players: remaining(room),
+    players,
     reportCooldowns: room.reportCooldowns,
   };
 }
@@ -115,7 +142,12 @@ export function publicRoom(
   return {
     code: room.code,
     phase: phases[game?.phase ?? 0],
-    gameMode: pending?.gameMode ?? game?.gameMode ?? "full",
+    gameMode:
+      pending?.gameMode ??
+      game?.gameMode ??
+      room.rematch?.gameMode ??
+      (room.players.some((p) => p.isGuest) ? "quick" : "full"),
+    rematch: room.rematch,
     hostPlayerId,
     dealerIndex: game?.dealerIndex,
     spectatorCount,
@@ -127,24 +159,27 @@ export function publicRoom(
     endProposal:
       proposal && Date.parse(proposal.expiresAt) > now ? endProposal.parse(proposal) : undefined,
     conclusion: room.conclusion,
-    players: room.players.map(({ userId, playerId, name, imageUrl, activeEmote }, seat) => {
-      const forfeited = game?.players[seat]?.forfeited ?? false;
-      return {
-        userId,
-        playerId,
-        name,
-        imageUrl,
-        seat,
-        isHost: playerId === hostPlayerId,
-        connected: !forfeited && online(userId),
-        canReconnect: !forfeited,
-        forfeited,
-        activeEmote:
-          !forfeited && activeEmote && Date.parse(activeEmote.expiresAt) > now
-            ? activeEmote
-            : undefined,
-      };
-    }),
+    players: room.players.map(
+      ({ userId, playerId, name, imageUrl, activeEmote, isGuest }, seat) => {
+        const forfeited = game?.players[seat]?.forfeited ?? false;
+        return {
+          userId: isGuest ? undefined : userId,
+          isGuest,
+          playerId,
+          name,
+          imageUrl,
+          seat,
+          isHost: playerId === hostPlayerId,
+          connected: !forfeited && online(userId),
+          canReconnect: !forfeited,
+          forfeited,
+          activeEmote:
+            !forfeited && activeEmote && Date.parse(activeEmote.expiresAt) > now
+              ? activeEmote
+              : undefined,
+        };
+      },
+    ),
   };
 }
 

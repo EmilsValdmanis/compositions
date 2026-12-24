@@ -1,9 +1,7 @@
-import {
-  Cancel01Icon,
-  GameController03Icon,
-  Notification02Icon,
-  Tick02Icon,
-} from "@hugeicons/core-free-icons";
+import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
+import GameController03Icon from "@hugeicons/core-free-icons/GameController03Icon";
+import Notification02Icon from "@hugeicons/core-free-icons/Notification02Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -91,14 +89,20 @@ export function NotificationsDropdown() {
     <Popover>
       <PopoverTrigger
         render={
-          <Button variant="ghost" size="icon" aria-label={m.notifications()} className="relative" />
+          <Button
+            variant="raised"
+            size="icon"
+            aria-label={m.notifications()}
+            className="relative"
+          />
         }
       >
-        <HugeiconsIcon icon={Notification02Icon} />
+        <HugeiconsIcon icon={Notification02Icon} strokeWidth={2} />
         {notificationCount > 0 ? (
           <Badge
             variant="destructive"
-            className="absolute -top-1 -right-1 h-4 min-w-4 justify-center"
+            data-count=""
+            className="absolute -top-1 -right-1 h-5 min-w-5 justify-center"
           >
             {notificationCount > 9 ? "9+" : notificationCount}
           </Badge>
@@ -106,10 +110,17 @@ export function NotificationsDropdown() {
       </PopoverTrigger>
       <PopoverContent
         align="end"
+        sideOffset={10}
+        data-notifications=""
         className="grid max-h-(--available-height) w-[min(24rem,calc(100vw-1rem))] grid-rows-[auto_minmax(0,1fr)] overflow-y-auto overscroll-contain"
       >
         <PopoverHeader>
-          <PopoverTitle>{m.notifications()}</PopoverTitle>
+          <PopoverTitle>
+            <span className="flex items-center gap-2 text-base font-bold text-brand">
+              <HugeiconsIcon icon={Notification02Icon} className="size-5" />
+              {m.notifications()}
+            </span>
+          </PopoverTitle>
         </PopoverHeader>
 
         {notificationCount === 0 ? (
@@ -128,7 +139,7 @@ export function NotificationsDropdown() {
               {friendRequests.map((request) => {
                 const pending = pendingIds.has(request.id);
                 return (
-                  <Item key={request.id} variant="muted" size="xs">
+                  <Item role="listitem" key={request.id} variant="muted" size="xs">
                     <ItemMedia>
                       <Avatar>
                         {request.user.imageUrl ? (
@@ -137,16 +148,16 @@ export function NotificationsDropdown() {
                         <AvatarFallback>{getUserInitials(request.user.name)}</AvatarFallback>
                       </Avatar>
                     </ItemMedia>
-                    <ItemContent>
+                    <ItemContent className="min-w-0">
                       <ItemTitle>{m.friend_request()}</ItemTitle>
-                      <ItemDescription>
+                      <ItemDescription className="wrap-anywhere">
                         {m.friend_request_from({ name: request.user.name })}
                       </ItemDescription>
                     </ItemContent>
                     <ItemActions>
                       <Button
                         type="button"
-                        size="icon-sm"
+                        size="icon"
                         variant="outline"
                         disabled={pending}
                         aria-label={m.decline()}
@@ -162,7 +173,7 @@ export function NotificationsDropdown() {
                       </Button>
                       <Button
                         type="button"
-                        size="icon-sm"
+                        size="icon"
                         disabled={pending}
                         aria-label={m.accept()}
                         onClick={() =>
@@ -183,7 +194,7 @@ export function NotificationsDropdown() {
               {gameInvites.map(({ invite }) => {
                 const pending = pendingIds.has(invite.id);
                 return (
-                  <Item key={invite.id} variant="muted" size="xs">
+                  <Item role="listitem" key={invite.id} variant="muted" size="xs">
                     <ItemMedia>
                       <Avatar>
                         {invite.user.imageUrl ? (
@@ -192,19 +203,19 @@ export function NotificationsDropdown() {
                         <AvatarFallback>{getUserInitials(invite.user.name)}</AvatarFallback>
                       </Avatar>
                     </ItemMedia>
-                    <ItemContent>
+                    <ItemContent className="min-w-0">
                       <ItemTitle>
                         <HugeiconsIcon icon={GameController03Icon} />
                         {m.game_invite()}
                       </ItemTitle>
-                      <ItemDescription>
+                      <ItemDescription className="wrap-anywhere">
                         {m.game_invite_from({ name: invite.user.name, roomCode: invite.roomCode })}
                       </ItemDescription>
                     </ItemContent>
                     <ItemActions>
                       <Button
                         type="button"
-                        size="icon-sm"
+                        size="icon"
                         variant="outline"
                         disabled={pending}
                         aria-label={m.decline()}
@@ -220,7 +231,7 @@ export function NotificationsDropdown() {
                       </Button>
                       <Button
                         type="button"
-                        size="icon-sm"
+                        size="icon"
                         disabled={pending}
                         aria-label={m.accept()}
                         onClick={() =>

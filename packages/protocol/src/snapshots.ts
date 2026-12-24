@@ -120,6 +120,7 @@ export const player = z.object({
   connected: z.boolean(),
   seat: index,
   isHost: z.boolean(),
+  isGuest: z.boolean().optional(),
   canReconnect: z.boolean(),
   forfeited: z.boolean().optional(),
   activeEmote: z.object({ id: z.string(), emoji: z.string(), expiresAt: z.string() }).optional(),
@@ -147,6 +148,14 @@ export const dealChoice = z.object({
   chooserPlayerId: z.string(),
 });
 export type PendingDealChoiceSnapshot = z.infer<typeof dealChoice>;
+export const rematch = z.object({
+  gameId: z.uuid(),
+  gameMode: mode,
+  dealerIndex: index,
+  readyPlayerIds: z.string().array().max(4),
+});
+export type RematchSnapshot = z.infer<typeof rematch>;
+
 export const room = z.object({
   code: z.string(),
   phase: z.enum(["lobby", "in_progress", "round_over", "game_over"]),
@@ -154,6 +163,7 @@ export const room = z.object({
   hostPlayerId: z.string(),
   dealerIndex: index.optional(),
   pendingDealChoice: dealChoice.optional(),
+  rematch: rematch.optional(),
   endProposal: endProposal.optional(),
   conclusion: conclusion.optional(),
   spectatorCount: index.optional(),
@@ -181,3 +191,13 @@ export const socialState = z.object({
   gameInvites: invite.array(),
 });
 export type SocialState = z.infer<typeof socialState>;
+
+export function emptySocialState(userId: string): SocialState {
+  return {
+    userId,
+    friends: [],
+    incomingFriendRequests: [],
+    outgoingFriendRequestUserIds: [],
+    gameInvites: [],
+  };
+}

@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog";
 import { Spinner } from "#/components/ui/spinner";
+import { Button } from "#/components/ui/button";
 import { Caption } from "#/components/typography";
 import { m } from "#/paraglide/messages.js";
 
@@ -18,15 +19,38 @@ export function ConnectionRecoveryDialog({
 }: {
   connectionStatus: ConnectionStatus;
 }) {
+  if (connectionStatus === "expired" || connectionStatus === "replaced") {
+    const expired = connectionStatus === "expired";
+    return (
+      <Dialog dismissible={false} open>
+        <DialogContent showCloseButton={false} className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{m.session_ended()}</DialogTitle>
+            <DialogDescription>
+              {expired ? m.error_auth_required() : m.error_session_not_found()}
+            </DialogDescription>
+          </DialogHeader>
+          {/* Reload through the route guard to recheck the cookie and keep the return URL. */}
+          <Button size="lg" onClick={() => window.location.reload()}>
+            {expired ? m.sign_in() : m.reload_app()}
+          </Button>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog dismissible={false} open={connectionStatus === "disconnected"}>
       <DialogContent
         showCloseButton={false}
         className="max-w-xs justify-items-center text-center sm:max-w-sm"
       >
-        <div className="relative flex size-14 items-center justify-center" aria-hidden="true">
-          <span className="absolute inset-0 rounded-full bg-primary/10 ring-1 ring-primary/20" />
-          <span className="flex size-11 items-center justify-center rounded-full bg-primary/10">
+        <div
+          className="relative grid size-16 place-items-center rounded-full bg-secondary text-brand"
+          aria-hidden="true"
+        >
+          <img src="/tide/seat-3.svg" className="rounded-full" width="36" height="36" alt="" />
+          <span className="absolute -right-0.5 bottom-0 rounded-full bg-card p-1">
             <Spinner className="size-5" />
           </span>
         </div>

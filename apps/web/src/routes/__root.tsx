@@ -38,13 +38,13 @@ export const Route = createRootRouteWithContext<{
         },
         {
           name: "viewport",
-          content: "width=device-width, initial-scale=1",
+          content:
+            "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
         },
         {
           title: m.page_title(),
         },
         { name: "application-name", content: m.app_name() },
-        { name: "theme-color", content: "#0069a8" },
         ...createSocialMeta({
           title: m.page_title(),
           description: defaultSocialDescription(),

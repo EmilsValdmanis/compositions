@@ -1,4 +1,6 @@
-import { Add01Icon, ChevronUpIcon, SparklesIcon } from "@hugeicons/core-free-icons";
+import Add01Icon from "@hugeicons/core-free-icons/Add01Icon";
+import ChevronUpIcon from "@hugeicons/core-free-icons/ChevronUpIcon";
+import SparklesIcon from "@hugeicons/core-free-icons/SparklesIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { type PlayerSnapshot } from "@compositions/protocol";
 import { playerById } from "#/components/game/game-view-helpers";
@@ -48,7 +50,7 @@ function ActivityLabel({
   return (
     <Caption
       className={cn(
-        "flex h-5 items-center gap-1 text-card-label/4 font-medium tracking-wide uppercase",
+        "activity-label flex h-5 items-center gap-1 text-card-label/4 font-bold tracking-wide uppercase",
         offsetClassName,
         className,
       )}

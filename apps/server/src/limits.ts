@@ -46,6 +46,7 @@ export class Bucket {
 
 const limits = {
   http: [20, 120],
+  guest: [1 / 60, 8],
   connection: [0.5, 12],
   create_room: [0.1, 3],
   join_room: [0.5, 10],

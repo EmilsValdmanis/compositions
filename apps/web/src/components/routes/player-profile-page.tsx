@@ -1,10 +1,8 @@
 import { formatPlaytime } from "#/lib/format-playtime";
-import {
-  GameController03Icon,
-  Grid2X2Icon,
-  RankingIcon,
-  ZapIcon,
-} from "@hugeicons/core-free-icons";
+import GameController03Icon from "@hugeicons/core-free-icons/GameController03Icon";
+import Grid2X2Icon from "@hugeicons/core-free-icons/Grid2x2Icon";
+import RankingIcon from "@hugeicons/core-free-icons/RankingIcon";
+import ZapIcon from "@hugeicons/core-free-icons/ZapIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -83,12 +81,12 @@ function formatDecimal(value: number | null) {
 
 function StatCard({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <Card size="sm" className="h-full">
+    <Card size="sm">
       <CardHeader>
         <CardTitle>{label}</CardTitle>
       </CardHeader>
       <CardContent>
-        <H2 className="font-medium tracking-tight tabular-nums">{value}</H2>
+        <H2 className="text-brand tabular-nums">{value}</H2>
       </CardContent>
       <CardFooter>
         <Caption className="text-pretty">{note}</Caption>
@@ -176,7 +174,7 @@ function GameHistory({
           </EmptyHeader>
         </Empty>
       ) : (
-        <Table aria-label={m.game_history()} aria-busy={isFetching}>
+        <Table data-history="" aria-label={m.game_history()} aria-busy={isFetching}>
           <TableHeader>
             <TableRow>
               <TableHead>{m.played_at()}</TableHead>
@@ -191,8 +189,10 @@ function GameHistory({
           </TableHeader>
           <TableBody>
             {history.games.map((game) => (
-              <TableRow key={game.id}>
-                <TableCell>{formatCompletedAt(game.completedAt)}</TableCell>
+              <TableRow key={game.id} data-won={game.won || undefined}>
+                <TableCell>
+                  <time dateTime={game.completedAt}>{formatCompletedAt(game.completedAt)}</time>
+                </TableCell>
                 <TableCell>
                   <Badge
                     variant={game.won ? "default" : game.forfeited ? "destructive" : "secondary"}
@@ -205,14 +205,22 @@ function GameHistory({
                     {game.gameMode === "quick" ? m.quick_game() : m.ranked_full()}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-right">{game.placement}</TableCell>
-                <TableCell className="text-right">{game.playerCount}</TableCell>
-                <TableCell className="text-right">
+                <TableCell data-label={m.place()} className="text-right">
+                  {game.placement}
+                </TableCell>
+                <TableCell data-label={m.players()} className="text-right">
+                  {game.playerCount}
+                </TableCell>
+                <TableCell data-label={m.rounds()} className="text-right">
                   <span className="font-medium">{game.roundsWon}</span>
                   <span className="text-muted-foreground"> / {game.roundsPlayed}</span>
                 </TableCell>
-                <TableCell className="text-right">{game.totalPoints}</TableCell>
-                <TableCell className="text-right">{formatPlaytime(game.playtimeSeconds)}</TableCell>
+                <TableCell data-label={m.score()} className="text-right">
+                  {game.totalPoints}
+                </TableCell>
+                <TableCell data-label={m.duration()} className="text-right">
+                  {formatPlaytime(game.playtimeSeconds)}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -239,11 +247,11 @@ function GameHistory({
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-3">
+    <div className="flex items-center justify-between gap-4 py-2.5">
       <P size="sm" className="text-muted-foreground">
         {label}
       </P>
-      <P size="sm" className="font-medium tabular-nums">
+      <P size="sm" className="font-bold text-brand tabular-nums">
         {value}
       </P>
     </div>
@@ -270,64 +278,61 @@ export function PlayerProfilePage({
   const compositions = statistics.compositionsCreated;
 
   return (
-    <section className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-      <ToggleGroup
-        deselectable={false}
-        value={[profileMode]}
-        onValueChange={(value) => {
-          const nextMode = value[0];
-          if (nextMode === "all" || nextMode === "full" || nextMode === "quick") {
-            setProfileMode(nextMode);
-          }
-        }}
-        variant="outline"
-        spacing={0}
-        aria-label={m.profile_statistics_mode()}
-      >
-        <ToggleGroupItem value="all">
-          <HugeiconsIcon icon={Grid2X2Icon} data-icon="inline-start" />
-          {m.all()}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="full">
-          <HugeiconsIcon icon={RankingIcon} data-icon="inline-start" />
-          {m.ranked()}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="quick">
-          <HugeiconsIcon icon={ZapIcon} data-icon="inline-start" />
-          {m.quick()}
-        </ToggleGroupItem>
-      </ToggleGroup>
-
-      <Card className="overflow-hidden">
-        <CardHeader>
-          <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
-            <Avatar className="size-16 sm:size-20">
-              {profile.imageUrl ? <AvatarImage src={profile.imageUrl} alt={profile.name} /> : null}
-              <AvatarFallback>
-                <P
-                  size="lg"
-                  className="font-heading text-lg/6 font-semibold tracking-tight md:text-xl/7"
-                >
-                  {getUserInitials(profile.name)}
-                </P>
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <H1 className="truncate">{profile.name}</H1>
-              <div className="mt-1 flex flex-wrap gap-2">
-                <Badge variant={profile.rankedFull.gamesPlayed > 0 ? "secondary" : "outline"}>
-                  {m.ranked_games({ count: profile.rankedFull.gamesPlayed })}
-                </Badge>
-                <Badge variant={profile.quick.gamesPlayed > 0 ? "secondary" : "outline"}>
-                  {m.quick_games_count({ count: profile.quick.gamesPlayed })}
-                </Badge>
-              </div>
+    <section className="record-page">
+      <header className="record-heading">
+        <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-4">
+          <Avatar className="size-16 sm:size-20">
+            {profile.imageUrl ? <AvatarImage src={profile.imageUrl} alt={profile.name} /> : null}
+            <AvatarFallback>
+              <P
+                size="lg"
+                className="font-heading text-lg/6 font-semibold tracking-tight md:text-xl/7"
+              >
+                {getUserInitials(profile.name)}
+              </P>
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <H1 className="truncate">{profile.name}</H1>
+            <div className="mt-1 flex flex-wrap gap-2">
+              <Badge variant={profile.rankedFull.gamesPlayed > 0 ? "secondary" : "outline"}>
+                {m.ranked_games({ count: profile.rankedFull.gamesPlayed })}
+              </Badge>
+              <Badge variant={profile.quick.gamesPlayed > 0 ? "secondary" : "outline"}>
+                {m.quick_games_count({ count: profile.quick.gamesPlayed })}
+              </Badge>
             </div>
           </div>
-        </CardHeader>
-      </Card>
+        </div>
+        <ToggleGroup
+          deselectable={false}
+          value={[profileMode]}
+          onValueChange={(value) => {
+            const nextMode = value[0];
+            if (nextMode === "all" || nextMode === "full" || nextMode === "quick") {
+              setProfileMode(nextMode);
+            }
+          }}
+          variant="outline"
+          spacing={0}
+          aria-label={m.profile_statistics_mode()}
+        >
+          <ToggleGroupItem value="all">
+            <HugeiconsIcon icon={Grid2X2Icon} data-icon="inline-start" />
+            {m.all()}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="full">
+            <HugeiconsIcon icon={RankingIcon} data-icon="inline-start" />
+            {m.ranked()}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="quick">
+            <HugeiconsIcon icon={ZapIcon} data-icon="inline-start" />
+            {m.quick()}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </header>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="stat-summary">
         <StatCard
           label={m.games_played()}
           value={String(statistics.gamesPlayed)}
@@ -377,7 +382,7 @@ export function PlayerProfilePage({
           </CardHeader>
         </Card>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="record-details">
           <Card>
             <CardHeader>
               <CardTitle>{m.round_craft()}</CardTitle>

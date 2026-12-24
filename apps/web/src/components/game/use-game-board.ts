@@ -1,5 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { toast } from "#/components/ui/toast";
+import { minimumOpeningPoints } from "@compositions/game";
+import { boardTableState } from "./game-board-table-state";
 import type {
   ActionResult,
   CardSnapshot,
@@ -8,7 +10,7 @@ import type {
   TablePlayRequest,
   TurnDraftUpdateRequest,
 } from "@compositions/protocol";
-import { buildHandEntries, type HandEntry } from "#/components/game/card";
+import { buildHandEntries, cardsEqual, type HandEntry } from "#/components/game/card";
 import {
   type DraftComposition,
   type boardTurnState,
@@ -46,6 +48,7 @@ export type GameBoardOptions = {
   onUpdateTurnDrafts?: (update: TurnDraftUpdateRequest) => void;
   guidance?: {
     stage: "orientation" | "draw" | "compose" | "discard";
+    targetRun?: readonly CardSnapshot[];
     onDrawSettled: () => void;
     onDrawDragStateChange: (isDragging: boolean) => void;
     onDraftStateChange: (state: {
@@ -57,6 +60,8 @@ export type GameBoardOptions = {
   };
 };
 
+const emptyDrafts: DraftComposition[] = [];
+
 type DraftState = {
   scope: string | null;
   compositions: DraftComposition[];
@@ -67,7 +72,7 @@ function useBoardHand(rawHand: HandEntry[], scope: string | null, previewing: bo
   const persistedOrder = usePersistedHandOrder(scope);
   const [local, setLocal] = useState<{ scope: string | null; order: string[] } | null>(null);
   const order = local?.scope === scope ? local.order : persistedOrder;
-  const hand = applyHandEntryOrder(rawHand, order);
+  const hand = useMemo(() => applyHandEntryOrder(rawHand, order), [rawHand, order]);
 
   // Hover changes are transient. Only write the settled order to storage.
   useEffect(() => {
@@ -117,7 +122,7 @@ export function useGameBoard(
   previewing: boolean,
 ) {
   const handScope = roomCode && playerId ? `${roomCode}:${playerId}` : null;
-  const rawHand = buildHandEntries(game?.hand ?? []);
+  const rawHand = useMemo(() => buildHandEntries(game?.hand ?? []), [game?.hand]);
   const { hand, orderHand, moveCard } = useBoardHand(rawHand, handScope, previewing);
   const turn = game && turnState.isMyTurn ? `${playerId}:${game.round}:${game.turn.number}` : null;
   const scope = turn ? `${roomCode}:${turn}` : null;
@@ -132,7 +137,7 @@ export function useGameBoard(
   const nextId = useRef(0);
 
   const active = game?.activeCompositions ?? [];
-  const scopedDrafts = draft.scope === scope ? draft.compositions : [];
+  const scopedDrafts = draft.scope === scope ? draft.compositions : emptyDrafts;
   const {
     tableCompositions,
     virtualReclaimedJokers,
@@ -152,10 +157,43 @@ export function useGameBoard(
     virtualReclaimedJokers.length ? [...hand, ...virtualReclaimedJokers] : hand
   ).filter((entry) => !staged.has(entry.key));
   const sortableIds = availableHandEntries.map((entry) => entry.key);
-  const validation =
-    invalidDraft === draft && draft.scope === scope
-      ? validateDraftedCompositions(active, views)
+  // Score one preview for both the table and the turn hint. Picking a card
+  // or sorting the hand does not change the preview.
+  const table = useMemo(
+    () =>
+      boardTableState(
+        tableCompositions,
+        views.filter((composition) => composition.tableIndex === null),
+        visibleTurnActivity(game),
+        !game?.players.find((player) => player.playerId === game.turn.playerId)?.hasOpened,
+      ),
+    [game, tableCompositions, views],
+  );
+  const issues = useMemo(
+    () => (views.length && !previewing ? validateDraftedCompositions(active, views) : undefined),
+    [active, views, previewing],
+  );
+  const validation = invalidDraft === draft && draft.scope === scope ? issues : undefined;
+  // A draw appends to the dealt hand, independent of the player's display
+  // order. Either copy of the same card can satisfy the discard requirement.
+  const drawn = turnState.canDiscard && game?.turn.mustUseDiscardDraw ? rawHand.at(-1) : undefined;
+  const requiredKey =
+    drawn && !views.some(({ entries }) => entries.some(({ card }) => cardsEqual(card, drawn.card)))
+      ? drawn.key
       : undefined;
+  // Hints never gate a game action. The server still adjudicates each play.
+  const readyToDiscard = Boolean(
+    issues &&
+    !requiredKey &&
+    !issues.invalidCompositionIds.size &&
+    !issues.invalidEntryKeys.size &&
+    (!table.showTotal ||
+      (table.total != null &&
+        table.total >= minimumOpeningPoints &&
+        validateOpeningTablePlay(false, views).canSubmit)) &&
+    availableHandEntries.length &&
+    availableHandEntries.every((entry) => !entry.isVirtual),
+  );
   const isGuided = Boolean(guidance);
   useEffect(() => {
     if (turn && !isGuided) toast.info(m.your_turn(), { id: `your-turn:${turn}`, duration: 1_600 });
@@ -243,6 +281,7 @@ export function useGameBoard(
   }
 
   return {
+    scope,
     hand,
     moveCard,
     orderHand,
@@ -255,11 +294,9 @@ export function useGameBoard(
     newDraftId: () => `draft-${nextId.current++}`,
     availableHandEntries,
     sortableIds,
-    tableCompositions,
-    newCompositions: views.filter((composition) => composition.tableIndex === null),
-    turnActivity: visibleTurnActivity(game),
-    showDraftTotal: !game?.players.find((player) => player.playerId === game.turn.playerId)
-      ?.hasOpened,
+    table,
+    requiredKey,
+    readyToDiscard,
     validation,
   };
 }

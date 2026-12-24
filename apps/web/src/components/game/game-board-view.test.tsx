@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { type ComponentProps, type ReactNode } from "react";
+import "#/test/popovers";
+import { type ComponentProps } from "react";
 import {
   type ActionResult,
   type CardSnapshot,
@@ -11,81 +12,7 @@ import {
 const { act, cleanup, fireEvent, render, waitFor } = await import("@testing-library/react");
 const { afterEach, beforeEach, describe, expect, it, vi } = await import("bun:test");
 
-let dndContextProps: {
-  sensors?: Array<{ options?: Record<string, unknown> }>;
-  onDragStart?: (event: any) => void;
-  onDragOver?: (event: any) => void;
-  onDragEnd?: (event: any) => void;
-  onDragCancel?: (event: any) => void;
-} = {};
-let dragOverlayProps: {
-  modifiers?: Array<(args: Record<string, unknown>) => Record<string, unknown>>;
-} = {};
-let sortableContextItems: string[][] = [];
-
-await vi.mock("@dnd-kit/core", () => ({
-  KeyboardSensor: class KeyboardSensor {},
-  MouseSensor: class MouseSensor {},
-  TouchSensor: class TouchSensor {},
-  DndContext: ({ children, ...props }: { children: ReactNode }) => {
-    dndContextProps = props;
-    return <>{children}</>;
-  },
-  DragOverlay: ({
-    children,
-    ...props
-  }: {
-    children: ReactNode;
-    modifiers?: Array<(args: Record<string, unknown>) => Record<string, unknown>>;
-  }) => {
-    dragOverlayProps = props;
-    return <>{children}</>;
-  },
-  closestCenter: () => [],
-  pointerWithin: () => [],
-  useDraggable: () => ({
-    attributes: {},
-    listeners: {},
-    setNodeRef: vi.fn(),
-    transform: null,
-    isDragging: false,
-  }),
-  useDroppable: () => ({
-    active: null,
-    over: null,
-    setNodeRef: vi.fn(),
-    isOver: false,
-  }),
-  useSensor: (_sensor: unknown, options?: Record<string, unknown>) => ({ options }),
-  useSensors: (...sensors: Array<{ options?: Record<string, unknown> }>) => sensors,
-}));
-
-await vi.mock("@dnd-kit/sortable", () => ({
-  SortableContext: ({ children, items }: { children: ReactNode; items?: string[] }) => {
-    if (items) {
-      sortableContextItems.push(items);
-    }
-    return <>{children}</>;
-  },
-  horizontalListSortingStrategy: vi.fn(),
-  sortableKeyboardCoordinates: vi.fn(),
-  arrayMove: <T,>(items: T[], from: number, to: number) => {
-    const next = [...items];
-    const [item] = next.splice(from, 1);
-    if (item !== undefined) {
-      next.splice(to, 0, item);
-    }
-    return next;
-  },
-  useSortable: () => ({
-    attributes: {},
-    listeners: {},
-    setNodeRef: vi.fn(),
-    transform: null,
-    transition: undefined,
-    isDragging: false,
-  }),
-}));
+if (!("elementsFromPoint" in document)) Object.assign(document, { elementsFromPoint: () => [] });
 
 const toastInfoMock = vi.fn();
 await vi.doMock("#/components/ui/toast", () => ({
@@ -100,17 +27,12 @@ const { GameBoardView } = await import("#/components/game/game-board-view");
 
 beforeEach(() => {
   cleanup();
-  dndContextProps = {};
-  dragOverlayProps = {};
-  sortableContextItems = [];
+
   toastInfoMock.mockClear();
 });
 
 afterEach(() => {
   cleanup();
-  dndContextProps = {};
-  dragOverlayProps = {};
-  sortableContextItems = [];
 });
 
 function makeGame(
@@ -162,10 +84,59 @@ const players: PlayerSnapshot[] = [
 ];
 
 describe("GameBoardView drag sensors", () => {
-  it("keeps touch scrolling available until a deliberate hold starts dragging", () => {
+  it("draws once when a touch hold releases in place before the server replies", async () => {
+    vi.useFakeTimers();
+    try {
+      const onDrawFromDeck = vi.fn();
+      const initial = makeGame([{ rank: 9, suit: 0 }]);
+      initial.turn.hasDrawn = false;
+      const view = render(
+        <GameBoardView
+          game={initial}
+          roomCode="ABCDEF"
+          playerId="player-1"
+          players={players}
+          turnState={{
+            isMyTurn: true,
+            canDrawDeck: true,
+            canDrawDiscard: false,
+            canDiscard: false,
+          }}
+          onDrawFromDeck={onDrawFromDeck}
+          onDrawFromDiscard={vi.fn()}
+          onDiscardCard={vi.fn()}
+          onPlayTableAndDiscard={vi.fn()}
+          onSendEmote={vi.fn()}
+        />,
+      );
+      const pile = view.container.querySelector<HTMLButtonElement>('[data-draw-source="deck"]')!;
+      const held = { ...pointer, pointerType: "touch" };
+      fireEvent.pointerDown(pile, held);
+      await act(async () => vi.advanceTimersByTime(185));
+      expect(onDrawFromDeck).toHaveBeenCalledOnce();
+      fireEvent.pointerUp(pile, held);
+      fireEvent.click(pile, { detail: 1, pointerId: held.pointerId, pointerType: "touch" });
+      expect(onDrawFromDeck).toHaveBeenCalledOnce();
+      expect(view.container.querySelector(".card-in-flight")).toBeNull();
+      // A new intentional tap still works, even if the earlier move was rejected.
+      fireEvent.pointerDown(pile, held);
+      fireEvent.pointerUp(pile, held);
+      fireEvent.click(pile, { detail: 1 });
+      expect(onDrawFromDeck).toHaveBeenCalledTimes(2);
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
+  });
+
+  it("restricts drag scrolling to the hand and table and requires a deliberate hold on touch", () => {
     const view = render(
       <GameBoardView
-        game={makeGame([{ rank: 1, suit: 0 }])}
+        game={makeGame([
+          { rank: 1, suit: 0 },
+          { rank: 2, suit: 0 },
+          { rank: 3, suit: 0 },
+        ])}
         roomCode="ROOM"
         playerId="player-1"
         players={players}
@@ -183,20 +154,32 @@ describe("GameBoardView drag sensors", () => {
       />,
     );
 
-    expect(dndContextProps.sensors?.[0]?.options).toEqual({
-      activationConstraint: { distance: 4 },
-    });
-    expect(dndContextProps.sensors?.[1]?.options).toEqual({
-      activationConstraint: { delay: 180, tolerance: 8 },
-    });
-    expect(dndContextProps.sensors?.[2]?.options).toHaveProperty("coordinateGetter");
-    expect(
-      dragOverlayProps.modifiers?.[0]?.({
-        overlayNodeRect: { left: -4, right: 52, top: -6, bottom: 74 },
-        transform: { x: 0, y: 0, scaleX: 1, scaleY: 1 },
-        windowRect: { left: 0, right: 800, top: 0, bottom: 600 },
-      }),
-    ).toMatchObject({ x: 12, y: 14 });
+    const scrollers = view.container.querySelectorAll("[data-board-scroll]");
+    expect(scrollers).toHaveLength(2);
+    const card = view.container.querySelector<HTMLButtonElement>("[data-hand-key] button")!;
+    expect(card.getAttribute("aria-describedby")).toBeTruthy();
+    fireEvent.pointerDown(card, { ...pointer, pointerType: "touch" });
+    fireEvent.pointerMove(document, { ...pointer, pointerType: "touch", clientX: 12 });
+    fireEvent.pointerUp(document, { ...pointer, pointerType: "touch", clientX: 12 });
+    expect(view.container.querySelector(".card-in-flight")).toBeNull();
+    fireEvent.pointerDown(card, pointer);
+    fireEvent.pointerMove(document, { ...pointer, clientX: 2 });
+    expect(view.container.querySelector(".card-in-flight")).toBeNull();
+    fireEvent.pointerMove(document, { ...pointer, clientX: 8 });
+    expect(view.container.querySelector(".card-in-flight")).toBeTruthy();
+    expect(view.container.querySelector<HTMLDivElement>(".drag-layer")?.style.transform).toBe(
+      "translate3d(8px, 8px, 0px)",
+    );
+    fireEvent.pointerCancel(document, pointer);
+    expect(view.container.querySelector(".card-in-flight")).toBeNull();
+    fireEvent.keyDown(card, { code: "Space", key: " " });
+    expect(view.container.querySelector(".card-in-flight")).toBeTruthy();
+    for (let steps = 0; steps < 2; steps++)
+      fireEvent.keyDown(document, { code: "ArrowRight", key: "ArrowRight" });
+    expect(handOrder()).toEqual(["2-0-1", "3-0-1", "1-0-1"]);
+    fireEvent.keyDown(document, { code: "Escape", key: "Escape" });
+    expect(handOrder()).toEqual(["1-0-1", "2-0-1", "3-0-1"]);
+    expect(view.container.querySelector(".card-in-flight")).toBeNull();
     expect(view.container.querySelector('[data-slot="turn-start-cue"]')).toBeNull();
     expect(toastInfoMock).toHaveBeenCalledWith("Your turn", {
       id: "your-turn:player-1:1:1",
@@ -210,7 +193,7 @@ describe("GameBoardView drag sensors", () => {
 });
 
 describe("GameBoardView guided interaction callbacks", () => {
-  it("reports when a deck draw has settled into the hand", async () => {
+  it("places the drawn card under a stationary pointer when the server responds mid-drag", async () => {
     const onDrawFromDeck = vi.fn();
     const onDrawDragStateChange = vi.fn();
     const onDrawSettled = vi.fn();
@@ -251,11 +234,10 @@ describe("GameBoardView guided interaction callbacks", () => {
     expect(onDrawDragStateChange).not.toHaveBeenCalled();
 
     await act(async () => {
-      dndContextProps.onDragStart?.({
-        active: { id: "draw-pile", data: { current: { drawSource: "deck" } } },
-      });
+      dragStart("draw-pile");
     });
     expect(onDrawDragStateChange).toHaveBeenLastCalledWith(true);
+    await act(async () => dragOver("draw-pile", "5-3-1"));
 
     view.rerender(
       <GameBoardView
@@ -271,13 +253,11 @@ describe("GameBoardView guided interaction callbacks", () => {
     );
 
     await act(async () => {
-      dndContextProps.onDragEnd?.({
-        active: { id: "draw-pile", data: { current: { drawSource: "deck" } } },
-        over: { id: "5-3-1" },
-      });
+      dragEnd("draw-pile", "5-3-1");
     });
 
     expect(onDrawFromDeck).toHaveBeenCalledTimes(1);
+    expect(handOrder()).toEqual(["7-3-1", "5-3-1"]);
     expect(onDrawSettled).toHaveBeenCalledTimes(1);
     expect(onDrawDragStateChange).toHaveBeenLastCalledWith(false);
   });
@@ -320,9 +300,7 @@ describe("GameBoardView guided interaction callbacks", () => {
 
     const view = render(<GameBoardView {...boardProps} />);
     await act(async () => {
-      dndContextProps.onDragStart?.({
-        active: { id: "draw-pile", data: { current: { drawSource: "deck" } } },
-      });
+      dragStart("draw-pile");
     });
     view.rerender(
       <GameBoardView
@@ -337,7 +315,7 @@ describe("GameBoardView guided interaction callbacks", () => {
       />,
     );
 
-    await act(async () => dndContextProps.onDragCancel?.({}));
+    await act(async () => fireEvent.pointerCancel(document, pointer));
 
     expect(onDrawSettled).toHaveBeenCalledOnce();
     expect(onDrawDragStateChange).toHaveBeenLastCalledWith(false);
@@ -405,23 +383,49 @@ describe("GameBoardView guided interaction callbacks", () => {
   });
 });
 
+const pointer = {
+  isPrimary: true,
+  pointerType: "mouse",
+  pointerId: 1,
+  buttons: 1,
+  button: 0,
+  clientX: 0,
+  clientY: 0,
+};
+function handOrder() {
+  return Array.from(
+    document.querySelectorAll<HTMLElement>("[data-hand-key]"),
+    (el) => el.dataset.handKey,
+  );
+}
+// jsdom has no layout. Give the requested target and its ancestor zone
+// a shared rectangle, and let the real SDK process the pointer stream.
+function aimAt(overId: string) {
+  const target = document.querySelector<HTMLElement>('[data-drop-id="' + overId + '"]');
+  expect(target).toBeTruthy();
+  for (const el of document.querySelectorAll<HTMLElement>("[data-drop-id]")) {
+    el.getBoundingClientRect = () =>
+      el.contains(target) ? new DOMRect(45, 45, 20, 20) : new DOMRect(240, 240, 20, 20);
+  }
+  return { ...pointer, clientX: 55, clientY: 55 };
+}
 function dragStart(handKey: string) {
-  dndContextProps.onDragStart?.({ active: { id: handKey, data: { current: {} } } });
+  const card = document.querySelector<HTMLElement>('[data-drag-id="' + handKey + '"]')!;
+  fireEvent.pointerDown(card, pointer);
+  fireEvent.pointerMove(document, { ...pointer, clientX: 7 });
+}
+function dragEnd(_handKey: string, overId: string) {
+  fireEvent.pointerUp(document, { ...aimAt(overId), buttons: 0 });
+}
+async function dragOver(_handKey: string, overId: string) {
+  fireEvent.pointerMove(document, aimAt(overId));
+  await new Promise((resolve) => window.requestAnimationFrame(resolve));
 }
 
-function dragEnd(handKey: string, overId: string) {
-  dndContextProps.onDragEnd?.({ active: { id: handKey }, over: { id: overId } });
-}
-
-function dragOver(handKey: string, overId: string) {
-  dndContextProps.onDragOver?.({
-    active: {
-      id: handKey,
-    },
-    over: {
-      id: overId,
-    },
-  });
+async function chooseHandAction(view: ReturnType<typeof render>, name: string) {
+  fireEvent.click(view.getByRole("button", { name: "Open Avery’s menu" }));
+  const action = await view.findByRole("menuitem", { name });
+  await act(async () => fireEvent.click(action));
 }
 
 describe("GameBoardView draft returns", () => {
@@ -463,24 +467,27 @@ describe("GameBoardView draft returns", () => {
       dragEnd("3-0-1", "2-0-1");
     });
 
-    sortableContextItems = [];
     await act(async () => {
       dragStart("2-0-1");
     });
     await act(async () => {
-      dragOver("2-0-1", "1-0-1");
+      await dragOver("2-0-1", "1-0-1");
     });
 
-    expect(sortableContextItems.at(-1)).toEqual(["2-0-1", "1-0-1"]);
+    expect(
+      view.container.querySelector('.card-in-flight[aria-hidden="true"] [data-card-rank="2"]'),
+    ).toBeTruthy();
+    expect(handOrder()).toEqual(["2-0-1", "1-0-1"]);
 
     await act(async () => {
       dragEnd("2-0-1", "1-0-1");
     });
-    expect(sortableContextItems.at(-1)).toEqual(["2-0-1", "1-0-1"]);
+    expect(view.container.querySelector(".card-in-flight")).toBeNull();
+    expect(handOrder()).toEqual(["2-0-1", "1-0-1"]);
 
-    fireEvent.click(view.getByRole("button", { name: "Reset" }));
+    await chooseHandAction(view, "Reset");
 
-    expect(sortableContextItems.at(-1)).toEqual(["1-0-1", "2-0-1", "3-0-1"]);
+    expect(handOrder()).toEqual(["1-0-1", "2-0-1", "3-0-1"]);
   });
 });
 
@@ -518,7 +525,7 @@ describe("GameBoardView draft synchronization", () => {
     expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({
       compositions: [expect.objectContaining({ cards: [game.hand[1], game.hand[0]] })],
     });
-    await act(async () => dndContextProps.onDragCancel?.({}));
+    await act(async () => fireEvent.pointerCancel(document, pointer));
     expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({
       compositions: [expect.objectContaining({ cards: [game.hand[0]] })],
     });
@@ -535,7 +542,9 @@ describe("GameBoardView draft synchronization", () => {
     );
     expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(5);
     expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({ compositions: [] });
-    expect(view.queryByRole("button", { name: "Reset" })).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Open Avery’s menu" }));
+    expect(await view.findByRole("menuitem", { name: "Sort by rank" })).toBeTruthy();
+    expect(view.queryByRole("menuitem", { name: "Reset" })).toBeNull();
   });
 });
 
@@ -570,16 +579,13 @@ describe("GameBoardView hand ordering", () => {
       dragStart("2-0-1");
     });
     await act(async () => {
-      dragOver("2-0-1", "1-0-1");
+      await dragOver("2-0-1", "1-0-1");
     });
-    expect(sortableContextItems.at(-1)).toEqual(["2-0-1", "1-0-1", "3-0-1"]);
+    expect(handOrder()).toEqual(["2-0-1", "1-0-1", "3-0-1"]);
     await act(async () => {
-      dndContextProps.onDragEnd?.({
-        active: { id: "2-0-1" },
-        over: null,
-      });
+      fireEvent.pointerUp(document, { ...pointer, clientX: -24, clientY: -24, buttons: 0 });
     });
-    expect(sortableContextItems.at(-1)).toEqual(["1-0-1", "2-0-1", "3-0-1"]);
+    expect(handOrder()).toEqual(["1-0-1", "2-0-1", "3-0-1"]);
     expect(onDiscardCard).not.toHaveBeenCalled();
     expect(onPlayTableAndDiscard).not.toHaveBeenCalled();
   });
@@ -609,7 +615,7 @@ describe("GameBoardView hand ordering", () => {
     await act(async () => dragOver("joker-1", "6-0-1"));
     await act(async () => dragOver("joker-1", "6-0-1"));
 
-    expect(sortableContextItems.at(-1)).toEqual(["4-0-1", "6-0-1", "joker-1"]);
+    expect(handOrder()).toEqual(["4-0-1", "6-0-1", "joker-1"]);
   });
 
   it("opens a sortable composition gap as a hand card first enters it", async () => {
@@ -651,17 +657,18 @@ describe("GameBoardView hand ordering", () => {
     await act(async () => dragEnd("6-3-1", "5-3-1"));
 
     onDraftStateChange.mockClear();
-    sortableContextItems = [];
 
     await act(async () => dragStart("7-3-1"));
     await act(async () => dragOver("7-3-1", "5-3-1"));
 
     expect(onDraftStateChange).toHaveBeenCalledTimes(1);
+    const draft = document.querySelector('[data-drop-id^="draft-composition-"]');
     expect(
-      sortableContextItems.some(
-        (items) => items.includes("5-3-1") && items.includes("6-3-1") && items.includes("7-3-1"),
-      ),
-    ).toBe(true);
+      Array.from(
+        draft!.querySelectorAll<HTMLElement>("[data-drag-id]"),
+        (el) => el.dataset.dragId!,
+      ).sort((a, b) => a.localeCompare(b)),
+    ).toEqual(["5-3-1", "6-3-1", "7-3-1"]);
 
     await act(async () => dragOver("7-3-1", "6-3-1"));
     await act(async () => dragOver("7-3-1", "5-3-1"));
@@ -1105,5 +1112,311 @@ describe("GameBoardView collection handoff", () => {
     view.rerender(<GameBoardView game={roundOver} {...props} />);
 
     expect(onCollectionSettled).toHaveBeenCalledExactlyOnceWith(roundOver);
+  });
+});
+describe("GameBoardView tap controls", () => {
+  function options(game: GameSnapshot) {
+    return {
+      roomCode: "TOUCH",
+      playerId: "player-1",
+      players,
+      game,
+      turnState: { isMyTurn: true, canDiscard: true, canDrawDeck: false, canDrawDiscard: false },
+      onDrawFromDeck: vi.fn(),
+      onDrawFromDiscard: vi.fn(),
+      onPlayTableAndDiscard: vi.fn(),
+      onDiscardCard: vi.fn(),
+      onUpdateTurnDrafts: vi.fn(),
+      onSendEmote: vi.fn(),
+    } satisfies ComponentProps<typeof GameBoardView>;
+  }
+
+  it("uses the piles and table as destinations and keeps hand actions inside the player's menu", async () => {
+    const props = options(
+      makeGame([
+        { rank: 4, suit: 1 },
+        { rank: 5, suit: 1 },
+        { rank: 6, suit: 1 },
+      ]),
+    );
+    const view = render(<GameBoardView {...props} />);
+    const table = () =>
+      view.queryByRole("button", { name: "Start a new composition on the table" });
+    expect(view.queryByRole("button", { name: /sort by/i })).toBeNull();
+    expect(table()).toBeNull();
+
+    fireEvent.click(view.getByLabelText("4 of Diamonds"));
+    expect(
+      view
+        .getByRole("button", { name: "Discard 4 of Diamonds" })
+        .closest("[data-card-motion-source]")
+        ?.getAttribute("data-card-motion-source"),
+    ).toBe("discard");
+    expect(table()).toBeNull();
+    fireEvent.click(view.getByLabelText("5 of Diamonds"));
+    expect(view.queryByRole("button", { name: /^Discard/ })).toBeNull();
+    expect(table()?.closest('[data-slot="game-board-table-region"]')).toBeTruthy();
+
+    await chooseHandAction(view, "Clear selection");
+    expect(table()).toBeNull();
+    expect(view.container.querySelector('.hand-cell [aria-pressed="true"]')).toBeNull();
+    expect(props.onDiscardCard).not.toHaveBeenCalled();
+    expect(props.onPlayTableAndDiscard).not.toHaveBeenCalled();
+  });
+
+  it("tracks the opening target and only suggests a discard after a complete play", () => {
+    const game = makeGame([
+      { rank: 4, suit: 1 },
+      { rank: 5, suit: 1 },
+      { rank: 6, suit: 1 },
+      { rank: 10, suit: 0 },
+      { rank: 10, suit: 1 },
+      { rank: 10, suit: 3 },
+      { rank: 8, suit: 3 },
+    ]);
+    const props = options({
+      ...game,
+      players: game.players.map((player) => ({ ...player, hasOpened: false })),
+    });
+    const view = render(<GameBoardView {...props} />);
+    const play = (labels: string[]) => {
+      for (const label of labels) fireEvent.click(view.getByLabelText(label));
+      fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+    };
+    play(["4 of Diamonds", "5 of Diamonds", "6 of Diamonds"]);
+    expect(view.getByText("Need 25 pts")).toBeTruthy();
+    play(["10 of Hearts", "10 of Diamonds", "10 of Spades"]);
+    expect(view.getByText("Choose a discard")).toBeTruthy();
+    fireEvent.click(view.getByLabelText("10 of Spades"));
+    expect(view.getByText("Need 5 pts")).toBeTruthy();
+    expect(props.onPlayTableAndDiscard).not.toHaveBeenCalled();
+  });
+
+  it("won't prompt a discard for two incomplete high cards", () => {
+    const game = makeGame([
+      { rank: 11, suit: 0 },
+      { rank: 12, suit: 0 },
+      { rank: 13, suit: 0 },
+    ]);
+    const view = render(<GameBoardView {...options(game)} />);
+    fireEvent.click(view.getByLabelText("J of Hearts"));
+    fireEvent.click(view.getByLabelText("Q of Hearts"));
+    fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+    expect(view.getByText("Select cards")).toBeTruthy();
+  });
+
+  it("tracks the taken discard through sorting and accepts an identical card in a draft", async () => {
+    const game = makeGame([
+      { rank: 7, suit: 3 },
+      { rank: 5, suit: 3 },
+      { rank: 6, suit: 3 },
+      { rank: 8, suit: 0 },
+      { rank: 7, suit: 3 },
+    ]);
+    const view = render(
+      <GameBoardView {...options({ ...game, turn: { ...game.turn, mustUseDiscardDraw: true } })} />,
+    );
+    const marked = () => view.container.querySelector("[data-required]");
+    const sevens = view.getAllByLabelText("7 of Spades");
+    expect(marked()).toBe(sevens[1]!);
+    await chooseHandAction(view, "Sort by rank");
+    expect(marked()).toBe(sevens[1]!);
+    expect(view.getByText("Play the discard")).toBeTruthy();
+    fireEvent.click(sevens[1]!);
+    expect(view.queryByRole("button", { name: "Discard" })).toBeNull();
+    expect(view.container.querySelector(".pile-target")).toBeNull();
+    fireEvent.click(sevens[1]!);
+    fireEvent.click(view.getByLabelText("5 of Spades"));
+    fireEvent.click(view.getByLabelText("6 of Spades"));
+    fireEvent.click(sevens[0]!);
+    fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+    expect(marked()).toBeNull();
+    expect(view.getByText("Choose a discard")).toBeTruthy();
+    await chooseHandAction(view, "Reset");
+    expect(marked()).toBe(view.getAllByLabelText("7 of Spades")[1]!);
+  });
+
+  it("only sends staged cards, then submits a single play and discard", () => {
+    const run = [
+      { rank: 5, suit: 3 },
+      { rank: 6, suit: 3 },
+      { rank: 7, suit: 3 },
+    ];
+    const queen = { rank: 12, suit: 0 };
+    const props = options(makeGame([...run, { rank: 8, suit: 2 }, queen]));
+    const view = render(<GameBoardView {...props} />);
+    for (const rank of [5, 6, 7]) fireEvent.click(view.getByLabelText(`${rank} of Spades`));
+    expect(props.onUpdateTurnDrafts).toHaveBeenCalledExactlyOnceWith({ compositions: [] });
+    fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+    expect(props.onUpdateTurnDrafts).toHaveBeenLastCalledWith({
+      compositions: [expect.objectContaining({ cards: run })],
+    });
+    fireEvent.click(view.getByLabelText("Q of Hearts"));
+    fireEvent.click(view.getByRole("button", { name: "Discard Q of Hearts" }));
+    expect(props.onPlayTableAndDiscard).toHaveBeenCalledExactlyOnceWith(
+      { compositions: [{ cards: run }], additions: [], reclaims: [] },
+      1,
+      queen,
+    );
+    expect(props.onDiscardCard).not.toHaveBeenCalled();
+  });
+
+  it("lets a learner finish a partial run with taps and keeps the last card for discarding", () => {
+    const run = [
+      { rank: 5, suit: 3 },
+      { rank: 6, suit: 3 },
+      { rank: 7, suit: 3 },
+    ];
+    const props = options(makeGame([...run, { rank: 12, suit: 0 }]));
+    const guidance = {
+      stage: "compose" as const,
+      targetRun: run,
+      onDrawSettled: vi.fn(),
+      onDrawDragStateChange: vi.fn(),
+      onDraftStateChange: vi.fn(),
+    };
+    const view = render(<GameBoardView {...props} guidance={guidance} />);
+    fireEvent.click(view.getByLabelText("Q of Hearts"));
+    expect(view.getByLabelText("Q of Hearts").getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(view.getByLabelText("5 of Spades"));
+    fireEvent.click(view.getByRole("button", { name: "Drop the run here" }));
+    fireEvent.click(view.getByLabelText("6 of Spades"));
+    fireEvent.click(view.getByLabelText("7 of Spades"));
+    fireEvent.click(view.getByRole("button", { name: "Add to draft 1" }));
+    expect(guidance.onDraftStateChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        draftCompositions: [expect.objectContaining({ cards: run })],
+      }),
+    );
+  });
+
+  it("discards the selected occurrence even after sorting identical cards", async () => {
+    const copy = { rank: 4, suit: 1 };
+    const props = options(makeGame([copy, { rank: 13, suit: 3 }, copy, { rank: 1, suit: 0 }]));
+    const view = render(<GameBoardView {...props} />);
+    fireEvent.click(view.getAllByLabelText("4 of Diamonds")[1]!);
+    await chooseHandAction(view, "Sort by rank");
+    expect(view.getAllByLabelText("4 of Diamonds")[1]!.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(view.getByRole("button", { name: "Discard 4 of Diamonds" }));
+    expect(props.onDiscardCard).toHaveBeenCalledExactlyOnceWith(2, copy);
+    expect(props.onPlayTableAndDiscard).not.toHaveBeenCalled();
+  });
+
+  it("keeps the tapped order at the start of a run and can undo the placement", async () => {
+    const start = [
+      { rank: 3, suit: 0 },
+      { rank: 4, suit: 0 },
+    ];
+    const last = { rank: 12, suit: 0 };
+    const props = options(
+      makeGame([...start, last], {
+        activeCompositions: [
+          {
+            type: "run",
+            cards: [
+              { rank: 5, suit: 0 },
+              { rank: 6, suit: 0 },
+              { rank: 7, suit: 0 },
+            ],
+            points: 18,
+            complete: false,
+          },
+        ],
+      }),
+    );
+    const view = render(<GameBoardView {...props} />);
+    const add = () => {
+      fireEvent.click(view.getByLabelText("3 of Hearts"));
+      fireEvent.click(view.getByLabelText("4 of Hearts"));
+      fireEvent.click(view.getByLabelText("Add to start of composition 1"));
+    };
+    add();
+    expect(view.container.querySelectorAll(".hand-cell")).toHaveLength(1);
+    await chooseHandAction(view, "Reset");
+    expect(view.container.querySelectorAll(".hand-cell")).toHaveLength(3);
+    add();
+    fireEvent.click(view.getByLabelText("Q of Hearts"));
+    fireEvent.click(view.getByRole("button", { name: "Discard Q of Hearts" }));
+    expect(props.onPlayTableAndDiscard).toHaveBeenCalledExactlyOnceWith(
+      {
+        compositions: [],
+        additions: [{ compositionIndex: 0, insertIndex: 0, cards: start }],
+        reclaims: [],
+      },
+      0,
+      last,
+    );
+  });
+
+  it("offers a matching joker replacement and never offers to discard the reclaimed joker", async () => {
+    const props = options(
+      makeGame(
+        [
+          { rank: 6, suit: 0 },
+          { rank: 10, suit: 2 },
+        ],
+        {
+          activeCompositions: [
+            {
+              type: "run",
+              cards: [{ rank: 5, suit: 0 }, { isJoker: true }, { rank: 7, suit: 0 }],
+              jokerRepresentations: { 1: [{ rank: 6, suit: 0 }] },
+              points: 18,
+              complete: false,
+            },
+          ],
+        },
+      ),
+    );
+    const view = render(<GameBoardView {...props} />);
+    fireEvent.click(view.getByLabelText("10 of Clubs"));
+    expect(view.queryByLabelText("Replace joker in composition 1")).toBeNull();
+    expect(view.queryByLabelText("Add to end of composition 1")).toBeNull();
+    await chooseHandAction(view, "Clear selection");
+    fireEvent.click(view.getByLabelText("6 of Hearts"));
+    fireEvent.click(view.getByLabelText("Replace joker in composition 1"));
+    fireEvent.click(view.getByLabelText("Joker"));
+    expect(view.queryByRole("button", { name: /^Discard/ })).toBeNull();
+    expect(props.onDiscardCard).not.toHaveBeenCalled();
+  });
+
+  it.each(["deck", "discard"] as const)("makes the %s caption part of the tap target", (source) => {
+    const props = options(makeGame([{ rank: 7, suit: 1 }]));
+    const view = render(
+      <GameBoardView
+        {...props}
+        turnState={{ isMyTurn: true, canDrawDeck: true, canDrawDiscard: true, canDiscard: false }}
+      />,
+    );
+    const pile = view.container.querySelector(`[data-card-motion-source="${source}"]`)!;
+    const label = pile.querySelector("label")!;
+    expect(label.control).toBe(pile.querySelector("button"));
+    fireEvent.click(label);
+    expect(props.onDrawFromDeck).toHaveBeenCalledTimes(source === "deck" ? 1 : 0);
+    expect(props.onDrawFromDiscard).toHaveBeenCalledTimes(source === "discard" ? 1 : 0);
+  });
+
+  it("honors the available draw sources and clears the selection across turns", () => {
+    const props = options(makeGame([{ rank: 8, suit: 0 }]));
+    const view = render(
+      <GameBoardView
+        {...props}
+        turnState={{ isMyTurn: true, canDrawDeck: false, canDrawDiscard: true, canDiscard: false }}
+      />,
+    );
+    fireEvent.click(view.getByLabelText("Face-down card"));
+    expect(props.onDrawFromDeck).not.toHaveBeenCalled();
+    fireEvent.click(view.getByLabelText("2 of Hearts"));
+    expect(props.onDrawFromDiscard).toHaveBeenCalledTimes(1);
+    view.rerender(<GameBoardView {...props} />);
+    fireEvent.click(view.getByLabelText("8 of Hearts"));
+    expect(view.getByLabelText("8 of Hearts").getAttribute("aria-pressed")).toBe("true");
+    view.rerender(
+      <GameBoardView
+        {...props}
+        game={{ ...props.game, turn: { ...props.game.turn, number: 3 } }}
+      />,
+    );
+    expect(view.getByLabelText("8 of Hearts").getAttribute("aria-pressed")).toBe("false");
   });
 });

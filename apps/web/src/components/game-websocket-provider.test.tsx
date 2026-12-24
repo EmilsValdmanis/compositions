@@ -139,6 +139,63 @@ describe("GameWebSocketProvider", () => {
     cleanup();
   });
 
+  it("waits for the issuing player's acknowledgement of a rematch", async () => {
+    const { result } = renderHook(() => useGameWebSocket(), { wrapper: GameWebSocketProvider });
+    act(() => result.current.connect());
+    const socket = sockets[0]!;
+    act(() => {
+      socket.open();
+      socket.message({ type: "connected", data: { sessionId: "session", playerId: "player-a" } });
+    });
+    const gameId = crypto.randomUUID();
+    let promise!: ReturnType<typeof result.current.setRematch>;
+    act(() => {
+      promise = result.current.setRematch(gameId, true);
+    });
+    const frame = JSON.parse(socket.sent.at(-1)!);
+    expect(frame).toMatchObject({ type: "set_rematch", data: { gameId, ready: true } });
+    expect(frame.requestId).toBeTruthy();
+    act(() => {
+      for (const playerId of ["player-b", "player-a"])
+        socket.message({
+          type: "action_result",
+          data: { action: "set_rematch", ok: true, requestId: frame.requestId, playerId },
+        });
+    });
+    expect((await promise).playerId).toBe("player-a");
+  });
+
+  it("sends a single draw across both piles until the server responds", () => {
+    const { result } = renderHook(() => useGameWebSocket(), { wrapper: GameWebSocketProvider });
+    act(() => result.current.connect());
+    const socket = sockets[0]!;
+    const drawSources = () => socket.sent.slice(1).map((frame) => JSON.parse(frame).data.source);
+    act(() => {
+      socket.open();
+      socket.message({ type: "connected", data: { sessionId: "session", playerId: "me" } });
+      result.current.drawFromDiscard();
+      result.current.drawFromDiscard();
+      socket.message({ type: "error", data: { action: "send_emote", code: "unknown_emote" } });
+      result.current.drawFromDeck();
+    });
+    expect(drawSources()).toEqual(["discard"]);
+    act(() => {
+      socket.message({ type: "error", data: { action: "draw", code: "cannot_draw_discard" } });
+      result.current.drawFromDeck();
+      socket.message({
+        type: "action_result",
+        data: { action: "draw", playerId: "them", ok: true },
+      });
+      result.current.drawFromDiscard();
+    });
+    expect(drawSources()).toEqual(["discard", "deck"]);
+    act(() => {
+      socket.message({ type: "action_result", data: { action: "draw", playerId: "me", ok: true } });
+      result.current.drawFromDiscard();
+    });
+    expect(drawSources()).toEqual(["discard", "deck", "discard"]);
+  });
+
   it("opens only one socket when React replays the connection effects", async () => {
     const view = render(
       <StrictMode>
@@ -151,6 +208,48 @@ describe("GameWebSocketProvider", () => {
     expect(sockets[0]!.readyState).toBe(FakeWebSocket.CONNECTING);
     view.unmount();
     expect(sockets[0]!.readyState).toBe(FakeWebSocket.CLOSED);
+  });
+
+  it("restores a cached page using its session without submitting a move twice", async () => {
+    let commands!: ReturnType<typeof useGameCommands>;
+    function Actions() {
+      commands = useGameCommands();
+      return null;
+    }
+    const view = render(
+      <GameWebSocketProvider>
+        <AutoConnectWebSocket />
+        <Actions />
+      </GameWebSocketProvider>,
+    );
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const first = sockets[0]!;
+    act(() => {
+      first.open();
+      first.message({
+        type: "connected",
+        data: { sessionId: "cached-seat", playerId: "player-a" },
+      });
+      commands.drawFromDeck();
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    });
+    expect(first.sent).toHaveLength(2);
+    expect(first.readyState).toBe(FakeWebSocket.CLOSED);
+    const resume = () =>
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    act(() => {
+      resume();
+      resume();
+    });
+    expect(sockets).toHaveLength(2);
+    const second = sockets[1]!;
+    act(() => second.open());
+    expect(second.sent.map((frame) => JSON.parse(frame))).toEqual([
+      { type: "connect", data: { sessionId: "cached-seat" } },
+    ]);
+    view.unmount();
+    resume();
+    expect(sockets).toHaveLength(2);
   });
 
   it("ignores revocation while signing out and can resume the session if logout fails", () => {
@@ -168,6 +267,51 @@ describe("GameWebSocketProvider", () => {
     act(() => result.current.connect());
     sockets[1]!.open();
     expect(connectEnvelope(sockets[1]!).data?.sessionId).toBe("session");
+  });
+
+  it("does not retake a seat from another tab when a cached page returns", async () => {
+    render(
+      <GameWebSocketProvider>
+        <AutoConnectWebSocket />
+      </GameWebSocketProvider>,
+    );
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    const first = sockets[0]!;
+    act(() => {
+      first.open();
+      first.message({ type: "connected", data: { sessionId: "session", playerId: "me" } });
+      first.message({ type: "error", data: { action: "draw", code: "session_not_found" } });
+    });
+    expect(first.readyState).toBe(FakeWebSocket.CLOSED);
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    });
+    expect(sockets).toHaveLength(1);
+  });
+
+  it("retains a room only when reconnecting to the same seat", () => {
+    const { result } = renderHook(() => useGameWebSocket(), { wrapper: GameWebSocketProvider });
+    const resume = (sessionId: string) => {
+      act(() => {
+        result.current.stop();
+        result.current.connect();
+        const socket = sockets.at(-1)!;
+        socket.open();
+        socket.message({ type: "connected", data: { sessionId, playerId: "me" } });
+      });
+    };
+    resume("old");
+    act(() => {
+      sockets[0]!.message({
+        type: "room_state",
+        data: { room: { code: "HOUSE2", hostPlayerId: "me", phase: "lobby", players: [] } },
+      });
+    });
+    resume("old");
+    expect(result.current.state.room?.code).toBe("HOUSE2");
+    resume("new");
+    expect(result.current.state.room).toBeNull();
   });
 
   it("only updates subscribers whose selected state changed", async () => {
@@ -566,7 +710,7 @@ describe("GameWebSocketProvider", () => {
     );
   });
 
-  it("stops reconnecting on missing or revoked sessions", async () => {
+  it("clears private data and stops reconnecting after revocation or a takeover", async () => {
     vi.useFakeTimers();
     try {
       render(
@@ -574,19 +718,33 @@ describe("GameWebSocketProvider", () => {
           <Harness />
         </GameWebSocketProvider>,
       );
-      for (const [i, rejected] of [true, false].entries()) {
+      for (const [i, reason] of ["auth_required", "close", "session_not_found"].entries()) {
         await act(async () => {
           fireEvent.click(screen.getByRole("button", { name: "Connect" }));
           const socket = sockets[i]!;
           socket.open();
-          if (rejected)
-            socket.message({ type: "error", data: { action: "connect", code: "auth_required" } });
-          else socket.onclose?.({ code: 1008, reason: "auth_required" } as CloseEvent);
+          socket.message({ type: "connected", data: { sessionId: "old", playerId: "me" } });
+          socket.message({ type: "social_state", data: { userId: "user-1" } });
+          socket.message({
+            type: "room_state",
+            data: { room: { code: "HOUSE2", hostPlayerId: "me", phase: "lobby", players: [] } },
+          });
+          if (reason === "close")
+            socket.onclose?.({ code: 1008, reason: "auth_required" } as CloseEvent);
+          else socket.message({ type: "error", data: { action: "draw", code: reason } });
           vi.advanceTimersByTime(6000);
         });
         expect(sockets).toHaveLength(i + 1);
-        expect(screen.getByTestId("connection-status").textContent).toBe("disconnected");
-        expect(screen.getByTestId("last-error-code").textContent).toBe("auth_required");
+        const replaced = reason === "session_not_found";
+        expect(screen.getByTestId("connection-status").textContent).toBe(
+          replaced ? "replaced" : "expired",
+        );
+        expect(screen.getByTestId("last-error-code").textContent).toBe(
+          replaced ? reason : "auth_required",
+        );
+        expect(screen.getByTestId("session-id").textContent).toBe("");
+        expect(screen.getByTestId("room-code").textContent).toBe("");
+        expect(screen.getByTestId("social-user-id").textContent).toBe("");
       }
     } finally {
       vi.useRealTimers();
@@ -858,6 +1016,33 @@ describe("GameWebSocketProvider", () => {
     });
 
     expect(screen.getByTestId("completed-game-phase").textContent).toBe("game_over");
+    const lobby = {
+      code: "QUICK1",
+      phase: "lobby",
+      gameMode: "quick",
+      hostPlayerId: "player-1",
+      players,
+    };
+    const rematch = {
+      gameId: crypto.randomUUID(),
+      gameMode: "quick",
+      dealerIndex: 0,
+      readyPlayerIds: ["player-1"],
+    };
+    act(() => sockets[0]!.message({ type: "room_state", data: { room: { ...lobby, rematch } } }));
+    expect(screen.getByTestId("completed-game-phase").textContent).toBe("game_over");
+    act(() =>
+      sockets[0]!.message({
+        type: "room_state",
+        data: {
+          room: {
+            ...lobby,
+            pendingDealChoice: { dealerIndex: 0, chooserIndex: 0, chooserPlayerId: "player-1" },
+          },
+        },
+      }),
+    );
+    expect(screen.getByTestId("completed-game-phase").textContent).toBe("");
   });
 
   it("localizes error codes while retaining the backend message for developers", async () => {

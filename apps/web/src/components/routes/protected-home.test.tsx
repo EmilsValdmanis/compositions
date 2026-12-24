@@ -233,12 +233,13 @@ function gameWithCollectionFinished(previous: GameSnapshot, phase: number) {
 }
 
 describe("ProtectedHome completed composition handoff", () => {
-  it("keeps the board until the final round snapshot and its collection settle", () => {
+  it("keeps the board until the final round snapshot and its collection settle", async () => {
     const boardGame = game();
     testRuntime.useGameWebSocket.mockReturnValue(
       websocketValue(lobbyState(room("in_progress"), boardGame)),
     );
     const view = render(<ProtectedHome />);
+    await view.findByTestId("game-board");
 
     testRuntime.useGameWebSocket.mockReturnValue(
       websocketValue(lobbyState(room("round_over"), boardGame)),
@@ -261,12 +262,12 @@ describe("ProtectedHome completed composition handoff", () => {
       testRuntime.settleBoardCollection(roundOverGame);
     });
 
-    expect(view.getByTestId("game-results")).toBeTruthy();
+    expect(await view.findByTestId("game-results")).toBeTruthy();
   });
 
   it.each(["player", "spectator"] as const)(
     "retains the terminal board snapshot for a %s after the live game is cleared",
-    (viewerMode) => {
+    async (viewerMode) => {
       const isSpectator = viewerMode === "spectator";
       const boardGame = game();
       testRuntime.useGameWebSocket.mockReturnValue(
@@ -276,6 +277,7 @@ describe("ProtectedHome completed composition handoff", () => {
         }),
       );
       const view = render(<ProtectedHome />);
+      await view.findByTestId("game-board");
       const finalGame = gameWithCollectionFinished(boardGame, 3);
       const finalRoom = room("game_over");
 
@@ -304,7 +306,7 @@ describe("ProtectedHome completed composition handoff", () => {
         testRuntime.settleBoardCollection(finalGame);
       });
 
-      expect(view.getByTestId("game-results")).toBeTruthy();
+      expect(await view.findByTestId("game-results")).toBeTruthy();
     },
   );
 });

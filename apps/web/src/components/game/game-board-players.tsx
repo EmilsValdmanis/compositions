@@ -1,13 +1,15 @@
-import { ChevronDownIcon, RankingIcon, UndoIcon, ViewIcon } from "@hugeicons/core-free-icons";
+import Flag02Icon from "@hugeicons/core-free-icons/Flag02Icon";
+import RankingIcon from "@hugeicons/core-free-icons/RankingIcon";
+import ViewIcon from "@hugeicons/core-free-icons/ViewIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { type GameSnapshot, type PlayerSnapshot, type SocialState } from "@compositions/protocol";
-import { MobilePlayerEmotes, PlayerEmotePicker } from "#/components/game/player-emotes";
-import { PlayerStrip, TurnIndicator } from "#/components/game/player-strip";
+import { HeaderTools } from "#/components/header-tools";
+import { PlayerEmotePicker } from "#/components/game/player-emotes";
+import { PlayerStrip, SeatPortrait } from "#/components/game/player-strip";
 import { AnimatedNumber } from "#/components/ui/animated-number";
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "#/components/ui/card";
 import {
   Popover,
   PopoverContent,
@@ -24,7 +26,7 @@ import {
   TableRow,
 } from "#/components/ui/table";
 import { P } from "#/components/typography";
-import { cn, getUserInitials } from "#/lib/utils";
+import { getUserInitials } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 
 function SpectatorCount({ count }: { count: number }) {
@@ -69,7 +71,11 @@ function ScoreboardTable({ game, players }: ScoreboardProps) {
                     <AvatarImage src={player.imageUrl} alt={player.name} />
                   ) : null}
                   <AvatarFallback>
-                    {getUserInitials(player?.name ?? m.unknown_player())}
+                    {player && !player.imageUrl ? (
+                      <SeatPortrait player={player} />
+                    ) : (
+                      getUserInitials(player?.name ?? m.unknown_player())
+                    )}
                   </AvatarFallback>
                   {player ? (
                     <AvatarBadge
@@ -78,7 +84,7 @@ function ScoreboardTable({ game, players }: ScoreboardProps) {
                     />
                   ) : null}
                 </Avatar>
-                <P size="sm" className="max-w-36 truncate font-medium" title={player?.name}>
+                <P size="sm" className="max-w-36 truncate font-bold" title={player?.name}>
                   {player?.name ?? m.unknown_player()}
                 </P>
               </div>
@@ -97,12 +103,14 @@ function GameScoreboard(props: ScoreboardProps) {
   return (
     <Popover>
       <PopoverTrigger
-        render={<Button type="button" variant="outline" size="icon-sm" aria-label={m.results()} />}
+        render={<Button type="button" variant="raised" size="icon" aria-label={m.results()} />}
       >
         <HugeiconsIcon icon={RankingIcon} strokeWidth={2} />
       </PopoverTrigger>
       <PopoverContent
+        data-scoreboard=""
         align="end"
+        sideOffset={10}
         className="max-h-(--available-height) w-[min(24rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain"
       >
         <PopoverHeader>
@@ -125,10 +133,7 @@ function GameScoreboard(props: ScoreboardProps) {
 export function GameBoardPlayers({
   players,
   game,
-  hasDraftedCompositions,
   showTurnIndicator = true,
-  compactOnMobile = false,
-  onResetDraftCompositions,
   onSendEmote,
   currentPlayerId,
   spectatorCount = 0,
@@ -138,10 +143,7 @@ export function GameBoardPlayers({
 }: {
   players: PlayerSnapshot[];
   game: GameSnapshot | null;
-  hasDraftedCompositions: boolean;
   showTurnIndicator?: boolean;
-  compactOnMobile?: boolean;
-  onResetDraftCompositions: () => void;
   onSendEmote: (emoji: string) => void;
   currentPlayerId?: string;
   spectatorCount?: number;
@@ -149,117 +151,35 @@ export function GameBoardPlayers({
   social?: SocialState;
   onSendFriendRequest?: (userId: string) => Promise<unknown>;
 }) {
-  const turnPlayer = players.find((player) => player.playerId === game?.turn.playerId);
-  const showActiveTurnSummary = Boolean(showTurnIndicator && turnPlayer && !turnPlayer.forfeited);
   return (
     <>
-      {compactOnMobile && canSendEmote ? <MobilePlayerEmotes players={players} /> : null}
-      <Card
-        size="sm"
-        className={cn(
-          "min-w-0 shrink-0 xl:grow",
-          !compactOnMobile && "[@media(max-height:600px)]:h-full",
-        )}
-      >
-        <CardHeader className={cn("items-center", compactOnMobile && "flex")}>
-          {compactOnMobile ? (
-            <Popover>
-              <PopoverTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="relative isolate h-10 min-w-0 flex-1 justify-start xl:hidden"
-                  />
-                }
-              >
-                {showActiveTurnSummary ? <TurnIndicator /> : null}
-                {turnPlayer ? (
-                  <span className="truncate font-medium">{turnPlayer.name}</span>
-                ) : (
-                  <span className="text-muted-foreground">—</span>
-                )}
-                <HugeiconsIcon icon={ChevronDownIcon} className="ml-auto size-4" />
-              </PopoverTrigger>
-              <PopoverContent
-                align="start"
-                aria-label={m.players()}
-                className="max-h-(--available-height) overflow-y-auto overscroll-contain"
-              >
-                <PlayerStrip
-                  players={players}
-                  game={game}
-                  presentation="menu"
-                  showHostBadges={false}
-                  showTurnIndicator={showTurnIndicator}
-                  emoteClassName="hidden"
-                  currentPlayerId={currentPlayerId}
-                  social={social}
-                  onSendFriendRequest={onSendFriendRequest}
-                />
-
-                {hasDraftedCompositions ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={onResetDraftCompositions}
-                    className="mt-2 w-full"
-                    size="lg"
-                  >
-                    <HugeiconsIcon icon={UndoIcon} strokeWidth={2} data-icon="inline-start" />
-                    {m.reset()}
-                  </Button>
-                ) : null}
-              </PopoverContent>
-            </Popover>
-          ) : null}
-          <CardTitle className={compactOnMobile ? "hidden xl:block" : undefined}>
-            {m.players()}
-          </CardTitle>
-          <CardAction className="ml-auto self-center">
-            <div className={cn("flex items-center gap-2", compactOnMobile && "max-xl:gap-1")}>
-              <SpectatorCount count={spectatorCount} />
-              {canSendEmote ? (
-                <PlayerEmotePicker
-                  onSendEmote={onSendEmote}
-                  className={compactOnMobile ? "max-xl:order-last" : undefined}
-                />
-              ) : null}
-              {game ? <GameScoreboard game={game} players={players} /> : null}
-            </div>
-          </CardAction>
-        </CardHeader>
-        <CardContent
-          className={cn(
-            "min-h-0 min-w-0 flex-1 flex-col",
-            compactOnMobile ? "hidden xl:flex" : "flex",
-          )}
-        >
-          <PlayerStrip
-            players={players}
-            game={game}
-            showHostBadges={false}
-            showTurnIndicator={showTurnIndicator}
-            emoteClassName={compactOnMobile ? "hidden xl:grid" : undefined}
-            currentPlayerId={currentPlayerId}
-            social={social}
-            onSendFriendRequest={onSendFriendRequest}
-          />
-
-          {hasDraftedCompositions ? (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={onResetDraftCompositions}
-              className="mt-auto w-full"
-              size="lg"
-            >
-              <HugeiconsIcon icon={UndoIcon} strokeWidth={2} data-icon="inline-start" />
-              {m.reset()}
-            </Button>
-          ) : null}
-        </CardContent>
-      </Card>
+      <HeaderTools>
+        <div className="board-tools">
+          <div className="round-info">
+            {game ? (
+              <span className="round-chip" aria-label={m.round() + " " + game.round}>
+                <HugeiconsIcon icon={Flag02Icon} aria-hidden="true" />
+                <span>{m.round()}</span> {game.round}
+              </span>
+            ) : null}
+            <SpectatorCount count={spectatorCount} />
+          </div>
+          <div className="ml-auto flex items-center gap-1.5">
+            {canSendEmote ? <PlayerEmotePicker raised onSendEmote={onSendEmote} /> : null}
+            {game ? <GameScoreboard game={game} players={players} /> : null}
+          </div>
+        </div>
+      </HeaderTools>
+      <PlayerStrip
+        presentation="board"
+        players={players}
+        game={game}
+        showHostBadges={false}
+        showTurnIndicator={showTurnIndicator}
+        currentPlayerId={currentPlayerId}
+        social={social}
+        onSendFriendRequest={onSendFriendRequest}
+      />
     </>
   );
 }

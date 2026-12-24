@@ -1,10 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import {
   buildCardTransferKeyframes,
+  tapKeyframes,
   CARD_TRANSFER_PLAYER_SCALE,
 } from "#/components/game/card-transfer-animation";
 import {
   inferCardTransfer,
+  inferTappedTransfer,
   inferCompletedCompositionCollection,
 } from "#/components/game/card-transfer-state";
 import { buildCompletedCardCollectionKeyframes } from "#/components/game/completed-composition-animation";
@@ -46,6 +48,65 @@ function game(overrides: Partial<GameSnapshot> = {}): GameSnapshot {
     ...overrides,
   };
 }
+
+describe("confirmed tap animations", () => {
+  it("uses the new occurrence of a duplicate even when the visible hand is sorted", () => {
+    const card = { suit: 2, rank: 7 };
+    const before = game({ hand: [card, { rank: 5, suit: 0 }] });
+    const after = {
+      ...before,
+      hand: [card, card, before.hand[1]!],
+      turn: { ...before.turn, hasDrawn: true },
+    };
+    expect(inferTappedTransfer(before, before, { source: "deck" })).toBeNull();
+    expect(inferTappedTransfer(before, after, { source: "deck" })).toMatchObject({
+      source: "deck",
+      card,
+      handKey: "7-2-2",
+      faceDown: false,
+    });
+    expect(inferTappedTransfer(before, { ...after, round: 2 }, { source: "deck" })).toBeNull();
+  });
+
+  it("animates only the confirmed discard, leaving full collections to their own animation", () => {
+    const card = { suit: 1, rank: 4 };
+    const before = game({ hand: [card] });
+    const after = {
+      ...before,
+      turn: { ...before.turn, number: 5 },
+      discardPile: [card, ...before.discardPile],
+    };
+    const action = { source: "player" as const, card };
+    expect(inferTappedTransfer(before, after, action)).toMatchObject({
+      source: "player",
+      target: "discard",
+      card,
+    });
+    expect(inferTappedTransfer(before, before, action)).toBeNull();
+    expect(
+      inferTappedTransfer(before, after, { source: "player", card: { suit: 1, rank: 3 } }),
+    ).toBeNull();
+    expect(
+      inferTappedTransfer(
+        before,
+        { ...after, discardPile: [card, card, ...before.discardPile] },
+        action,
+      ),
+    ).toBeNull();
+  });
+
+  it("only flips the hidden draw source and lands at the measured size", () => {
+    const delta = { translateX: 85, translateY: 280 };
+    const draw = tapKeyframes({ ...delta, source: "deck" }, 1.4);
+    expect(draw[0]?.transform).toContain("rotateY(-180deg)");
+    expect(String(draw.at(-1)?.transform).replaceAll(" ", "")).toContain(
+      "translate3d(85px,280px,0)",
+    );
+    expect(draw.at(-1)?.transform).toContain("scale(1.4)");
+    const discard = tapKeyframes({ ...delta, source: "discard" }, 1.1);
+    expect(discard[0]?.transform).toContain("rotateY(0deg)");
+  });
+});
 
 describe("inferCardTransfer", () => {
   it("keeps deck draws face down while moving them to the active player", () => {

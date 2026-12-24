@@ -1,21 +1,16 @@
-import { copyTextToClipboard } from "#/lib/clipboard";
-import { useEffect, useRef, useState } from "react";
-import { ViewIcon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { SpectatorNotice } from "#/components/game/spectator-notice";
 import { ClientOnly, getRouteApi } from "@tanstack/react-router";
 import { toast } from "#/components/ui/toast";
-import { GameBoardView } from "#/components/game/game-board-view";
 import { inferCompletedCompositionCollection } from "#/components/game/card-transfer-state";
 import { EndGameProposalAlert } from "#/components/game/end-game-proposal-alert";
+import { RematchButton } from "#/components/game/rematch-button";
 import { GameLobbyView } from "#/components/game/game-lobby-view";
-import { GameResultsView } from "#/components/game/game-results-view";
 import { boardTurnState } from "#/components/game/game-board-view-state";
 import { playersForResults } from "#/components/game/game-view-helpers";
 import { isFinishedGame, type GameMode, type GameSnapshot } from "@compositions/protocol";
 import { useGameWebSocket } from "#/components/game-websocket-provider";
 import { GameRouteLoadingScreen } from "#/components/routes/game-route-loading-screen";
-import { Alert, AlertDescription, AlertTitle } from "#/components/ui/alert";
-import { Button } from "#/components/ui/button";
 import { isGameRouteSnapshotResolving } from "#/components/routes/game-route-view-state";
 import { useGameSoundEvents } from "#/lib/game-sound-events";
 import { playGameSound } from "#/lib/game-sounds";
@@ -23,26 +18,15 @@ import { pageTitle } from "#/lib/page-title";
 import { isCompleteRoomCode } from "#/lib/room-code";
 import { m } from "#/paraglide/messages.js";
 
-async function copyText(text: string, successMessage: string) {
-  try {
-    await copyTextToClipboard(text);
-    toast.success(successMessage);
-  } catch {
-    toast.error(m.clipboard_copy_failed());
-  }
-}
+// Visiting the menu or following an invite should not load the board or
+// score animations. Prefetch the next screen while the group is dealing.
+const loadBoard = () => import("#/components/game/game-board-view");
+const GameBoardView = lazy(async () => ({ default: (await loadBoard()).GameBoardView }));
+const GameResultsView = lazy(async () => ({
+  default: (await import("#/components/game/game-results-view")).GameResultsView,
+}));
 
 const protectedHomeRoute = getRouteApi("/_protected/");
-
-function roomShareUrl(code: string) {
-  if (typeof window === "undefined") {
-    return code;
-  }
-
-  const url = new URL(window.location.href);
-  url.searchParams.set("room", code);
-  return url.toString();
-}
 
 type RoundResultsTransition = {
   currentGame: GameSnapshot | null;
@@ -91,30 +75,6 @@ function useRoundResultsTransition(
   return { collection: transition.waitingForCollection, settleCollection };
 }
 
-function SpectatorNotice({ onStopSpectating }: { onStopSpectating: () => Promise<unknown> }) {
-  return (
-    <Alert>
-      <HugeiconsIcon icon={ViewIcon} />
-      <AlertTitle>{m.watching_game()}</AlertTitle>
-      <AlertDescription>
-        <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          {m.spectator_hand_hidden()}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              void onStopSpectating().catch(() => toast.error(m.social_action_failed()))
-            }
-          >
-            {m.stop_watching()}
-          </Button>
-        </div>
-      </AlertDescription>
-    </Alert>
-  );
-}
-
 export function ProtectedHome() {
   const search = protectedHomeRoute.useSearch();
   const navigate = protectedHomeRoute.useNavigate();
@@ -125,6 +85,7 @@ export function ProtectedHome() {
     joinRoom,
     leaveRoom,
     startGame,
+    setRematch,
     startNextRound,
     dismissCompletedGame,
     chooseDealing,
@@ -148,6 +109,22 @@ export function ProtectedHome() {
   const isGameInProgress = phase === "in_progress";
   const isHost = currentPlayer?.isHost ?? false;
   const pendingDealChoice = state.room?.pendingDealChoice ?? null;
+  const selectedMode = players.some((player) => player.isGuest)
+    ? "quick"
+    : pendingDealChoice
+      ? (state.room?.gameMode ?? gameMode)
+      : gameMode;
+  const rematchAction =
+    state.room?.rematch && currentPlayer && !state.isSpectating && phase === "lobby" ? (
+      <RematchButton
+        key={state.room.rematch.gameId}
+        offer={state.room.rematch}
+        playerId={state.playerId}
+        total={players.length}
+        connected={state.connectionStatus === "connected"}
+        onReady={setRematch}
+      />
+    ) : null;
   const dealChooser =
     players.find((player) => player.playerId === pendingDealChoice?.chooserPlayerId) ?? null;
   const dealChoice = {
@@ -196,6 +173,9 @@ export function ProtectedHome() {
       : m.board();
 
   useGameSoundEvents(state);
+  useEffect(() => {
+    if (pendingDealChoice) void loadBoard().catch(() => {});
+  }, [pendingDealChoice]);
 
   useEffect(() => {
     if (
@@ -234,22 +214,6 @@ export function ProtectedHome() {
     toast.error(state.lastError);
     dismissError();
   }, [dismissError, state.lastError, state.lastErrorId]);
-
-  async function copyRoomCode() {
-    if (!state.room?.code) {
-      return;
-    }
-
-    await copyText(state.room.code, m.room_code_copied());
-  }
-
-  async function copyRoomLink() {
-    if (!state.room?.code) {
-      return;
-    }
-
-    await copyText(roomShareUrl(state.room.code), m.room_link_copied());
-  }
 
   function handleRoomCodeChange(nextRoomCode: string) {
     const normalizedRoomCode = nextRoomCode.trim().toUpperCase();
@@ -294,19 +258,22 @@ export function ProtectedHome() {
         {state.isSpectating ? <SpectatorNotice onStopSpectating={stopSpectating} /> : null}
         {visibleRoundResults ? (
           <div key="round-results" className="flex min-h-0 flex-1 overflow-auto">
-            <GameResultsView
-              room={visibleRoundResults.room}
-              game={visibleRoundResults.game}
-              players={roundResultPlayers}
-              playerId={state.playerId}
-              dealChoice={dealChoice}
-              onStartNextRound={startNextRound}
-              onBackToLobby={dismissCompletedGame}
-              onChooseDealing={chooseDealing}
-              onSendEmote={sendEmote}
-              social={state.social}
-              onSendFriendRequest={sendFriendRequest}
-            />
+            <Suspense fallback={<GameRouteLoadingScreen />}>
+              <GameResultsView
+                room={visibleRoundResults.room}
+                game={visibleRoundResults.game}
+                players={roundResultPlayers}
+                playerId={state.playerId}
+                dealChoice={dealChoice}
+                onStartNextRound={startNextRound}
+                onBackToLobby={dismissCompletedGame}
+                rematchAction={rematchAction}
+                onChooseDealing={chooseDealing}
+                onSendEmote={sendEmote}
+                social={state.social}
+                onSendFriendRequest={currentPlayer?.isGuest ? undefined : sendFriendRequest}
+              />
+            </Suspense>
           </div>
         ) : isLobbyPhase && !collection ? (
           <div key="lobby" className="flex min-h-0 flex-1 overflow-auto">
@@ -327,41 +294,40 @@ export function ProtectedHome() {
               onRoomCodeChange={handleRoomCodeChange}
               onCreateRoom={createRoom}
               onJoinRoom={joinRoom}
-              gameMode={
-                state.room?.pendingDealChoice ? (state.room.gameMode ?? gameMode) : gameMode
-              }
+              gameMode={selectedMode}
+              rematchAction={rematchAction}
               onGameModeChange={setGameMode}
-              onStartGame={() => startGame(gameMode)}
+              onStartGame={() => startGame(selectedMode)}
               onChooseDealing={chooseDealing}
               onLeaveRoom={handleLeaveRoom}
               onSendEmote={sendEmote}
-              onCopyRoomCode={copyRoomCode}
-              onCopyRoomLink={copyRoomLink}
               social={state.social}
               currentPlayerId={state.playerId}
-              onSendFriendRequest={sendFriendRequest}
+              onSendFriendRequest={currentPlayer?.isGuest ? undefined : sendFriendRequest}
             />
           </div>
         ) : (
           <div key="game" className="flex min-h-0 flex-1 flex-col">
-            <GameBoardView
-              game={boardGame}
-              roomCode={boardRoom?.code ?? null}
-              playerId={state.playerId}
-              players={boardRoom?.players ?? []}
-              spectatorCount={boardRoom?.spectatorCount ?? 0}
-              viewerMode={boardIsSpectating ? "spectator" : "player"}
-              turnState={turnState}
-              onDiscardCard={handleDiscardCard}
-              onDrawFromDeck={drawFromDeck}
-              onDrawFromDiscard={drawFromDiscard}
-              onUpdateTurnDrafts={updateTurnDrafts}
-              onCollectionSettled={settleCollection}
-              onPlayTableAndDiscard={playTableAndDiscard}
-              onSendEmote={sendEmote}
-              social={state.social}
-              onSendFriendRequest={sendFriendRequest}
-            />
+            <Suspense fallback={<GameRouteLoadingScreen />}>
+              <GameBoardView
+                game={boardGame}
+                roomCode={boardRoom?.code ?? null}
+                playerId={state.playerId}
+                players={boardRoom?.players ?? []}
+                spectatorCount={boardRoom?.spectatorCount ?? 0}
+                viewerMode={boardIsSpectating ? "spectator" : "player"}
+                turnState={turnState}
+                onDiscardCard={handleDiscardCard}
+                onDrawFromDeck={drawFromDeck}
+                onDrawFromDiscard={drawFromDiscard}
+                onUpdateTurnDrafts={updateTurnDrafts}
+                onCollectionSettled={settleCollection}
+                onPlayTableAndDiscard={playTableAndDiscard}
+                onSendEmote={sendEmote}
+                social={state.social}
+                onSendFriendRequest={currentPlayer?.isGuest ? undefined : sendFriendRequest}
+              />
+            </Suspense>
           </div>
         )}
       </section>

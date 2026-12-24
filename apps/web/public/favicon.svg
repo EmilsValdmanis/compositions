@@ -1,8 +1,52 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -3 30 30" width="128" height="128" color="#0069a8" fill="none" stroke="#0069a8" stroke-width="1.35">
-    <path d="M4 7C5.10457 7 6 6.10457 6 5C6 3.89543 5.10457 3 4 3C2.89543 3 2 3.89543 2 5C2 6.10457 2.89543 7 4 7Z"></path>
-    <path d="M20 9C21.1046 9 22 8.10457 22 7C22 5.89543 21.1046 5 20 5C18.8954 5 18 5.89543 18 7C18 8.10457 18.8954 9 20 9Z"></path>
-    <path d="M4.96694 17C1.44331 11.5 8.98977 11 4.95922 7M6.37859 5C7.48264 5 9.99986 6 9.99986 8" stroke-linecap="round"></path>
-    <path d="M5 17C10.2172 18.4523 13.3284 18.2088 19 17" stroke-linecap="round" stroke-linejoin="round"></path>
-    <path d="M4 20C9.96256 21.4523 13.5182 21.2088 20 20" stroke-linecap="round" stroke-linejoin="round"></path>
-    <path d="M18.0289 6.04492C15.664 6.47929 10.2102 9.78535 11.0499 17.2385M18.2511 8.0892C17.0361 8.66181 15.1252 9.88778 17.5983 12.9129C18.3787 13.8676 19.2858 15.88 18.951 16.8691" stroke-linecap="round" stroke-linejoin="round"></path>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 128 128" width="128" height="128" role="img">
+  <title>Compositions</title>
+  <rect width="128" height="128" rx="26" fill="#fffcf2"/>
+  <g transform="translate(7 5) scale(.95)">
+    <g stroke="#132e80" stroke-linejoin="round" stroke-width="4">
+    <defs>
+    <pattern id="blue" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path fill="#143a9f" stroke="none" d="M0 0h3v3H0zM3 3h3v3H3z"/>
+    </pattern>
+    <pattern id="red" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path fill="#bc2535" stroke="none" d="M0 0h3v3H0zM3 3h3v3H3z"/>
+    </pattern>
+    <pattern id="gold" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path fill="#ed722c" stroke="none" d="M0 0h3v3H0zM3 3h3v3H3z"/>
+    </pattern>
+    <g id="bell">
+      <circle r="8" fill="#ffbd34"/>
+      <path fill="#fff6bb" stroke="none" d="M-5-4h5v4h-5z"/>
+    </g>
+  </defs>
+  <!-- The two curling sides sit behind the high point of the cap. -->
+  <path fill="#ff5c3a" d="M31 94Q29 57 11 64C9 35 38 27 56 50L60 90ZM67 86Q65 13 103 32Q110 36 109 50Q89 42 89 89Z"/>
+  <path fill="url(#red)" stroke="none" d="M13 57Q31 39 48 69L48 88L33 91Q30 57 13 62ZM73 74Q87 33 107 43L107 47Q86 41 87 85L73 85Z"/>
+  <path fill="#2474ef" d="M48 89Q26 26 58 10Q76 1 86 18Q57 13 71 50Q77 66 73 86Z"/>
+  <path fill="url(#blue)" stroke="none" d="M56 16Q40 35 54 53Q59 59 57 72L49 82H71Q76 67 69 50Q58 21 73 17Z"/>
+  <path fill="#8bdcff" stroke="none" d="M53 19h5v4h-5v5h-3v8h-4v-9h3v-4h4z"/>
+  <path fill="#ffcf43" d="M26 84Q53 68 92 78L94 99Q62 89 28 105Z"/>
+  <path fill="url(#gold)" stroke="none" d="M29 95Q58 80 91 89L92 96Q57 86 30 102Z"/>
+  <path fill="#143286" stroke="none" d="M40 83l6 5-5 8-6-5zM60 78l6 7-6 7-6-7zM81 79l6 7-6 6-6-7z"/>
+  <use xlink:href="#bell" x="11" y="65"/>
+  <use xlink:href="#bell" x="86" y="17"/>
+  <use xlink:href="#bell" x="109" y="51"/>
+  <path fill="#f69720" stroke="none" d="M21 13h4v6h6v4h-6v6h-4v-6h-6v-4h6zM104 79h4v5h5v4h-5v5h-4v-5h-5v-4h5z"/>
+  </g>
+  </g>
+  <clipPath id="edge"><rect width="128" height="128" rx="26"/></clipPath>
+  <g clip-path="url(#edge)">
+    <g transform="translate(0 98) scale(2.667 2.15)" fill="#124dc7" shape-rendering="crispEdges">
+      <defs>
+    <pattern id="spray" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v1H0zM2 2h1v1H2z"/>
+    </pattern>
+    <pattern id="foam" width="2" height="2" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v1H0zM1 1h1v1H1z"/>
+    </pattern>
+  </defs>
+  <path d="M0 6h4V5h6V4h5v1h4v1h5v1h5V6h5V5h5V4h5v1h4V14H0Z" fill="url(#spray)"/>
+  <path d="M0 10h5V9h5V8h6v1h4v1h5v1h5v-1h5V9h4V8h6v1h3v5H0Z" fill="url(#foam)"/>
+  <path d="M1 5h4V4h5v1H6v1H1zM10 3h6v1h-6zM17 4h3v1h-3zM27 6h4v1h-4zM34 4h5v1h-5zM39 3h6v1h-6zM45 4h3v1h-3zM0 14v-1h6v-1h4v-1h6v1h5v1h4v1zm31 0v-1h4v-1h4v-1h6v1h3v2z"/>
+    </g>
+  </g>
 </svg>

@@ -1,4 +1,10 @@
-import { cardsEqual, FACE_DOWN_CARD, type DisplayCard } from "#/components/game/card";
+import { findNewHandEntry } from "./game-board-view-state";
+import {
+  buildHandEntries,
+  cardsEqual,
+  FACE_DOWN_CARD,
+  type DisplayCard,
+} from "#/components/game/card";
 import { type CardSnapshot, type GameSnapshot } from "@compositions/protocol";
 
 export type CardTransfer = {
@@ -57,6 +63,47 @@ export function inferCompletedCompositionCollection(
     discardCard,
     previousTopDiscard: previous.discardPile[0] ?? null,
   };
+}
+
+export type TapAction = { source: "deck" | "discard" } | { source: "player"; card: CardSnapshot };
+
+export function inferTappedTransfer(
+  previous: GameSnapshot,
+  current: GameSnapshot,
+  action: TapAction,
+): (CardTransfer & { handKey?: string }) | null {
+  const actorPlayerId = previous.turn.playerId;
+  if (!actorPlayerId || previous.round !== current.round) return null;
+  if (action.source === "player") {
+    const top = current.discardPile[0];
+    // Completed groups have their own collection sequence.
+    if (
+      sameTurn(previous, current) ||
+      current.discardPile.length !== previous.discardPile.length + 1 ||
+      !top ||
+      !cardsEqual(top, action.card)
+    )
+      return null;
+    return { source: action.source, target: "discard", actorPlayerId, card: top, faceDown: false };
+  }
+  if (
+    !sameTurn(previous, current) ||
+    previous.turn.hasDrawn ||
+    !current.turn.hasDrawn ||
+    current.hand.length !== previous.hand.length + 1
+  )
+    return null;
+  const entry = findNewHandEntry(buildHandEntries(previous.hand), buildHandEntries(current.hand));
+  return entry
+    ? {
+        source: action.source,
+        target: "player",
+        actorPlayerId,
+        card: entry.card,
+        faceDown: false,
+        handKey: entry.key,
+      }
+    : null;
 }
 
 export function inferCardTransfer(

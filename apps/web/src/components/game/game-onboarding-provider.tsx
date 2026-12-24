@@ -1,12 +1,6 @@
-import {
-  createContext,
-  lazy,
-  startTransition,
-  Suspense,
-  useContext,
-  useState,
-  type ReactNode,
-} from "react";
+import { GameOnboardingContext } from "#/components/game-contexts";
+import { Coast } from "#/components/coast";
+import { lazy, startTransition, Suspense, useContext, useState, type ReactNode } from "react";
 import { AnimatePresence } from "motion/react";
 import { toast } from "#/components/ui/toast";
 import { Spinner } from "#/components/ui/spinner";
@@ -14,12 +8,6 @@ import { authClient } from "#/lib/auth-client";
 import { m } from "#/paraglide/messages.js";
 
 const TutorialGame = lazy(() => import("./game-onboarding"));
-
-type GameOnboardingContextValue = {
-  startTutorial: () => void;
-};
-
-const GameOnboardingContext = createContext<GameOnboardingContextValue | null>(null);
 
 export function useGameOnboarding() {
   const context = useContext(GameOnboardingContext);
@@ -33,7 +21,9 @@ export function GameOnboardingProvider({
   children,
   completedVersion,
   requiredVersion,
+  isGuest = false,
 }: {
+  isGuest?: boolean;
   children: ReactNode;
   completedVersion: number | null;
   requiredVersion: number | null;
@@ -78,13 +68,22 @@ export function GameOnboardingProvider({
       </div>
       <Suspense
         fallback={
-          <div className="fixed inset-0 z-40 grid place-items-center bg-background">
-            <Spinner aria-label={m.onboarding_practice_game()} />
+          <div className="fixed inset-0 z-40 isolate grid place-items-center">
+            <Coast />
+            <span className="grid size-16 place-items-center rounded-full bg-card text-brand shadow-tide">
+              <Spinner aria-label={m.onboarding_practice_game()} />
+            </span>
           </div>
         }
       >
         <AnimatePresence>
-          {open ? <TutorialGame isCompleting={isCompleting} onComplete={completeTutorial} /> : null}
+          {open ? (
+            <TutorialGame
+              isCompleting={isCompleting}
+              onComplete={completeTutorial}
+              allowSkip={isGuest && mustComplete}
+            />
+          ) : null}
         </AnimatePresence>
       </Suspense>
     </GameOnboardingContext.Provider>

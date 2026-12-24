@@ -1,6 +1,6 @@
-import type { CollisionDetection } from "@dnd-kit/core";
-import { describe, expect, it } from "bun:test";
-import { boardCollisions } from "./board-dnd";
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from "bun:test";
+import { boardTarget, keyboardTarget } from "./board-dnd";
 import { draftTarget, placeDraftCard } from "./board-drop";
 import {
   DISCARD_DROP_ID,
@@ -10,22 +10,27 @@ import {
   tableCompositionJokerDropId,
 } from "./board-drop-targets";
 
-function collision(ids: string[], pointer: number | null, handKeys: string[] = []) {
-  const box = (left: number) => ({
-    left,
-    top: 0,
-    right: left + 10,
-    bottom: 10,
-    width: 10,
-    height: 10,
-  });
-  const result = boardCollisions(new Set(handKeys))({
-    collisionRect: box(3),
-    pointerCoordinates: pointer === null ? null : { x: pointer, y: 5 },
-    droppableContainers: ids.map((id) => ({ id })),
-    droppableRects: new Map(ids.map((id) => [id, box(handKeys.includes(id) ? 8 : 0)])),
-  } as Parameters<CollisionDetection>[0]);
-  return result[0]?.id;
+function zone(parent: HTMLElement, id: string, left = 0, width = 10) {
+  const element = document.createElement("div");
+  element.dataset.dropId = id;
+  element.getBoundingClientRect = () => new DOMRect(left, 0, width, 10);
+  parent.append(element);
+  return element;
+}
+
+function collision(ids: string[], pointer: number, handKeys: string[] = []) {
+  const board = document.createElement("div");
+  const table = ids.includes(NEW_COMPOSITION_DROP_ID)
+    ? zone(board, NEW_COMPOSITION_DROP_ID)
+    : board;
+  const hand = ids.includes(HAND_DROP_ID) ? zone(board, HAND_DROP_ID) : board;
+  for (const id of ids) {
+    if (id === HAND_DROP_ID || id === NEW_COMPOSITION_DROP_ID) continue;
+    if (id === DISCARD_DROP_ID) zone(board, id);
+    else if (handKeys.includes(id)) zone(hand, id, 8);
+    else zone(table, id);
+  }
+  return boardTarget(board, pointer, 5);
 }
 
 describe("board input", () => {
@@ -43,10 +48,38 @@ describe("board input", () => {
     const hiddenEdge = tableCompositionEdgeDropId(0, "end");
     expect(collision([...targets, hiddenEdge], 5, ["card"])).toBe("card");
     expect(collision([DISCARD_DROP_ID, hiddenEdge], 5)).toBe(DISCARD_DROP_ID);
-    expect(collision([hiddenEdge], 5)).toBeUndefined();
+    expect(collision([hiddenEdge], 5)).toBeNull();
     expect(collision(["card", NEW_COMPOSITION_DROP_ID], 9, ["card"])).toBe(NEW_COMPOSITION_DROP_ID);
-    expect(collision(targets, -10, ["card"])).toBeUndefined();
-    expect(collision(["card"], null, ["card"])).toBe("card");
+    expect(collision(targets, -10, ["card"])).toBeNull();
+  });
+
+  it("measures only the zone under the pointer and keeps ties in document order", () => {
+    const board = document.createElement("div");
+    const table = zone(board, NEW_COMPOSITION_DROP_ID, 0, 40);
+    const hidden = zone(table, tableCompositionEdgeDropId(0, "start"));
+    const measureEdge = vi.spyOn(hidden, "getBoundingClientRect");
+    const hand = zone(board, HAND_DROP_ID, 0, 20);
+    const first = zone(hand, "first", 0, 14);
+    const measureCard = vi.spyOn(first, "getBoundingClientRect");
+    zone(hand, "second", 6, 14);
+    expect(boardTarget(board, 10, 5)).toBe("first");
+    expect(boardTarget(board, 11, 5)).toBe("second");
+    expect(measureEdge).not.toHaveBeenCalled();
+    expect(measureCard).toHaveBeenCalledTimes(2);
+    expect(boardTarget(board, 35, 5)).toBe(NEW_COMPOSITION_DROP_ID);
+    expect(measureCard).toHaveBeenCalledTimes(2);
+    expect(measureEdge).toHaveBeenCalledOnce();
+  });
+
+  it("uses hand order across wrapped rows even when a clipped edge is closer", () => {
+    const first = { id: "a", rect: { left: 100, right: 140, top: 50, bottom: 110 }, inHand: true };
+    const next = { id: "b", rect: { left: 10, right: 50, top: 110, bottom: 170 }, inHand: true };
+    const edge = {
+      id: "edge",
+      rect: { left: 110, right: 150, top: 50, bottom: 110 },
+      inHand: false,
+    };
+    expect(keyboardTarget([first, edge, next], first, "ArrowRight")).toBe(next);
   });
 
   it("can retarget the only card on a row from a reclaim to an edge", () => {

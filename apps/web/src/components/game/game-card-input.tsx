@@ -1,6 +1,7 @@
-import { useDraggable } from "@dnd-kit/core";
-import { useSortable } from "@dnd-kit/sortable";
-import type { ComponentProps, CSSProperties } from "react";
+import { use, type ComponentProps } from "react";
+import { m } from "#/paraglide/messages.js";
+import { BoardSelection } from "./use-board-selection";
+import { BoardDrag, BoardDragHelp } from "./board-dnd";
 import { cn } from "#/lib/utils";
 import { gameCardProps, type GameCardProps } from "./game-card";
 
@@ -13,59 +14,70 @@ export function SortableCard({
   decoration,
   invalid,
 }: GameCardProps & { id: string }) {
-  const drag = useSortable({ id, data: { card } });
+  const selection = use(BoardSelection);
+  const required = size === "hand" && selection?.requiredKey === id;
   const face = gameCardProps({ card, size, className, faceDown, decoration, invalid });
-  return <CardButton {...face} drag={drag} transition={drag.transition} />;
+  return (
+    <CardButton
+      {...face}
+      dragId={id}
+      data-drop-id={id}
+      data-required={required || undefined}
+      aria-description={required ? m.error_use_drawn_discard() : undefined}
+      onClick={() => selection?.toggle(id)}
+      aria-pressed={
+        size === "hand" && selection?.canSelect ? selection.keys.includes(id) : undefined
+      }
+    />
+  );
 }
 
 export function DrawCard({
+  buttonId,
   source,
   disabled,
   card,
   faceDown,
-}: Pick<GameCardProps, "card" | "faceDown"> & { source: "deck" | "discard"; disabled: boolean }) {
-  const drag = useDraggable({
-    id: source === "deck" ? "draw-pile" : "discard-draw",
-    disabled,
-    data: { drawSource: source },
-  });
-  return <CardButton {...gameCardProps({ card, faceDown })} drag={drag} disabled={disabled} />;
+}: Pick<GameCardProps, "card" | "faceDown"> & {
+  buttonId?: string;
+  source: "deck" | "discard";
+  disabled: boolean;
+}) {
+  const selection = use(BoardSelection);
+
+  return (
+    <CardButton
+      {...gameCardProps({ card, faceDown, size: "pile" })}
+      dragId={source === "deck" ? "draw-pile" : "discard-draw"}
+      data-draw-source={source}
+      id={buttonId}
+      aria-labelledby={buttonId && !disabled ? `${buttonId}-action ${buttonId}` : undefined}
+      disabled={disabled}
+      onClick={() => selection?.draw(source)}
+    />
+  );
 }
 
 function CardButton({
-  drag: { setNodeRef, attributes, listeners, transform, isDragging },
-  transition,
+  dragId,
   className,
   disabled,
   ...props
-}: ComponentProps<"button"> & {
-  drag: Pick<
-    ReturnType<typeof useDraggable>,
-    "setNodeRef" | "attributes" | "listeners" | "transform" | "isDragging"
-  >;
-  transition?: string;
-}) {
+}: ComponentProps<"button"> & { dragId: string }) {
+  const drag = use(BoardDrag);
   return (
     <button
       {...props}
-      {...attributes}
-      {...listeners}
-      ref={setNodeRef}
       type="button"
       disabled={disabled}
-      style={
-        {
-          "--drag-transform": transform
-            ? `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scaleX}, ${transform.scaleY})`
-            : undefined,
-          "--drag-transition": transition,
-        } as CSSProperties
-      }
+      data-drag-id={dragId}
+      aria-describedby={use(BoardDragHelp)}
+      onContextMenu={(event) => {
+        if (!disabled) event.preventDefault();
+      }}
       className={cn(
         className,
-        transform && "transform-(--drag-transform)",
-        transition && "drag-transition",
-        isDragging && "z-20 opacity-0",
+        drag?.id === dragId && "opacity-0",
         disabled
           ? "cursor-default"
           : "cursor-grab touch-pan-x active:scale-98 active:cursor-grabbing xl:touch-none",

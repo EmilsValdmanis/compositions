@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { HeaderTarget } from "#/components/header-tools";
 import { Outlet, getRouteApi } from "@tanstack/react-router";
 import { GameWebSocketProvider } from "#/components/game-websocket-provider";
 import { AutoConnectWebSocket } from "#/components/routes/auto-connect-websocket";
@@ -18,6 +20,7 @@ export function ProtectedLayout({ children = <Outlet /> }: { children?: React.Re
   return (
     <GameWebSocketProvider key={playerID}>
       <GameOnboardingProvider
+        isGuest={session?.user.isGuest}
         completedVersion={session?.user.onboardingVersion ?? null}
         requiredVersion={session?.user.requiredOnboardingVersion ?? null}
       >
@@ -30,6 +33,7 @@ export function ProtectedLayout({ children = <Outlet /> }: { children?: React.Re
 
 function AppShell({ children }: { children: React.ReactNode }) {
   const { session, sidebarOpen } = rootRouteApi.useRouteContext();
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
 
   return (
     <SidebarProvider
@@ -38,10 +42,10 @@ function AppShell({ children }: { children: React.ReactNode }) {
       style={{ "--sidebar-width": "18rem" } as React.CSSProperties}
     >
       <AppSidebar />
-      <SidebarInset className="min-h-0 overflow-hidden">
-        <AppHeader />
-        <div className="flex min-h-0 w-full flex-1 flex-col gap-2 overflow-y-auto p-2 md:gap-4 [@media(max-height:600px)]:gap-2">
-          {children}
+      <SidebarInset className="min-h-0 overflow-clip">
+        <AppHeader toolsRef={setTools} />
+        <div className="app-content">
+          <HeaderTarget value={tools}>{children}</HeaderTarget>
         </div>
       </SidebarInset>
       {session ? <GlobalConnectionRecoveryDialog /> : null}
@@ -49,15 +53,16 @@ function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function AppHeader() {
+function AppHeader({ toolsRef }: { toolsRef: (node: HTMLDivElement | null) => void }) {
   const { session } = rootRouteApi.useRouteContext();
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2 md:h-16 md:border-none">
+    <header className="app-header">
       <SidebarTrigger />
-      <div className="ml-auto flex shrink-0 items-center gap-1">
+      <div ref={toolsRef} className="top-tools" />
+      <div className="app-tools">
         <GameControlsMenu />
-        {session ? <NotificationsDropdown /> : null}
+        {session && !session.user.isGuest ? <NotificationsDropdown /> : null}
         <ThemeSwitcher />
       </div>
     </header>

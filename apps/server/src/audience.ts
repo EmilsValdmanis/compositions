@@ -7,6 +7,7 @@ import type { Rooms } from "./rooms";
 export interface Peer {
   userId: string;
   name: string;
+  isGuest?: boolean;
   imageUrl: string;
   send: (text: string) => void;
 }

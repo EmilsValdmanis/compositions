@@ -103,7 +103,7 @@ export function useGameSoundEvents(state: LobbyState) {
     previousStateRef.current = state;
 
     for (const sound of gameSoundsForStateChange(previousState, state)) {
-      playGameSound(sound);
+      playGameSound(sound, "room");
     }
   }, [state]);
 }

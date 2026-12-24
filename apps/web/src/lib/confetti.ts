@@ -13,8 +13,8 @@ type StreamingCelebrationConfettiOptions = {
   delayMs?: number;
 };
 
-const LIGHT_THEME_COLORS = ["#0b2638", "#0d4d7d", "#176ca5", "#278bc7", "#55b6e8"];
-const DARK_THEME_COLORS = ["#f4fbff", "#a5d8f3", "#55b6e8", "#278bc7", "#176ca5"];
+const LIGHT_THEME_COLORS = ["#0937ba", "#50bfff", "#ff5939", "#ffce4d", "#22ceae"];
+const DARK_THEME_COLORS = ["#e5e6f3", "#ffbd53", "#78ccff", "#ff93a3", "#73e5bd"];
 
 function celebrationColors() {
   return colorScheme.get().resolved === "dark" ? DARK_THEME_COLORS : LIGHT_THEME_COLORS;

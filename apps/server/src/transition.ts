@@ -34,7 +34,7 @@ export function join(room: Room, seat: Seat): Room {
   if (room.pending) throw new ClientError("game_starting");
   if (room.match) throw new ClientError("game_already_started");
   if (room.players.length >= 4) throw new ClientError("room_full");
-  return { ...room, players: [...room.players, seat] };
+  return { ...room, rematch: undefined, players: [...room.players, seat] };
 }
 
 function requestDeal(
@@ -47,6 +47,8 @@ function requestDeal(
     throw new ClientError(first ? "host_only_start" : "host_only_next_round");
   if (first && room.match) throw new ClientError("game_already_started");
   if (first && room.players.length < 2) throw new ClientError("not_enough_players");
+  if (first?.gameMode === "full" && room.players.some((p) => p.isGuest))
+    throw new ClientError("guest_quick_only");
   if (!remaining(room).every((p) => online(p.userId)))
     throw new ClientError("players_disconnected");
   if (room.pending) throw new ClientError("deal_choice_pending");
@@ -58,6 +60,7 @@ function requestDeal(
   const chooserIndex = game
     ? activeSeat(game.players, dealerIndex, -1)
     : (dealerIndex + count - 1) % count;
+  delete room.rematch;
   room.pending = {
     dealerIndex,
     chooserIndex,
@@ -155,6 +158,21 @@ export function transition(
         room.hostPlayerId = room.players[0].playerId;
       // The chooser and dealer positions referred to the old seat order.
       delete room.pending;
+      delete room.rematch;
+      break;
+    }
+    case "set_rematch": {
+      const offer = room.rematch;
+      if (!offer || cmd.data.gameId !== offer.gameId) throw new ClientError("rematch_expired");
+      // A retry is idempotent and can never toggle another player's vote.
+      const ready = new Set(offer.readyPlayerIds);
+      if (cmd.data.ready) ready.add(playerId);
+      else ready.delete(playerId);
+      if (room.players.every((p) => ready.has(p.playerId))) {
+        // The host has consented too. Use the normal cut and deal flow,
+        // with the next clockwise player as dealer.
+        requestDeal(room, room.hostPlayerId, online, offer);
+      } else room.rematch = { ...offer, readyPlayerIds: [...ready] };
       break;
     }
     case "start_game":

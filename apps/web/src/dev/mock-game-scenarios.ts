@@ -1,7 +1,7 @@
 import { type GameSnapshot, type PlayerSnapshot, type RoomSnapshot } from "@compositions/protocol";
 import { m } from "#/paraglide/messages.js";
 
-export type MockScenario = {
+type MockScenario = {
   id: string;
   label: string;
   description: string;
@@ -52,7 +52,7 @@ export const mockScenarios: MockScenario[] = [
       },
     ],
     room: {
-      code: "DEV01",
+      code: "DEV001",
       phase: "in_progress",
       hostPlayerId: "player-avery",
       players: [
@@ -376,7 +376,7 @@ export const mockScenarios: MockScenario[] = [
       },
     ],
     room: {
-      code: "DEV02",
+      code: "DEV002",
       phase: "in_progress",
       hostPlayerId: "player-avery",
       players: [

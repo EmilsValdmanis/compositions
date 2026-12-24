@@ -13,7 +13,7 @@ function H1({ className, ...props }: HeadingProps<"h1">) {
   return (
     <h1
       className={cn(
-        "font-heading text-3xl/9 font-semibold tracking-tight text-balance md:text-4xl/10",
+        "font-heading text-3xl/9 font-extrabold tracking-tight text-balance md:text-4xl/10",
         className,
       )}
       {...props}
@@ -25,7 +25,7 @@ function H2({ className, ...props }: HeadingProps<"h2">) {
   return (
     <h2
       className={cn(
-        "font-heading text-xl/7 font-semibold tracking-tight text-balance md:text-2xl/8",
+        "font-heading text-xl/7 font-extrabold tracking-tight text-balance md:text-2xl/8",
         className,
       )}
       {...props}
@@ -37,7 +37,7 @@ function H3({ className, ...props }: HeadingProps<"h3">) {
   return (
     <h3
       className={cn(
-        "font-heading text-lg/6 font-semibold tracking-tight text-balance md:text-xl/7",
+        "font-heading text-lg/6 font-extrabold tracking-tight text-balance md:text-xl/7",
         className,
       )}
       {...props}
@@ -49,7 +49,7 @@ function H4({ className, ...props }: HeadingProps<"h4">) {
   return (
     <h4
       className={cn(
-        "font-heading text-base/6 font-semibold tracking-tight text-balance md:text-lg/6",
+        "font-heading text-base/6 font-extrabold tracking-tight text-balance md:text-lg/6",
         className,
       )}
       {...props}
@@ -75,12 +75,12 @@ function H6({ className, ...props }: HeadingProps<"h6">) {
   );
 }
 
-const paragraphVariants = cva("font-normal tracking-normal", {
+const paragraphVariants = cva("font-medium tracking-normal", {
   variants: {
     size: {
       xs: "text-2xs/4 md:text-xs/5",
       sm: "text-xs/5 md:text-sm/5",
-      default: "text-xs/5 md:text-sm/6",
+      default: "text-sm/6",
       lg: "text-sm/6 md:text-base/7",
     },
   },
@@ -99,7 +99,7 @@ function Caption({ className, ...props }: ComponentProps<"p">) {
   return (
     <p
       className={cn(
-        "text-2xs/4 font-normal tracking-normal text-muted-foreground md:text-xs/5",
+        "text-2xs/4 font-medium tracking-normal text-muted-foreground md:text-xs/5",
         className,
       )}
       {...props}

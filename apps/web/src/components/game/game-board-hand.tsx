@@ -1,19 +1,16 @@
+import type { CSSProperties } from "react";
 import { type HandEntry } from "#/components/game/card";
-import { SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
 import { GameBoardDraftDropZone } from "#/components/game/game-board-draft-drop-zone";
 import { HAND_DROP_ID } from "#/components/game/board-drop-targets";
 import { SortableCard } from "#/components/game/game-card-input";
-import { Card } from "#/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "#/components/ui/empty";
 import { Spinner } from "#/components/ui/spinner";
 import { m } from "#/paraglide/messages.js";
 
 type GameBoardHandProps = {
   hasGame: boolean;
-  isSpectating: boolean;
   hasDraftedCompositions: boolean;
   availableHandEntries: HandEntry[];
-  sortableIds: string[];
   revealedHandKey?: string;
 };
 
@@ -40,50 +37,64 @@ function HandState({
 
 export function GameBoardHand({
   hasGame,
-  isSpectating,
   hasDraftedCompositions,
   availableHandEntries,
-  sortableIds,
   revealedHandKey,
 }: GameBoardHandProps) {
+  const count = availableHandEntries.length;
+  const compactCount = count > 7 ? Math.ceil(count / 2) : count;
   return (
-    <Card data-onboarding-target="hand" size="sm" className="min-h-0 shrink-0">
-      {isSpectating ? (
-        <HandState>{m.spectator_hand_hidden()}</HandState>
-      ) : hasGame ? (
-        <SortableContext
-          id={HAND_DROP_ID}
-          items={sortableIds}
-          strategy={horizontalListSortingStrategy}
-        >
-          <GameBoardDraftDropZone
-            id={HAND_DROP_ID}
-            className="min-h-0 rounded-3xl border border-transparent"
-          >
-            {availableHandEntries.length ? (
-              <div className="min-h-0 scroll-fade-x touch-pan-x overflow-x-auto overflow-y-hidden overscroll-x-contain px-(--card-spacing) pb-2">
-                <div data-onboarding-target="hand-cards" className="mx-auto flex w-max gap-2">
-                  {availableHandEntries.map((entry) => (
-                    <SortableCard
+    <div data-onboarding-target="hand" className="hand-zone">
+      {hasGame ? (
+        <GameBoardDraftDropZone id={HAND_DROP_ID} className="hand-drop">
+          {availableHandEntries.length ? (
+            <div
+              data-board-scroll=""
+              className="hand-scroll no-scrollbar touch-pan-x overflow-x-auto overflow-y-hidden overscroll-none"
+            >
+              <div
+                data-onboarding-target="hand-cards"
+                className="hand-fan mx-auto w-max"
+                style={{ "--count": count, "--compact-count": compactCount } as CSSProperties}
+              >
+                {availableHandEntries.map((entry, index) => {
+                  const lastRow = index >= compactCount;
+                  const rowCount = lastRow ? count - compactCount : compactCount;
+                  const offset = index - (count - 1) / 2;
+                  const compactOffset = (index % compactCount) - (rowCount - 1) / 2;
+                  return (
+                    <div
                       key={entry.key}
-                      card={entry.card}
-                      size="hand"
-                      id={entry.key}
-                      className={entry.key === revealedHandKey ? "invisible" : undefined}
-                    />
-                  ))}
-                </div>
+                      className="hand-cell"
+                      data-hand-key={entry.key}
+                      style={
+                        {
+                          "--offset": offset,
+                          "--compact-offset": compactOffset,
+                          "--row-shift": lastRow && rowCount < compactCount ? 0.5 : 0,
+                        } as CSSProperties
+                      }
+                    >
+                      <SortableCard
+                        card={entry.card}
+                        size="hand"
+                        id={entry.key}
+                        className={entry.key === revealedHandKey ? "invisible" : undefined}
+                      />
+                    </div>
+                  );
+                })}
               </div>
-            ) : (
-              <HandState>
-                {hasDraftedCompositions ? m.all_cards_staged() : m.no_cards_in_hand()}
-              </HandState>
-            )}
-          </GameBoardDraftDropZone>
-        </SortableContext>
+            </div>
+          ) : (
+            <HandState>
+              {hasDraftedCompositions ? m.all_cards_staged() : m.no_cards_in_hand()}
+            </HandState>
+          )}
+        </GameBoardDraftDropZone>
       ) : (
         <HandState loading>{m.waiting_game_snapshot()}</HandState>
       )}
-    </Card>
+    </div>
   );
 }

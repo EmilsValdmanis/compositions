@@ -1,15 +1,13 @@
-import {
-  Alert02Icon,
-  Bug01Icon,
-  CheckmarkCircle02Icon,
-  CodeIcon,
-  Copy01Icon,
-  EyeIcon,
-  GameController03Icon,
-  Layers01Icon,
-  RefreshIcon,
-  UserIcon,
-} from "@hugeicons/core-free-icons";
+import Alert02Icon from "@hugeicons/core-free-icons/Alert02Icon";
+import Bug01Icon from "@hugeicons/core-free-icons/Bug01Icon";
+import CheckmarkCircle02Icon from "@hugeicons/core-free-icons/CheckmarkCircle02Icon";
+import CodeIcon from "@hugeicons/core-free-icons/CodeIcon";
+import Copy01Icon from "@hugeicons/core-free-icons/Copy01Icon";
+import EyeIcon from "@hugeicons/core-free-icons/EyeIcon";
+import GameController03Icon from "@hugeicons/core-free-icons/GameController03Icon";
+import Layers01Icon from "@hugeicons/core-free-icons/Layers01Icon";
+import RefreshIcon from "@hugeicons/core-free-icons/RefreshIcon";
+import UserIcon from "@hugeicons/core-free-icons/UserIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -63,7 +61,7 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table";
-import { Caption, H3, P } from "#/components/typography";
+import { Caption, H2, H3, P } from "#/components/typography";
 import {
   persistedGameStateSchema,
   type AdminBugReportDetail,
@@ -140,7 +138,7 @@ function DetailItem({ label, value }: { label: string; value: React.ReactNode })
 
 function ReportMetadata({ report }: { report: AdminBugReportDetail }) {
   return (
-    <ItemGroup className="grid sm:grid-cols-2">
+    <ItemGroup data-report-info="" className="grid grid-cols-2">
       <DetailItem label={m.admin_report_id()} value={report.id} />
       <DetailItem label={m.admin_room()} value={report.roomCode} />
       <DetailItem label={m.admin_reporter_player()} value={report.reporterPlayerId} />
@@ -201,7 +199,7 @@ function CardCollection({
       </CardHeader>
       <CardContent className="min-w-0">
         {cards.length > 0 ? (
-          <div className="flex w-full max-w-full min-w-0 gap-2 overflow-x-auto overscroll-x-contain pb-1">
+          <div className="flex w-full max-w-full min-w-0 gap-2 overflow-x-auto overscroll-x-contain rounded-2xl bg-muted p-3">
             {withOccurrenceKeys(cards, cardIdentity).map(({ item: card, key }) => (
               <GameCard key={key} card={card} size="compact" />
             ))}
@@ -371,7 +369,7 @@ function GameStateViewer({ report }: { report: AdminBugReportDetail }) {
 
   return (
     <Tabs defaultValue="visual" className="min-h-0 max-w-full min-w-0">
-      <TabsList>
+      <TabsList className="max-w-full">
         <TabsTrigger value="visual">
           <HugeiconsIcon icon={EyeIcon} data-icon="inline-start" />
           {m.admin_visual_state()}
@@ -452,9 +450,12 @@ function ReportDetailSheet({
 
   return (
     <Sheet open={reportId !== null} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full! max-w-[58rem]! min-w-0 overflow-hidden">
+      <SheetContent
+        data-report-detail=""
+        className="w-full! max-w-[58rem]! min-w-0 overflow-hidden"
+      >
         <SheetHeader className="shrink-0">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:pr-10">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex min-w-0 flex-col gap-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={data?.requestedAbort ? "destructive" : "secondary"}>
@@ -510,7 +511,7 @@ function ReportDetailSheet({
             <div className="flex w-full max-w-full min-w-0 flex-col gap-6 overflow-x-hidden p-4 sm:p-6">
               <section className="flex min-w-0 flex-col gap-3">
                 <Caption className="tracking-widest uppercase">{m.admin_report()}</Caption>
-                <P size="lg" className="text-pretty">
+                <P size="lg" className="rounded-2xl bg-secondary p-4 text-pretty wrap-anywhere">
                   {data.description}
                 </P>
               </section>
@@ -545,7 +546,7 @@ function ReportsTable({
   return (
     <Table
       aria-label={m.admin_bug_reports()}
-      className="min-w-4xl"
+      data-reports=""
       aria-busy={isFetching}
       containerClassName="max-w-full overscroll-x-contain"
     >
@@ -561,14 +562,16 @@ function ReportsTable({
       <TableBody>
         {reports.reports.map((report) => (
           <TableRow key={report.id} className="cursor-pointer" onClick={() => onSelect(report.id)}>
-            <TableCell>{formatCreatedAt(report.createdAt)}</TableCell>
             <TableCell>
-              <Badge variant="outline" render={<button type="button" aria-haspopup="dialog" />}>
+              <time dateTime={report.createdAt}>{formatCreatedAt(report.createdAt)}</time>
+            </TableCell>
+            <TableCell>
+              <Button type="button" variant="secondary" size="sm" aria-haspopup="dialog">
                 {report.roomCode}
-              </Badge>
+              </Button>
             </TableCell>
             <TableCell className="max-w-md">
-              <span className="block truncate">{report.description}</span>
+              <span className="line-clamp-2 text-wrap wrap-anywhere">{report.description}</span>
             </TableCell>
             <TableCell>
               {m.admin_round_turn_short({ round: report.round, turn: report.turn })}
@@ -596,11 +599,16 @@ export function AdminBugReportsPage({ initialPage }: { initialPage: AdminBugRepo
   const reports = data ?? initialPage;
 
   return (
-    <section className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-6">
+    <section className="admin-page">
       <AdminAnalyticsDashboard />
       <Card className="min-h-96 min-w-0">
         <CardHeader>
-          <CardTitle>{m.admin_incident_archive()}</CardTitle>
+          <CardTitle>
+            <H2 className="flex items-center gap-2">
+              <HugeiconsIcon icon={Bug01Icon} aria-hidden="true" />
+              {m.admin_incident_archive()}
+            </H2>
+          </CardTitle>
           <CardDescription>{m.admin_incident_archive_description()}</CardDescription>
         </CardHeader>
 

@@ -62,7 +62,7 @@ export type TableCompositionView = {
   draft?: TableDraftPlan;
 };
 
-export type OpeningTablePlayValidation = {
+type OpeningTablePlayValidation = {
   canSubmit: boolean;
   reason?: "missing-own-composition";
 };
@@ -376,7 +376,7 @@ export function tableCompositionInsertIndexForEdge(
   return edge === "start" ? 0 : composition.cards.length;
 }
 
-export type DraftValidationResult = {
+type DraftValidationResult = {
   invalidCompositionIds: Set<string>;
   invalidEntryKeys: Set<string>;
 };
