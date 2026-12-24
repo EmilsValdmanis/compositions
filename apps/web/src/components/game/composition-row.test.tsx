@@ -3,6 +3,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "bun:test";
+import { m } from "#/paraglide/messages.js";
 
 await vi.mock("motion/react", () => ({
   AnimatePresence: ({ children }: { children: ReactNode }) => children,
@@ -32,6 +33,36 @@ await vi.mock("motion/react", () => ({
 const { CompositionRow } = await import("#/components/game/composition-row");
 
 afterEach(cleanup);
+
+it("shows one player caption below a run with two adjacent additions", () => {
+  const added = { kind: "addition", playerId: "p1" };
+  const view = render(
+    <CompositionRow
+      index={0}
+      composition={{
+        type: "run",
+        cards: [6, 7, 8, 9, 10].map((rank) => ({ rank, suit: 3 })),
+        points: 40,
+        complete: false,
+      }}
+      players={[
+        {
+          playerId: "p1",
+          name: "Casey",
+          connected: true,
+          seat: 0,
+          isHost: false,
+          canReconnect: true,
+        },
+      ]}
+      activity={{ cardActivities: { 3: added, 4: added } }}
+    />,
+  );
+  expect(view.container.querySelectorAll('[data-highlight="addition"]')).toHaveLength(2);
+  const caption = view.getByText(m.activity_add()).closest(".activity-label");
+  expect(caption?.parentElement).toBe(view.container.querySelector(".composition-row"));
+  expect(caption?.querySelectorAll('[data-slot="avatar"]')).toHaveLength(1);
+});
 
 describe("CompositionRow placement motion", () => {
   it("does not layout-animate settled cards past a newly placed end card", () => {

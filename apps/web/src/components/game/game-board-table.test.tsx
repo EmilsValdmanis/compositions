@@ -7,6 +7,7 @@ import { GameBoardTable } from "#/components/game/game-board-table";
 import { type CardSnapshot, type TurnActivitySnapshot } from "@compositions/protocol";
 import type { TableCompositionView, DraftedCompositionView } from "./game-board-view-state";
 import { boardTableState } from "./game-board-table-state";
+import { m } from "#/paraglide/messages.js";
 
 // jsdom does not animate the number-flow custom element.
 await vi.mock("@number-flow/react", () => ({
@@ -214,6 +215,13 @@ describe("draftPreviewForComposition", () => {
     expect(
       view.container.querySelectorAll('[data-spectator-card-motion="joker-reclaim"]'),
     ).toHaveLength(1);
+    expect(view.container.querySelectorAll('[data-highlight="addition"]')).toHaveLength(2);
+    expect(view.container.querySelectorAll('[data-highlight="joker_reclaim"]')).toHaveLength(1);
+    for (const text of [m.activity_add(), m.activity_reclaim()]) {
+      const label = view.getByText(text);
+      expect(label.closest(".composition-row")).toBeTruthy();
+      expect(label.closest(".composition-card-track")).toBeNull();
+    }
 
     view.unmount();
     const actorView = renderPreview("player-1");

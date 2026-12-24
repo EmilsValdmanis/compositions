@@ -40,8 +40,6 @@ function CompositionEdgeDraftZone({
   entries,
   interactive,
   animate,
-  players,
-  playerId,
   invalidEntryKeys,
   complete,
   overlapFirst,
@@ -49,8 +47,6 @@ function CompositionEdgeDraftZone({
   entries: HandEntry[];
   interactive: boolean;
   animate: boolean;
-  players: PlayerSnapshot[];
-  playerId?: string;
   invalidEntryKeys: Set<string>;
   complete: boolean;
   overlapFirst: boolean;
@@ -65,16 +61,7 @@ function CompositionEdgeDraftZone({
     };
     const props: GameCardProps = {
       card: entry.card,
-      decoration: {
-        highlight: "addition",
-        label: (
-          <AddActivityLabel
-            players={players}
-            playerId={playerId}
-            offsetClassName="translate-y-0.5"
-          />
-        ),
-      },
+      decoration: { highlight: "addition" },
       invalid: invalidEntryKeys.has(entry.key),
     };
 
@@ -241,8 +228,13 @@ export function CompositionRow({
   const reclaimByJokerIndex = new Map(
     draft?.reclaims.map((reclaim) => [reclaim.jokerIndex, reclaim]),
   );
-  const cardActivities = activity?.cardActivities ?? {};
   const isNewComposition = activity?.kind === "new_composition";
+  const cardActivities = isNewComposition ? {} : (activity?.cardActivities ?? {});
+  // One player acts per turn. Keep highlights on the cards, but give each
+  // action a single caption in the layout below the entire group.
+  const changes = Object.values(cardActivities);
+  const addition = changes.find((change) => change.kind !== "joker_reclaim");
+  const jokerReclaim = changes.find((change) => change.kind === "joker_reclaim");
 
   const additionsAtStart =
     draft?.additions.find((addition) => addition.insertIndex === 0)?.entries ?? [];
@@ -296,8 +288,6 @@ export function CompositionRow({
               entries={additionsAtStart}
               interactive={stagedEntriesInteractive}
               animate={animateStagedEntries}
-              players={players}
-              playerId={stagedEntryPlayerId}
               invalidEntryKeys={invalidEntryKeys}
               complete={complete}
               overlapFirst={false}
@@ -307,29 +297,17 @@ export function CompositionRow({
           {compositionCards.map(({ card, index: cardIndex, key }) => {
             const reclaim = reclaimByJokerIndex.get(cardIndex);
             const cardActivity = cardActivities[cardIndex];
-            const submittedHighlight =
-              !isNewComposition && cardActivity
-                ? cardActivity.kind === "joker_reclaim"
-                  ? "joker_reclaim"
-                  : "addition"
+            const highlight = cardActivity
+              ? cardActivity.kind === "joker_reclaim"
+                ? "joker_reclaim"
+                : "addition"
+              : reclaim
+                ? "joker_reclaim"
                 : undefined;
-            const highlight = submittedHighlight ?? (reclaim ? "joker_reclaim" : undefined);
-            const Label = highlight === "joker_reclaim" ? ReclaimActivityLabel : AddActivityLabel;
             const previewCard = reclaim?.replacementEntry.card ?? card;
             const cardProps: GameCardProps = {
               card: previewCard,
-              decoration: highlight
-                ? {
-                    highlight,
-                    label: (
-                      <Label
-                        players={players}
-                        playerId={cardActivity?.playerId ?? stagedEntryPlayerId}
-                        offsetClassName="translate-y-0.5"
-                      />
-                    ),
-                  }
-                : undefined,
+              decoration: { highlight },
               invalid: reclaim && invalidEntryKeys.has(reclaim.replacementEntry.key),
             };
             const renderedCard =
@@ -412,8 +390,6 @@ export function CompositionRow({
               entries={additionsAtEnd}
               interactive={stagedEntriesInteractive}
               animate={animateStagedEntries}
-              players={players}
-              playerId={stagedEntryPlayerId}
               invalidEntryKeys={invalidEntryKeys}
               complete={complete}
               overlapFirst
@@ -431,6 +407,16 @@ export function CompositionRow({
           />
         ) : null}
       </div>
+
+      {addition || additionsAtStart.length > 0 || additionsAtEnd.length > 0 ? (
+        <AddActivityLabel players={players} playerId={addition?.playerId ?? stagedEntryPlayerId} />
+      ) : null}
+      {jokerReclaim || reclaimByJokerIndex.size > 0 ? (
+        <ReclaimActivityLabel
+          players={players}
+          playerId={jokerReclaim?.playerId ?? stagedEntryPlayerId}
+        />
+      ) : null}
     </div>
   );
 }

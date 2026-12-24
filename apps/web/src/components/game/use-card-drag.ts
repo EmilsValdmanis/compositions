@@ -17,6 +17,7 @@ import {
 } from "./board-drop-targets";
 
 type Actions = {
+  tapHand: (id: string) => void;
   start: (card: DragSource) => void;
   hover: (target: string | null) => void;
   finish: (target: string | null) => void;
@@ -161,27 +162,36 @@ export function useCardDrag(boardRef: RefObject<HTMLElement | null>, actions: Ac
       };
     };
 
-    // A stationary long press activates on the timer, below the SDK's movement
-    // threshold. Some touch browsers still send a click after that pickup.
-    let heldCard: HTMLButtonElement | undefined;
+    // A handled pointer gesture can still produce a compatibility click.
+    // Keyboard and assistive activation keep the native button path.
+    let suppressClickWithin: Element | undefined;
     const onClick = (event: MouseEvent) => {
       if (
         event.detail &&
-        heldCard &&
+        suppressClickWithin &&
         event.target instanceof Node &&
-        heldCard.contains(event.target)
+        suppressClickWithin.contains(event.target)
       ) {
         event.preventDefault();
         event.stopPropagation();
       }
-      heldCard = undefined;
+      suppressClickWithin = undefined;
     };
     const onPointer = (down: PointerEvent) => {
-      heldCard = undefined;
+      suppressClickWithin = undefined;
       if (cleanup || down.button !== 0 || !down.isPrimary || down.defaultPrevented) return;
-      const source = sourceOf(down.target);
+      // Resolve the painted order at contact, before a raised neighbour can
+      // take focus or a touch browser can retarget the click.
+      const fan = down.target instanceof Element && down.target.closest(".hand-fan");
+      const visible = fan
+        ? document
+            .elementsFromPoint(down.clientX, down.clientY)
+            .find((el) => el.matches("button[data-drag-id]") && fan.contains(el))
+        : undefined;
+      const source = sourceOf(visible ?? down.target);
       if (!source) return;
       const touch = down.pointerType === "touch";
+      const threshold = touch ? 8 : 4;
       let session: ReturnType<typeof start> | undefined;
       let point = down;
       const activate = () => {
@@ -215,7 +225,7 @@ export function useCardDrag(boardRef: RefObject<HTMLElement | null>, actions: Ac
         onScroll: () => session?.hover(hit(point)),
       });
       const stop = bindDrag(board, down, {
-        threshold: touch ? 8 : 4,
+        threshold,
         cancelOnEscape: true,
         onStart: () => {
           if (touch && !session) {
@@ -236,11 +246,21 @@ export function useCardDrag(boardRef: RefObject<HTMLElement | null>, actions: Ac
         onEnd: (event, cancelled) => {
           if (session) {
             const heldInPlace = touch && point === down;
-            if (heldInPlace && !cancelled) heldCard = source.card;
+            if (heldInPlace && !cancelled) suppressClickWithin = fan || source.card;
             session.finish(cancelled || heldInPlace ? null : hit(event));
           } else {
             cleanup?.();
             cleanup = undefined;
+            if (
+              fan &&
+              !cancelled &&
+              source.card.isConnected &&
+              Math.abs(event.clientX - down.clientX) < threshold &&
+              Math.abs(event.clientY - down.clientY) < threshold
+            ) {
+              suppressClickWithin = fan;
+              latest.current.tapHand(source.id);
+            }
           }
         },
       });
