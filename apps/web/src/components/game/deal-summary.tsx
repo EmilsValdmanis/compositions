@@ -28,7 +28,7 @@ export function DealSummary({
 }) {
   return (
     <HeaderTools>
-      <div className="flex w-full items-center justify-between gap-1">
+      <div className="flex w-full items-center justify-between gap-(--tool-gap)">
         <Dialog>
           <DialogTrigger render={<Button type="button" variant="raised" size="sm" />}>
             {icon}
@@ -42,7 +42,7 @@ export function DealSummary({
             {children}
           </DialogContent>
         </Dialog>
-        <PlayerEmotePicker onSendEmote={onSendEmote} />
+        <PlayerEmotePicker raised onSendEmote={onSendEmote} />
       </div>
     </HeaderTools>
   );

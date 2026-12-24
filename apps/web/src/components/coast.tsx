@@ -4,7 +4,6 @@ export function Coast() {
   return (
     <div className="coast" aria-hidden="true">
       <div className="coast-dusk" />
-      <span className="coast-sun" />
       <div className="coast-night" />
     </div>
   );

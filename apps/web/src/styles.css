@@ -213,7 +213,6 @@ html {
   --stock: #c1d9ff;
   --card-back: #124dc7;
   --card-print: #d3f4ff;
-  --daylight: 1;
   --moonlight: 0;
   --twilight-delay: 400ms;
   --night-delay: 0ms;
@@ -255,7 +254,6 @@ html {
     --stock: #a4b9ed;
     --card-back: #283893;
     --card-print: #c1deff;
-    --daylight: 0;
     --moonlight: 1;
     --twilight-delay: 0ms;
     --night-delay: 400ms;

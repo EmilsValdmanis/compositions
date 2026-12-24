@@ -164,7 +164,7 @@ export function GameBoardPlayers({
             ) : null}
             <SpectatorCount count={spectatorCount} />
           </div>
-          <div className="ml-auto flex items-center gap-1.5">
+          <div className="ml-auto flex items-center gap-(--tool-gap)">
             {canSendEmote ? <PlayerEmotePicker raised onSendEmote={onSendEmote} /> : null}
             {game ? <GameScoreboard game={game} players={players} /> : null}
           </div>

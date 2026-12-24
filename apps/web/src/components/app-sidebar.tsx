@@ -52,14 +52,10 @@ export function AppSidebar() {
   }
 
   return (
-    <Sidebar side="left" variant="floating" collapsible="icon">
+    <Sidebar side="left" variant="floating" collapsible="icon" className="absolute h-full">
       <SidebarHeader>
         <div className="sidebar-mark">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M11 1h2v2h2v1h2v2h1v1H6V6h1V4h2V3h2zM8 8h8v4h2v2h-2v3h1v3h3v2H4v-2h3v-3h1v-3H6v-2h2z" />
-            <path fill="var(--card)" d="M10 9h4v3h-4zm0 5h4v2h-4zm1 4h2v2h-2z" />
-            <path fill="var(--action)" d="M2 8h3v1h1v2H5v1H2zm20 0h-3v1h-1v2h1v1h3z" />
-          </svg>
+          <img src="/tide/joker.svg" alt="" width="40" height="40" />
           <span>{m.app_name()}</span>
         </div>
       </SidebarHeader>

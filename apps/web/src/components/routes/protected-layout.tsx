@@ -38,8 +38,14 @@ function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider
       defaultOpen={sidebarOpen}
-      className="h-full min-h-0! flex-1"
-      style={{ "--sidebar-width": "18rem" } as React.CSSProperties}
+      className="relative h-full min-h-0! flex-1"
+      style={
+        {
+          "--sidebar-width": "18rem",
+          "--sidebar-width-icon": "var(--tool-size)",
+          "--sidebar-padding": "var(--shell-inset)",
+        } as React.CSSProperties
+      }
     >
       <AppSidebar />
       <SidebarInset className="min-h-0 overflow-clip">

@@ -59,7 +59,7 @@
 }
 .board-tools {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--tool-gap);
   align-items: center;
   width: 100%;
 }
@@ -68,7 +68,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  height: 2.5rem;
+  height: var(--tool-size);
   font-size: 0.925rem;
   font-weight: 800;
   padding: 0 0.875rem;
@@ -83,7 +83,7 @@
 .round-info {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--tool-gap);
 }
 .round-info [data-slot="badge"] {
   height: 1.75rem;
@@ -101,7 +101,9 @@
   .round-info:has([data-slot="badge"]) {
     display: grid;
     gap: 0;
-    padding: 0.25rem 0.65rem;
+    height: var(--tool-size);
+    align-content: center;
+    padding-inline: 0.65rem;
     color: var(--brand);
     background-color: var(--card);
     box-shadow: var(--shadow-tide);
@@ -1181,37 +1183,10 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
 }
 
 @media (max-width: 30rem) {
-  .app-header:has(.board-tools),
-  .board-tools {
-    gap: 0.375rem;
-  }
   .round-chip {
     gap: 0.25rem;
     padding-inline: 0.65rem;
     font-size: 0.8rem;
-  }
-  .app-header:has(.board-tools) > button,
-  .app-header:has(.board-tools) .app-tools > button,
-  .board-tools > div:last-child > button {
-    width: 2.25rem;
-    height: 2.25rem;
-  }
-  .round-chip {
-    height: 2.25rem;
-  }
-}
-@media (max-width: 23rem) {
-  .app-header:has(.board-tools),
-  .board-tools,
-  .app-tools,
-  .board-tools > div:last-child {
-    gap: 0.25rem;
-  }
-  .app-header:has(.board-tools) > button,
-  .app-header:has(.board-tools) .app-tools > button,
-  .board-tools > div:last-child > button {
-    width: 2.125rem;
-    height: 2.125rem;
   }
 }
 /* A short split-screen or a tall vote banner can leave less room
