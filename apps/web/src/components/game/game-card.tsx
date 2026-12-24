@@ -34,7 +34,7 @@ function CardPrint({ card }: { card: DisplayCard }) {
   const path = suitPaths[card.suit ?? -1];
   return (
     <>
-      <span className="pearl-rank" aria-hidden="true">
+      <span className="pearl-rank" translate="no" aria-hidden="true">
         {rank ?? "?"}
       </span>
       {path && rank ? (

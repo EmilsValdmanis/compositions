@@ -160,14 +160,14 @@ function ResultPoints({
   );
   const previousScore = resultScoreState(playerState, "previous");
   const roundScore = resultScoreState(playerState, "round");
-  const showFlyingIndicator = phase === "adjusted" && score.isShowingAdjustment;
+  const showFlyingIndicator = phase === "adjusted" && score.isOverHundred;
 
   return (
     <>
       <TableCell
         className="relative text-right"
         data-score-phase={phase}
-        data-flying={score.hasAdjustment || undefined}
+        data-flying={score.isOverHundred || undefined}
       >
         <div className="flex min-h-9 items-center justify-end">
           <P
@@ -195,7 +195,7 @@ function ResultPoints({
                   aria-hidden="true"
                 >
                   <span data-flying-icon className="flying-score-plane block size-4 text-primary">
-                    <HugeiconsIcon icon={Sent02Icon} className="size-4" strokeWidth={2} />
+                    <HugeiconsIcon icon={Sent02Icon} className="size-full" strokeWidth={2} />
                   </span>
                 </span>
               ) : null}
