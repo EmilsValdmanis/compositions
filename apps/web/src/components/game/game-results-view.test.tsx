@@ -115,6 +115,34 @@ describe("GameResultsView score reveal", () => {
     vi.useRealTimers();
   });
 
+  it("opens remaining cards outside the animated, right-aligned score cell", async () => {
+    const hand = [
+      { rank: 5, suit: 3 },
+      { rank: 6, suit: 3 },
+    ];
+    const view = render(
+      <GameResultsView
+        room={room}
+        game={{ ...game, players: [game.players[0]!, { ...game.players[1]!, hand }] }}
+        players={players}
+        playerId="flying"
+        dealChoice={{ pendingDealChoice: null, dealChooserName: null, isDealChooser: false }}
+        onChooseDealing={() => {}}
+        onSendEmote={() => {}}
+      />,
+    );
+    const title = "Blair’s remaining cards";
+    const trigger = view.getByRole("button", { name: title });
+    expect(trigger.hasAttribute("title")).toBe(false);
+    await act(async () => {
+      fireEvent.click(trigger);
+    });
+    const panel = view.getByRole("dialog", { name: title });
+    expect(panel.closest("td")).toBeNull();
+    expect(panel.classList.contains("text-left")).toBe(true);
+    expect(panel.querySelectorAll("[data-game-card]")).toHaveLength(2);
+  });
+
   it("renders previous, over-100, and adjusted score states in order", async () => {
     const view = render(
       <GameResultsView

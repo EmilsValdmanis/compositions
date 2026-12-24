@@ -590,10 +590,11 @@ describe("GameBoardView hand ordering", () => {
     expect(onPlayTableAndDiscard).not.toHaveBeenCalled();
   });
 
-  it("reorders a joker while it is dragged across the hand", async () => {
-    render(
+  it("keeps all 13 cards in one fan while dragging a joker across the hand", async () => {
+    const cards = Array.from({ length: 12 }, (_, i) => ({ rank: i + 1, suit: 0 }));
+    const view = render(
       <GameBoardView
-        game={makeGame([{ rank: 4, suit: 0 }, { isJoker: true }, { rank: 6, suit: 0 }])}
+        game={makeGame([{ isJoker: true }, ...cards])}
         roomCode="JOKER-ORDER"
         playerId="player-1"
         players={players}
@@ -612,10 +613,14 @@ describe("GameBoardView hand ordering", () => {
     );
 
     await act(async () => dragStart("joker-1"));
-    await act(async () => dragOver("joker-1", "6-0-1"));
-    await act(async () => dragOver("joker-1", "6-0-1"));
+    await act(async () => dragOver("joker-1", "12-0-1"));
+    await act(async () => dragOver("joker-1", "12-0-1"));
 
-    expect(handOrder()).toEqual(["4-0-1", "6-0-1", "joker-1"]);
+    const fan = view.container.querySelector<HTMLElement>(".hand-fan")!;
+    expect(fan.style.getPropertyValue("--columns")).toBe("13");
+    expect(handOrder()).toEqual([...cards.map(({ rank }) => `${rank}-0-1`), "joker-1"]);
+    await act(async () => dragEnd("joker-1", "12-0-1"));
+    expect(handOrder().at(-1)).toBe("joker-1");
   });
 
   it("opens a sortable composition gap as a hand card first enters it", async () => {
@@ -899,9 +904,11 @@ describe("GameBoardView discard drops", () => {
     }
 
     await act(async () => dragStart("2-1-1"));
+    await act(async () => dragOver("2-1-1", "7-0-1"));
     await act(async () => dragEnd("2-1-1", "discard-pile"));
 
     await waitFor(() => expect(onPlayTableAndDiscard).toHaveBeenCalledTimes(1));
+    expect(handOrder()).toEqual(["2-1-1"]);
     await waitFor(() =>
       expect(view.container.querySelector('[aria-invalid="true"]')).not.toBeNull(),
     );
@@ -1259,6 +1266,43 @@ describe("GameBoardView tap controls", () => {
       queen,
     );
     expect(props.onDiscardCard).not.toHaveBeenCalled();
+  });
+
+  it("discards across a draft without playing the discard or losing a staged addition", async () => {
+    const run = [5, 6, 7].map((rank) => ({ rank, suit: 3 }));
+    const addition = { rank: 8, suit: 0 };
+    const discard = { rank: 12, suit: 1 };
+    const props = options(
+      makeGame([...run, addition, discard], {
+        activeCompositions: [
+          {
+            type: "run",
+            cards: [5, 6, 7].map((rank) => ({ rank, suit: 0 })),
+            points: 18,
+            complete: false,
+          },
+        ],
+      }),
+    );
+    const view = render(<GameBoardView {...props} />);
+    for (const rank of [5, 6, 7]) fireEvent.click(view.getByLabelText(`${rank} of Spades`));
+    fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+    fireEvent.click(view.getByLabelText("8 of Hearts"));
+    fireEvent.click(view.getByLabelText("Add to end of composition 1"));
+    await act(async () => dragStart("12-1-1"));
+    await act(async () => dragOver("12-1-1", "6-3-1"));
+    await act(async () => dragEnd("12-1-1", "discard-pile"));
+    expect(props.onPlayTableAndDiscard).toHaveBeenCalledExactlyOnceWith(
+      {
+        compositions: [{ cards: run }],
+        additions: [{ compositionIndex: 0, insertIndex: 3, cards: [addition] }],
+        reclaims: [],
+      },
+      0,
+      discard,
+    );
+    expect(props.onDiscardCard).not.toHaveBeenCalled();
+    expect(handOrder()).toEqual(["12-1-1"]);
   });
 
   it("lets a learner finish a partial run with taps and keeps the last card for discarding", () => {

@@ -400,7 +400,6 @@
   padding: calc(var(--hand-lift) + 0.25rem) 0.5rem calc(var(--hand-card-width) * 0.22 + 0.25rem);
 }
 .hand-fan {
-  --columns: var(--count);
   --stride: clamp(
     calc(var(--hand-card-width) * .49),
     (100cqw - var(--hand-card-width) - 2.75rem) / max(1, var(--columns) - 1),
@@ -411,7 +410,6 @@
   padding-right: calc(var(--hand-card-width) - var(--stride));
 }
 .hand-cell {
-  --position: var(--offset);
   --tilt: clamp(-10deg, var(--position) * 1.5deg, 10deg);
   --drop: min(.15, var(--position) * var(--position) * .0035);
   transform: translateY(calc(var(--drop) * var(--hand-card-width))) rotate(var(--tilt));
@@ -889,31 +887,28 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
 }
 
 @container board (width < 45rem) {
+  /* At 49% spacing a 13-card fan occupies 6.88 card widths. Keep one
+     horizontal order, with scrolling only below the readable card size. */
   .board-grid {
-    --hand-card-width: clamp(2.875rem, min(18.5cqw, 12.5cqh), 6.75rem);
+    --hand-card-width: clamp(2.75rem, min(13.5cqw, 12.5cqh), 6.75rem);
     --pile-card-width: clamp(3.125rem, min(16cqw, 12cqh), 6.5rem);
     --table-card-width: clamp(2.375rem, min(13cqw, 10.5cqh), 5.5rem);
   }
   .board-grid[data-staging] {
-    --hand-card-width: clamp(2.875rem, min(18.5cqw, 10cqh), 6.75rem);
+    --hand-card-width: clamp(2.75rem, min(13.5cqw, 10cqh), 6.75rem);
     --pile-card-width: clamp(2.625rem, min(16cqw, 10cqh), 6rem);
     --table-card-width: clamp(2rem, min(12cqw, 7.5cqh), 5.5rem);
     grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
   .board-grid[data-busy] {
-    --hand-card-width: clamp(2.875rem, min(17.5cqw, 8.75cqh), 6rem);
+    --hand-card-width: clamp(2.75rem, min(13.5cqw, 8.75cqh), 6rem);
     --table-card-width: clamp(1.9375rem, min(10cqw, 5.75cqh), 4.5rem);
     --pile-card-width: clamp(2.625rem, min(15cqw, 8.15cqh), 5.75rem);
     --surface-gap: .3rem;
   }
-  .hand-fan {
-    --columns: var(--compact-count);
-    row-gap: 0.3rem;
-  }
   .hand-cell {
-    --position: var(--compact-offset);
-    --tilt: clamp(-6deg, var(--position) * 1.8deg, 6deg);
-    translate: calc(var(--row-shift) * var(--stride)) 0;
+    --tilt: clamp(-5deg, var(--position) * 0.85deg, 5deg);
+    --drop: min(.075, var(--position) * var(--position) * .002);
   }
   .hand-scroll {
     padding-bottom: calc(var(--hand-card-width) * 0.1 + 0.25rem);
@@ -961,13 +956,6 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
   .board-grid[data-busy],
   .board-grid[data-staging] {
     --hand-card-width: min(11.25cqw, 16cqh);
-  }
-  .hand-fan {
-    --columns: var(--count);
-  }
-  .hand-cell {
-    --position: var(--offset);
-    translate: none;
   }
   .hand-scroll {
     padding-bottom: calc(var(--hand-card-width) * 0.22 + 0.25rem);
@@ -1067,7 +1055,7 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
 }
 @container board (height < 32rem) and (width < 30rem) {
   .board-grid:not([data-busy], [data-guided], [data-staging]) {
-    --hand-card-width: clamp(2.75rem, min(18.5cqw, 10.75cqh), 4rem);
+    --hand-card-width: clamp(2.75rem, min(13.5cqw, 10.75cqh), 4rem);
     --table-card-width: clamp(1.875rem, 8cqh, 2.75rem);
     --pile-card-width: clamp(2.5rem, 10cqh, 3.125rem);
   }
@@ -1085,13 +1073,6 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
     --hand-card-width: clamp(2.875rem,min(9.25cqw,18cqh),5rem);
     --pile-card-width: clamp(2.5rem, 15cqh, 4.5rem);
     --table-card-width: clamp(2.25rem, 14cqh, 4rem);
-  }
-  .hand-fan {
-    --columns: var(--count);
-  }
-  .hand-cell {
-    --position: var(--offset);
-    translate: none;
   }
   .hand-scroll {
     padding-bottom: calc(var(--hand-card-width) * 0.22 + 0.25rem);

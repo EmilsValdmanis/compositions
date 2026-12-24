@@ -20,6 +20,7 @@ import {
   handEntryOrder,
   handIndexAfterSubmittedDrafts,
   moveHandEntry,
+  removeHandKeyFromDrafts,
   resolveDraftViews,
   validateDraftedCompositions,
   validateOpeningTablePlay,
@@ -249,12 +250,22 @@ export function useGameBoard(
 
   async function discard(key: string) {
     const entry = allEntryByKey.get(key);
-    if (!entry || staged.has(key)) return;
+    if (!entry) return;
     if (entry.isVirtual) {
       playGameSound("invalid-action");
       return;
     }
-    if (views.length === 0) {
+    // Crossing a draft on the way to the pile opens a preview gap. Remove
+    // that occurrence before computing both the play and the discard index.
+    const current = latest.current.scope === scope ? latest.current.compositions : emptyDrafts;
+    const remaining = removeHandKeyFromDrafts(current, key);
+    if (remaining !== current) updateDraft(() => remaining);
+    const submitted = latest.current;
+    const play =
+      submitted === draft
+        ? views
+        : resolveDraftViews(active, remaining, rawHand).draftedCompositionsView;
+    if (play.length === 0) {
       try {
         await onDiscardCard(entry.sourceIndex, entry.card);
       } catch {
@@ -262,11 +273,11 @@ export function useGameBoard(
       }
       return;
     }
-    const index = handIndexAfterSubmittedDrafts(rawHand, key, views);
+    const index = handIndexAfterSubmittedDrafts(rawHand, key, play);
     if (index === null) return;
     try {
       const result = await onPlayTableAndDiscard(
-        buildTablePlayRequest(active, views),
+        buildTablePlayRequest(active, play),
         index,
         entry.card,
       );
@@ -274,8 +285,8 @@ export function useGameBoard(
     } catch {
       // Keep the draft available for correction on server or transport errors.
     }
-    if (latest.current === draft) {
-      setInvalidDraft(draft);
+    if (latest.current === submitted) {
+      setInvalidDraft(submitted);
       playGameSound("invalid-action");
     }
   }

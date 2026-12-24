@@ -22,7 +22,6 @@ import { DealChoicePanel, type DealChoiceState } from "#/components/game/deal-ch
 import { resultScoreState, type ResultScorePhase } from "#/components/game/game-results-state";
 import { GameBoardPlayers } from "#/components/game/game-board-players";
 import { GameCard } from "#/components/game/game-card";
-import { cardName } from "#/components/game/game-card-utils";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { AnimatedNumber } from "#/components/ui/animated-number";
 import { Badge } from "#/components/ui/badge";
@@ -338,11 +337,7 @@ function LeftoverHandPopover({
   hand: GameSnapshot["hand"];
   playerName: string;
 }) {
-  const hasRevealedHand = hand && hand.length > 0;
-  const handTitle = hasRevealedHand
-    ? hand.map((card) => cardName(card)).join(", ")
-    : m.cards_left({ count: handCount });
-
+  const title = m.leftover_hand({ name: playerName });
   return (
     <Popover openOnHover delay={180}>
       <PopoverTrigger
@@ -352,13 +347,7 @@ function LeftoverHandPopover({
             variant="secondary"
             size="sm"
             className="ml-auto w-fit"
-            disabled={!hasRevealedHand}
-            title={handTitle}
-            aria-label={
-              hasRevealedHand
-                ? m.leftover_hand({ name: playerName })
-                : m.player_cards_left({ name: playerName, count: handCount })
-            }
+            aria-label={title}
           />
         }
       >
@@ -368,10 +357,12 @@ function LeftoverHandPopover({
         <HugeiconsIcon icon={Cards01Icon} data-icon="inline-end" />
       </PopoverTrigger>
       <PopoverContent
+        container={globalThis.document?.body}
+        animation="fade"
         side="top"
-        className="max-h-(--available-height) w-[min(22rem,calc(100vw-2rem))] overflow-auto"
+        className="w-[min(22rem,calc(100vw-2rem))] text-left whitespace-normal"
       >
-        <PopoverTitle>{m.leftover_hand({ name: playerName })}</PopoverTitle>
+        <PopoverTitle className="wrap-anywhere">{title}</PopoverTitle>
         <div className="flex flex-wrap justify-center gap-1.5 pb-1">
           {keyedCards(hand).map(({ card, key }) => (
             <GameCard key={key} card={card} size="compact" />

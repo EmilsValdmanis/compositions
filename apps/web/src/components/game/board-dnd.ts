@@ -86,8 +86,7 @@ function closestTarget(area: HTMLElement, zone: string, x: number, y: number) {
   return best;
 }
 
-// Horizontal keys always follow the hand's logical order, including across
-// the two rows on a phone. Other moves use the nearest target in that direction.
+// Horizontal keys follow hand order. Other moves use the nearest target in that direction.
 export function keyboardTarget<T extends Target>(targets: T[], current: T, key: string) {
   const horizontal = key === "ArrowLeft" || key === "ArrowRight";
   const sign = key === "ArrowRight" || key === "ArrowDown" ? 1 : -1;
