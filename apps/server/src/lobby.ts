@@ -21,7 +21,7 @@ import {
 import { Audience, send, type Peer } from "./audience";
 import type { Limits } from "./limits";
 import { newRoom, trackTime, type Seat } from "./room";
-import { Rooms, Serial } from "./rooms";
+import { RoomConflict, Rooms, Serial } from "./rooms";
 import { join, transition, type RoomCommand } from "./transition";
 
 function success(peer: Peer, cmd: Command, playerId: string) {
@@ -43,7 +43,11 @@ export class Lobby {
     private readonly limits: Limits,
     report: (error: unknown) => void,
   ) {
-    this.rooms = new Rooms(db);
+    this.rooms = new Rooms(db, (previous, latest) => {
+      const current = latest && trackTime(latest, this.audience.online, Date.now());
+      if (current) this.rooms.updateLocal(current);
+      this.audience.resync(previous, current);
+    });
     this.audience = new Audience(this.rooms, db, report);
   }
 
@@ -93,46 +97,47 @@ export class Lobby {
   }
 
   connect(peer: Peer) {
-    const { userId, name, imageUrl } = peer;
+    const { userId } = peer;
     return this.users.run(userId, async () => {
-      const current = this.audience.players.get(userId);
-      const existing = this.rooms.forUser(userId);
-      // A caller-supplied lobby id is never proof of seat ownership.
-      const prior = existing?.players.find((p) => p.userId === userId) ?? current?.seat;
-      const seat: Seat = {
-        userId,
-        name,
-        imageUrl,
-        isGuest: peer.isGuest,
-        sessionId: prior?.sessionId ?? crypto.randomUUID(),
-        playerId: prior?.playerId ?? crypto.randomUUID(),
-      };
-      const register = () => {
-        if (current) this.audience.stop(current.peer);
-        this.audience.players.set(userId, { peer, seat });
-        send(peer, {
-          type: "connected",
-          data: { sessionId: seat.sessionId, playerId: seat.playerId },
-        });
-      };
-      if (existing) {
-        await this.rooms.run(existing.code, async (room) => {
-          const players = room.players.map((p) =>
-            p.userId === userId ? { ...p, name, imageUrl } : p,
-          );
-          const next = trackTime(
-            { ...room, players },
-            (id) => id === userId || this.audience.online(id),
-            Date.now(),
-          );
-          await this.rooms.save(next);
-          register();
-          this.audience.game(next, { target: peer });
-        });
-      } else register();
+      try {
+        await this.attach(peer);
+      } catch (error) {
+        // A retiring server may have checkpointed a disconnect after startup.
+        // Retry only the handshake, once, resolving the seat again after reload.
+        if (!(error instanceof RoomConflict)) throw error;
+        await this.attach(peer);
+      }
       // Guest clients still need their own identity, but have no friends or invites to load.
       if (peer.isGuest) send(peer, { type: "social_state", data: emptySocialState(userId) });
       else this.notify([userId], true);
+    });
+  }
+
+  private async attach(peer: Peer) {
+    const { userId, name, imageUrl, isGuest } = peer;
+    const current = this.audience.players.get(userId);
+    const existing = this.rooms.forUser(userId);
+    const register = (prior = current?.seat) => {
+      const sessionId = prior?.sessionId ?? crypto.randomUUID();
+      const playerId = prior?.playerId ?? crypto.randomUUID();
+      const seat = { userId, name, imageUrl, isGuest, sessionId, playerId };
+      if (current) this.audience.stop(current.peer);
+      this.audience.players.set(userId, { peer, seat });
+      send(peer, { type: "connected", data: { sessionId, playerId } });
+    };
+    if (!existing) return register();
+    await this.rooms.run(existing.code, async (room) => {
+      // Another reconnect may have refreshed the room while we were queued.
+      if (this.rooms.forUser(userId) !== room) return register();
+      const players = room.players.map((p) => (p.userId === userId ? { ...p, name, imageUrl } : p));
+      const next = trackTime(
+        { ...room, players },
+        (id) => id === userId || this.audience.online(id),
+        Date.now(),
+      );
+      await this.rooms.save(next);
+      register(players.find((p) => p.userId === userId));
+      this.audience.game(next, { target: peer });
     });
   }
 
@@ -153,8 +158,11 @@ export class Lobby {
                 this.rooms.updateLocal(next);
                 await this.rooms.save(next);
               }
+            } catch (error) {
+              if (!(error instanceof RoomConflict)) throw error;
             } finally {
-              this.audience.announce(next);
+              // A conflict has already published the newer snapshot.
+              if (this.rooms.get(room.code) === next) this.audience.announce(next);
             }
           });
       } finally {

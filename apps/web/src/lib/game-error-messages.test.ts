@@ -14,6 +14,9 @@ describe("gameErrorMessage", () => {
     expect(gameErrorMessage("command_timeout")).toBe(m.error_command_timeout());
     expect(gameErrorMessage("command_timeout")).not.toBe(m.error_unknown());
   });
+  it("explains that a stale action needs the player to check the refreshed board", () => {
+    expect(gameErrorMessage("room_changed")).toBe(m.error_room_changed());
+  });
   it("does not resolve inherited object property names", () => {
     expect(gameErrorMessage("toString")).toBe(m.error_unknown());
     expect(gameErrorMessage("__proto__")).toBe(m.error_unknown());

@@ -86,6 +86,26 @@ export class Audience {
     return publicRoom(room, this.online, this.spectators.get(room.code)?.size ?? 0);
   }
 
+  resync(previous: Room, latest: Room | undefined) {
+    for (const peer of this.participants(previous)) {
+      if (!this.rooms.forUser(peer.userId)) send(peer, { type: "left_room", data: {} });
+    }
+    if (!latest?.match || latest.match.id !== previous.match?.id) this.finish(previous.code);
+    if (!latest) return;
+    for (const seat of remaining(latest)) {
+      const player = this.players.get(seat.userId);
+      if (player && player.seat.playerId !== seat.playerId) {
+        this.stop(player.peer);
+        player.seat = seat;
+        send(player.peer, {
+          type: "connected",
+          data: { sessionId: seat.sessionId, playerId: seat.playerId },
+        });
+      }
+    }
+    this.game(latest);
+  }
+
   announce(room: Room, except?: Peer) {
     const snapshot = this.snapshot(room);
     const peers = [...this.participants(room), ...(this.spectators.get(room.code) ?? [])];

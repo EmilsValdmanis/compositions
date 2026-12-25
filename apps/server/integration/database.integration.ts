@@ -278,6 +278,8 @@ it("rolls back a room change with an invalid invite and rejects stale owners", a
   expect(first.forUser(b)).toBeUndefined();
   await first.save(joined);
   await expect(other.save(join(initial, seat(c)))).rejects.toThrow("Conflicting room revision");
+  expect(other.forUser(b)?.players).toEqual(joined.players);
+  expect(other.forUser(c)).toBeUndefined();
   const restored = new Rooms(db);
   await restored.restore();
   expect(restored.forUser(b)?.players).toEqual(joined.players);

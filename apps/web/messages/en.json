@@ -602,6 +602,7 @@
   "error_unknown_message_type": "That action isn’t recognized by the server.",
   "error_already_in_room": "You’re already in a room.",
   "error_room_not_found": "Room not found.",
+  "error_room_changed": "The room was refreshed. Check the board before trying again.",
   "error_room_full": "The room is full.",
   "error_game_starting": "The game is already starting.",
   "error_game_already_started": "The game has already started.",
