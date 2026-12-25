@@ -79,6 +79,7 @@ export function GameBoardView(props: GameBoardViewProps) {
                 <GameBoardPlayers
                   players={players}
                   game={game}
+                  stagedCardCount={table.stagedCardCount}
                   spectatorCount={spectatorCount}
                   canSendEmote={!isSpectating}
                   onSendEmote={onSendEmote}

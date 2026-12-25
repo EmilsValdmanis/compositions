@@ -4,7 +4,7 @@
 
 <h1 align="center">Compositions</h1>
 
-A family card game for two to four players. Build sets and runs, open with 40 points and get rid of your cards. Quick games last one round. Full games count toward Elo.
+A family card game for two to eight players. Build sets and runs, open with 40 points and get rid of your cards. Quick games last one round. Full games count toward Elo.
 
 [Game rules](RULES.md) · [Statistics and ratings](packages/db/STATISTICS.md) · [Web app](apps/web/README.md)
 

@@ -133,6 +133,7 @@ function GameScoreboard(props: ScoreboardProps) {
 export function GameBoardPlayers({
   players,
   game,
+  stagedCardCount,
   showTurnIndicator = true,
   onSendEmote,
   currentPlayerId,
@@ -143,6 +144,7 @@ export function GameBoardPlayers({
 }: {
   players: PlayerSnapshot[];
   game: GameSnapshot | null;
+  stagedCardCount?: number;
   showTurnIndicator?: boolean;
   onSendEmote: (emoji: string) => void;
   currentPlayerId?: string;
@@ -174,6 +176,7 @@ export function GameBoardPlayers({
         presentation="board"
         players={players}
         game={game}
+        stagedCardCount={stagedCardCount}
         showHostBadges={false}
         showTurnIndicator={showTurnIndicator}
         currentPlayerId={currentPlayerId}

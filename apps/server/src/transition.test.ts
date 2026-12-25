@@ -22,13 +22,14 @@ import {
 import { join, transition, type RoomCommand } from "./transition";
 
 const online = () => true;
-const [a, b, c, d] = ["Ana", "Bea", "Cai", "Dan"].map((name): Seat => ({
+const newSeat = (name: string): Seat => ({
   userId: crypto.randomUUID(),
   sessionId: crypto.randomUUID(),
   playerId: crypto.randomUUID(),
   name,
   imageUrl: "",
-})) as [Seat, Seat, Seat, Seat];
+});
+const [a, b, c, d] = ["Ana", "Bea", "Cai", "Dan"].map(newSeat) as [Seat, Seat, Seat, Seat];
 
 function lobby(...others: Seat[]) {
   return others.reduce(join, newRoom("ABC234", a));
@@ -77,7 +78,12 @@ it("requires the host, all players, a valid dealer and the correct chooser", () 
   expect(dealt.match!.game.players).toHaveLength(3);
   expect(() => act(dealt, a, start)).toThrow("game_already_started");
   expect(() => act(dealt, a, leave)).toThrow("lobby_only_leave");
-  expect(() => join(lobby(b, c, d), a)).toThrow("room_full");
+});
+it("restores a full eight-player game and rejects a ninth seat", () => {
+  const others = ["Eve", "Fay", "Gus", "Hal"].map(newSeat);
+  expect(() => join(lobby(b, c, d, ...others), newSeat("Ian"))).toThrow("room_full");
+  const room = started("quick", c, d, ...others);
+  expect(restoredRoom(room.code, room)).toEqual(room);
 });
 it("invalidates old deal positions when a player leaves and transfers the host", () => {
   const pending = act(lobby(b, c), a, start);

@@ -168,7 +168,7 @@ export function cardsWithTableDraft(composition: CompositionSnapshot, draft: Tab
   );
   let cards = composition.cards.map((card, index) => replacements.get(index) ?? card);
   for (const [i, { insertIndex, entries }] of draft.additions.entries()) {
-    // The server normalizes the right edge before applying the left.
+    // The server normalizes appended cards before applying prepended cards.
     if (i > 0) {
       const current = compose(cards, composition.type);
       if (!current) return cards;

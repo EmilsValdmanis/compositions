@@ -4,7 +4,6 @@ import {
   NEW_COMPOSITION_DROP_ID,
 } from "#/components/game/board-drop-targets";
 import { minimumOpeningPoints } from "@compositions/game";
-import { keyedCards } from "#/components/game/card";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
 import Cards01Icon from "@hugeicons/core-free-icons/Cards01Icon";
@@ -180,7 +179,7 @@ function SpectatorNewDraft({
       </div>
       <div className="composition-card-track flex items-start gap-2" data-complete={complete}>
         <AnimatePresence initial={false} mode="popLayout">
-          {keyedCards(composition.cards).map(({ card, key }, cardIndex) => (
+          {composition.displayEntries.map(({ card, key }, cardIndex) => (
             <motion.div
               key={key}
               layout="position"
@@ -255,7 +254,7 @@ function EditableNewDraft({
         </div>
 
         <div className="composition-card-track flex items-start gap-2" data-complete={complete}>
-          {composition.entries.map((entry, entryIndex) => (
+          {composition.displayEntries.map((entry, entryIndex) => (
             <div
               key={entry.key}
               data-composition-card-wrap

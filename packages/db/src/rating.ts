@@ -1,3 +1,5 @@
+import { MAX_PLAYERS } from "@compositions/protocol";
+
 // Increment the version when changing Elo parameters or the calculation.
 // Each game keeps its version and pre-game ratings for auditing.
 export const ratingRules = { version: "elo-v1", initial: 1000, k: 32, scale: 400 } as const;
@@ -18,7 +20,7 @@ export function ratings(players: readonly { rating: number; placement: number }[
   const { k, scale } = ratingRules;
   if (
     players.length < 2 ||
-    players.length > 4 ||
+    players.length > MAX_PLAYERS ||
     players.some(
       (p) =>
         !Number.isSafeInteger(p.rating) ||

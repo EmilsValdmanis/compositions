@@ -1,4 +1,9 @@
-import { ClientError, type DealingChoiceRequest, type GameMode } from "@compositions/protocol";
+import {
+  MAX_PLAYERS,
+  ClientError,
+  type DealingChoiceRequest,
+  type GameMode,
+} from "@compositions/protocol";
 import { handPoints, handSize, newDeck, shuffle, specialWin, type Card } from "./cards";
 import { gameOver, inProgress, roundOver, newPlayer, type State, type Player } from "./state";
 
@@ -17,7 +22,7 @@ export function startGame(
   choice: DealingChoiceRequest,
   deck?: Card[],
 ) {
-  if (ids.length > 4) throw new ClientError("room_full");
+  if (ids.length > MAX_PLAYERS) throw new ClientError("room_full");
   if (new Set(ids).size !== ids.length) throw new ClientError("already_in_room");
   return deal(ids.map(newPlayer), 1, mode, dealerIndex, choice, deck);
 }

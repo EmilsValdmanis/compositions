@@ -12,6 +12,7 @@ import {
 } from "@compositions/db";
 import { gameOver, roundOver } from "@compositions/game";
 import {
+  MAX_PLAYERS,
   ClientError,
   emptySocialState,
   type Command,
@@ -301,7 +302,7 @@ export class Lobby {
         if (!current) throw new ClientError("join_room_first");
         await this.rooms.run(current.code, async (room) => {
           if (room.match || room.pending) throw new ClientError("game_already_started");
-          if (room.players.length >= 4) throw new ClientError("room_full");
+          if (room.players.length >= MAX_PLAYERS) throw new ClientError("room_full");
           await inviteFriend(this.db, id, other, room.code);
         });
         refresh = [other];

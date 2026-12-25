@@ -79,7 +79,7 @@ export function useBoardSelection(
     const id = board.newDraftId();
     board.updateDraft((current) => {
       if (target.type === "new") return [...current, { id, handKeys: keys, tableIndex: null }];
-      // The planner inserts successive cards at index zero in reverse order.
+      // Each card placed at the visible start goes before the previous one.
       const order =
         target.type === "table" && "edge" in target.target && target.target.edge === "start"
           ? keys.toReversed()
@@ -124,8 +124,8 @@ export function useBoardSelection(
 
   function sort() {
     const next = board.hand.toSorted(({ card: a }, { card: b }) => {
-      const rank = (a.rank ?? 14) - (b.rank ?? 14);
-      const suit = (a.suit ?? 4) - (b.suit ?? 4);
+      const rank = (b.rank ?? 14) - (a.rank ?? 14);
+      const suit = (b.suit ?? 4) - (a.suit ?? 4);
       return byRank ? rank || suit : suit || rank;
     });
     motion.beforeReflow();

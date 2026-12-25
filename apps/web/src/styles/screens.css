@@ -545,7 +545,7 @@
 .cut-layer[data-deck-card-pile="lifted"] > * {
   transform: translateX(-50%) perspective(25rem) rotateX(42deg) rotateZ(-5deg);
 }
-/* Keep all four draggable rows reachable without a nested touch scroller. */
+/* Keep the deal order on the page's scroll surface. */
 [data-deal-order] [data-dragging] {
   position: relative;
   z-index: 1;
@@ -563,6 +563,13 @@
 [data-deal-order] [data-slot="item-media"] {
   align-self: center;
   translate: none;
+}
+[data-deal-order]:has(> :nth-child(5)) {
+  gap: 0.25rem;
+  [data-slot="item"] {
+    padding-block: 0.25rem;
+    min-height: 2.5rem;
+  }
 }
 [data-deal-step] [data-slot="field-set"],
 [data-deal-step] [data-slot="field-group"] {

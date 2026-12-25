@@ -4,6 +4,7 @@ import { DealSummary } from "#/components/game/deal-summary";
 import { RoomShare } from "#/components/game/room-share";
 import { type CompletedGameSnapshot } from "#/lib/game-lobby-state";
 import {
+  MAX_PLAYERS,
   type DealingChoiceRequest,
   type GameSnapshot,
   type GameMode,
@@ -340,7 +341,11 @@ export function GameLobbyView({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <CardTitle>{m.players()}</CardTitle>
-                <CardDescription>{players.length ? m.seats() : m.no_room_yet()}</CardDescription>
+                <CardDescription>
+                  {players.length
+                    ? `${m.seats()} · ${players.length}/${MAX_PLAYERS}`
+                    : m.no_room_yet()}
+                </CardDescription>
               </div>
               {players.length ? (
                 <div className="flex items-center gap-2">

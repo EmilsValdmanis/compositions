@@ -294,6 +294,34 @@ describe("GameLobbyView", () => {
     expect(view.queryByRole("button", { name: /Continue/ })).toBeNull();
   });
 
+  it("limits the cut to twelve cards and includes all eight seats in a custom deal", () => {
+    const full = Array.from({ length: 8 }, (_, seat) => ({
+      ...players[0]!,
+      playerId: String(seat),
+      name: "Player " + seat,
+      seat,
+      isHost: seat === 0,
+    }));
+    const pendingDealChoice = { dealerIndex: 6, chooserIndex: 5, chooserPlayerId: "5" };
+    const view = renderLobby({
+      room: makeRoom({ players: full, hostPlayerId: "0", pendingDealChoice }),
+      players: full,
+      dealChoice: { pendingDealChoice, dealChooserName: "Player 5", isDealChooser: true },
+    });
+    const cut = view.getByRole("slider", { name: "Cut size" });
+    expect(cut.getAttribute("max")).toBe("12");
+    fireEvent.input(cut, { target: { value: "12" } });
+    fireEvent.click(view.getByRole("button", { name: /Continue/ }));
+    fireEvent.click(view.getByRole("button", { name: "Custom order" }));
+    expect(view.getAllByRole("option")).toHaveLength(8);
+    fireEvent.click(view.getByRole("button", { name: "Start round" }));
+    expect(view.props.onChooseDealing).toHaveBeenCalledWith({
+      dealType: "tap",
+      cutSize: 12,
+      order: [7, 0, 1, 2, 3, 4, 5, 6],
+    });
+  });
+
   it("submits cut size and tapped player order choices", () => {
     const onChooseDealing = vi.fn();
     const pendingDealChoice = {

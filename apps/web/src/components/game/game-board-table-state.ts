@@ -1,9 +1,6 @@
-import type {
-  CardSnapshot,
-  DraftCompositionSnapshot,
-  TurnActivitySnapshot,
-} from "@compositions/protocol";
-import { draftCompositionPointTotal, isCompleteDraftComposition } from "@compositions/game";
+import type { DraftCompositionSnapshot, TurnActivitySnapshot } from "@compositions/protocol";
+import { compose, draftCompositionPointTotal } from "@compositions/game";
+import { buildHandEntries, type HandEntry } from "./card";
 import type {
   DraftedCompositionView,
   TableCompositionView,
@@ -15,14 +12,28 @@ export type VisibleTableComposition = TableCompositionView & {
   draftPlayerId?: string;
 };
 
-function draftScore(cards: CardSnapshot[]) {
+function draftPreview(entries: HandEntry[]) {
+  const cards = entries.map((entry) => entry.card);
+  const group = compose(cards, undefined, true);
+  let displayEntries = entries;
+  if (group?.type === "run") {
+    // Match each occurrence once, keeping the original drag keys and submitted order.
+    const remaining = entries.slice();
+    displayEntries = group.cards
+      .map((card) => {
+        const index = remaining.findIndex((entry) => entry.card === card);
+        return remaining.splice(index, 1)[0]!;
+      })
+      .reverse();
+  }
   return {
+    displayEntries,
     pointTotal: draftCompositionPointTotal(cards),
-    complete: isCompleteDraftComposition(cards),
+    complete: group?.complete ?? false,
   };
 }
 
-export type ScoredDraft<T> = T & ReturnType<typeof draftScore>;
+export type ScoredDraft<T> = T & ReturnType<typeof draftPreview>;
 
 export function boardTableState(
   table: TableCompositionView[],
@@ -37,7 +48,7 @@ export function boardTableState(
   const stagedNewDrafts: ScoredDraft<DraftCompositionSnapshot>[] = [];
   for (const draft of activity?.draftCompositions ?? []) {
     if (draft.tableIndex === undefined) {
-      stagedNewDrafts.push({ ...draft, ...draftScore(draft.cards) });
+      stagedNewDrafts.push({ ...draft, ...draftPreview(buildHandEntries(draft.cards)) });
     } else {
       remote.set(draft.tableIndex, draft);
     }
@@ -45,7 +56,7 @@ export function boardTableState(
 
   const newCompositions = drafts.map((draft) => ({
     ...draft,
-    ...draftScore(draft.entries.map((entry) => entry.card)),
+    ...draftPreview(draft.entries),
   }));
 
   const compositions: VisibleTableComposition[] = table.map((composition) => {
@@ -60,6 +71,15 @@ export function boardTableState(
     };
   });
 
+  // A reclaim swaps one card for a joker. Only count the joker when it is played.
+  let stagedCardCount = 0;
+  for (const draft of newCompositions) stagedCardCount += draft.entries.length;
+  for (const draft of stagedNewDrafts) stagedCardCount += draft.cards.length;
+  for (const { draft } of compositions) {
+    if (!draft) continue;
+    for (const addition of draft.additions) stagedCardCount += addition.entries.length;
+  }
+
   // An absent total is hidden. A null total shows '?' until every joker is resolved.
   const total = showTotal ? draftTotal(compositions, stagedNewDrafts, newCompositions) : undefined;
   return {
@@ -67,6 +87,7 @@ export function boardTableState(
     activityByIndex,
     stagedNewDrafts,
     newCompositions,
+    stagedCardCount,
     total,
     activity,
     showTotal,

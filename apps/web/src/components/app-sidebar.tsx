@@ -3,6 +3,7 @@ import Home01Icon from "@hugeicons/core-free-icons/Home01Icon";
 import RankingIcon from "@hugeicons/core-free-icons/RankingIcon";
 import ShieldUserIcon from "@hugeicons/core-free-icons/ShieldUserIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { MAX_PLAYERS } from "@compositions/protocol";
 import { Link, getRouteApi } from "@tanstack/react-router";
 import { useGameWebSocket } from "#/components/game-websocket-provider";
 import { SidebarFriendsList } from "#/components/social/friends-list";
@@ -38,7 +39,7 @@ export function AppSidebar() {
     state.room &&
     state.room.phase === "lobby" &&
     !state.room.pendingDealChoice &&
-    players.length < 4,
+    players.length < MAX_PLAYERS,
   );
   const unavailableUserIds = players.flatMap((player) => (player.userId ? [player.userId] : []));
 

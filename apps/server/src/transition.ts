@@ -10,6 +10,7 @@ import {
   startGame,
 } from "@compositions/game";
 import {
+  MAX_PLAYERS,
   ClientError,
   PLAYER_EMOTES,
   type Command,
@@ -33,7 +34,7 @@ export type Report = typeof schema.reports.$inferInsert;
 export function join(room: Room, seat: Seat): Room {
   if (room.pending) throw new ClientError("game_starting");
   if (room.match) throw new ClientError("game_already_started");
-  if (room.players.length >= 4) throw new ClientError("room_full");
+  if (room.players.length >= MAX_PLAYERS) throw new ClientError("room_full");
   return { ...room, rematch: undefined, players: [...room.players, seat] };
 }
 
