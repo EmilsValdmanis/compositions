@@ -79,6 +79,10 @@ Use a [shared monorepo](https://docs.railway.com/deployments/monorepo) with the 
 
 ### Sleep and wake-up
 
+The web app skips the session lookup when neither Better Auth session token cookie is present. If a token is present, the API still validates it for each request.
+
+The production `web` and `server` services use [Railway edge rules](https://docs.railway.com/networking/edge-rules) to return 404 for common scanner paths before a container wakes. The [ruleset](deploy/railway-edge-rules.json) is managed separately from application deployments. To reproduce it, use **Settings → Edge → Edge Rules → Edit as JSON** on each service. Merge with any existing rules before saving. To roll back, disable the scanner rule on both services.
+
 Name the services `web`, `server` (API) and `Postgres`. From a terminal [linked to the intended Railway environment](https://docs.railway.com/cli/link), run `bun run railway:stage-sleep` once. It [stages](https://docs.railway.com/cli/environment) only `deploy.sleepApplication=true` on those three services, including the Postgres template. Review the staged changes in Railway and deploy them when ready. With different service names, enable **Settings → Deploy → Serverless** on each service instead.
 
 [Railway Serverless](https://docs.railway.com/deployments/serverless) takes effect on the next deployment. Each service can sleep after 5–10 minutes without outbound traffic. Avoid external uptime polling. The API releases idle database connections after 30 seconds and defers hourly cleanup until there is traffic. An active game connection keeps the API and Postgres awake. Use a persistent volume for Postgres.
