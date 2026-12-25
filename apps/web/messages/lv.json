@@ -616,6 +616,7 @@
   "error_unknown_message_type": "Serveris neatpazina šo darbību.",
   "error_already_in_room": "Tu jau esi istabā.",
   "error_room_not_found": "Istaba nav atrasta.",
+  "error_room_changed": "Istaba tika atjaunināta. Pārbaudi spēles laukumu, pirms mēģini vēlreiz.",
   "error_room_full": "Istaba ir pilna.",
   "error_game_starting": "Spēle jau sākas.",
   "error_game_already_started": "Spēle jau ir sākusies.",

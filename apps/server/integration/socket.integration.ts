@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, spyOn, vi } from "bun:test";
 import { eq } from "drizzle-orm";
 import { connect, gameHistory, requestFriend, respondFriend, schema } from "@compositions/db";
 import { Audience } from "../src/audience";
+import { newRoom } from "../src/room";
 import { Rooms } from "../src/rooms";
 import { Lobby } from "../src/lobby";
 import { Limits } from "../src/limits";
@@ -335,6 +336,89 @@ it("sends one update per changed draft to other players and restores it on resta
   const loaded = await returning.next("game_state");
   expect(loaded.game?.turnActivity?.draftCompositions).toEqual(compositions);
   expect(loaded.game?.players[1]?.hand).toBeUndefined();
+});
+
+it("recovers on the first reconnect when the previous server saves after startup", async () => {
+  const { host, guest, code } = await start();
+  // The replacement has already read the room before the last move and
+  // the old server's disconnect checkpoints reach Postgres.
+  const previous = server;
+  server = await serve(config, db, report);
+  guest.client.send({ type: "draw", data: { source: "deck" } });
+  const drawn = await guest.client.next("game_state").finally(() => previous.stop());
+  const returning = await open(guest.cookie);
+  const other = await open(host.cookie);
+  const [a, b] = await Promise.all([returning.connect(), other.connect()]);
+  expect(a).toEqual({ playerId: guest.playerId, sessionId: guest.sessionId });
+  expect(b.playerId).toBe(host.playerId);
+  const loaded = await returning.next("game_state");
+  expect(loaded.room?.code).toBe(code);
+  expect(loaded.game?.hand).toEqual(drawn.game!.hand);
+  expect(loaded.game?.turn.hasDrawn).toBe(true);
+  expect((await other.next("game_state")).game?.players[1]?.hand).toBeUndefined();
+  returning.send({ type: "discard", data: { cardIndex: 0, card: loaded.game!.hand[0]! } });
+  expect((await other.next("game_state")).game?.turn.playerId).toBe(host.playerId);
+});
+
+it("refreshes both hands and rejects a conflicting forfeit without recording a result", async () => {
+  const { host, guest, code } = await start();
+  const other = new Rooms(db);
+  await other.restore();
+  const room = other.get(code)!;
+  await other.save({ ...room, players: room.players.map((p) => ({ ...p, name: "Updated" })) });
+  guest.client.send({ type: "forfeit_game", requestId: "stale", data: {} });
+  expect(await guest.client.next("error")).toMatchObject({
+    code: "room_changed",
+    action: "forfeit_game",
+    requestId: "stale",
+  });
+  for (const { client } of [guest, host]) {
+    const refreshed = await client.next("game_state");
+    expect(refreshed.room?.players[0]?.name).toBe("Updated");
+    expect(refreshed.game?.hand).toHaveLength(12);
+    expect(refreshed.game?.phase).toBe(1);
+  }
+  const [game] = await db.select().from(schema.games).where(eq(schema.games.id, room.match!.id));
+  expect(game?.status).toBe("in_progress");
+  guest.client.send({ type: "draw", data: { source: "deck" } });
+  expect((await guest.client.next("game_state")).game?.hand).toHaveLength(13);
+  expect((await host.client.next("game_state")).game?.players[1]?.hand).toBeUndefined();
+});
+
+it("keeps the newer seat and lobby when a disconnect races a room reset", async () => {
+  const { host, guest, code } = await start();
+  const other = new Rooms(db);
+  await other.restore();
+  const seat = {
+    ...other.get(code)!.players[0]!,
+    playerId: crypto.randomUUID(),
+    sessionId: crypto.randomUUID(),
+  };
+  await other.save(newRoom(code, seat));
+  host.client.clear();
+  guest.client.socket.close();
+  expect(await host.client.next("connected")).toEqual({
+    playerId: seat.playerId,
+    sessionId: seat.sessionId,
+  });
+  const latest = await host.client.next("room_state");
+  expect(latest.room.phase).toBe("lobby");
+  expect(latest.room.hostPlayerId).toBe(seat.playerId);
+  host.client.send({ type: "leave_room", data: {} });
+  await host.client.next("left_room");
+  expect(host.client.pending()).not.toContain("room_state");
+});
+
+it("evicts a deleted room instead of reviving it on a stale write", async () => {
+  const { client } = await player("Host");
+  client.send({ type: "create_room", data: {} });
+  const { room } = await client.next("room_state");
+  await db.delete(schema.rooms).where(eq(schema.rooms.code, room.code));
+  client.send({ type: "leave_room", data: {} });
+  expect((await client.next("error")).code).toBe("room_changed");
+  await client.next("left_room");
+  client.send({ type: "create_room", data: {} });
+  expect((await client.next("room_state")).room.players).toHaveLength(1);
 });
 
 it("restores a waiting lobby without sending a game", async () => {

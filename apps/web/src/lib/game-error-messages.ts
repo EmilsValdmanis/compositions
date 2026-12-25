@@ -30,6 +30,8 @@ export function gameErrorMessage(code: unknown) {
       return m.error_already_in_room();
     case "room_not_found":
       return m.error_room_not_found();
+    case "room_changed":
+      return m.error_room_changed();
     case "room_full":
       return m.error_room_full();
     case "game_starting":

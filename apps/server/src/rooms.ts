@@ -29,20 +29,45 @@ type Change = {
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const { rooms } = schema;
 
+export class RoomConflict extends ClientError {
+  constructor() {
+    super("room_changed", "Conflicting room revision");
+  }
+}
+
 export class Rooms {
   private readonly entries = new Map<string, { room: Room; revision: number }>();
   private readonly seats = new Map<string, string>();
   private readonly queue = new Serial();
-  constructor(private readonly db: Database) {}
+  constructor(
+    private readonly db: Database,
+    private readonly onReload?: (previous: Room, latest: Room | undefined) => void,
+  ) {}
 
   async restore() {
-    for (const { code, state, revision } of await this.db.select().from(rooms)) {
-      const room = restoredRoom(code, state);
-      for (const player of remaining(room))
-        if (this.seats.has(player.userId))
-          throw new Error("Duplicate active seat in persisted rooms");
-      this.publish(room, revision);
+    for (const row of await this.db.select().from(rooms)) this.restoreRow(row);
+  }
+
+  private restoreRow({ code, state, revision }: typeof rooms.$inferSelect) {
+    const room = restoredRoom(code, state);
+    for (const player of remaining(room)) {
+      const other = this.seats.get(player.userId);
+      if (other && other !== code) throw new Error("Duplicate active seat in persisted rooms");
     }
+    this.publish(room, revision);
+  }
+
+  // Still inside the room queue. Discard the failed candidate, including
+  // any new seats, and load only committed state before the next command.
+  private async reload(previous: Room) {
+    const { code } = previous;
+    const [row] = await this.db.select().from(rooms).where(eq(rooms.code, code));
+    if (row) this.restoreRow(row);
+    else {
+      this.clearSeats(previous);
+      this.entries.delete(code);
+    }
+    this.onReload?.(previous, this.get(code));
   }
 
   generateCode() {
@@ -76,10 +101,14 @@ export class Rooms {
     });
   }
 
+  private clearSeats(room: Room) {
+    for (const p of remaining(room)) this.seats.delete(p.userId);
+  }
+
   private publish(room: Room, revision: number) {
     const { code } = room;
     const previous = this.get(code);
-    if (previous) for (const p of remaining(previous)) this.seats.delete(p.userId);
+    if (previous) this.clearSeats(previous);
     if (!room.players.length) {
       this.entries.delete(code);
       return;
@@ -103,7 +132,7 @@ export class Rooms {
   // candidate before persistence, and a crash cannot strand a terminal room.
   async save(room: Room, change: Change = {}, now = Date.now()) {
     const { code, match } = room;
-    const { revision } = this.entries.get(code)!;
+    const { revision, room: previous } = this.entries.get(code)!;
     const finished = match?.game.phase === gameOver;
     const next = finished ? resetRoom(room) : room;
     const guard = and(eq(rooms.code, code), eq(rooms.revision, revision));
@@ -115,27 +144,34 @@ export class Rooms {
             .where(guard)
             .returning({ code: rooms.code })
         : await executor.delete(rooms).where(guard).returning({ code: rooms.code });
-      if (!saved) throw new Error("Conflicting room revision");
+      return saved;
     };
 
-    if (!change.report && !change.invite && !change.checkpoint && !finished) await store(this.db);
-    else
-      await this.db.transaction(async (tx) => {
-        await store(tx);
-        if (change.invite) await consumeInvite(tx, change.invite.recipientId, change.invite.id);
-        if (change.report) await tx.insert(schema.reports).values(change.report);
-        if (match && (finished || change.checkpoint))
-          await saveGame(
-            tx,
-            {
-              ...match,
-              roomCode: code,
-              players: room.players,
-              conclusion: room.conclusion,
-            },
-            now,
-          );
-      });
+    const transactional = change.report || change.invite || change.checkpoint || finished;
+    const saved = !transactional
+      ? await store(this.db)
+      : await this.db.transaction(async (tx) => {
+          const updated = await store(tx);
+          if (!updated) return;
+          if (change.invite) await consumeInvite(tx, change.invite.recipientId, change.invite.id);
+          if (change.report) await tx.insert(schema.reports).values(change.report);
+          if (match && (finished || change.checkpoint))
+            await saveGame(
+              tx,
+              {
+                ...match,
+                roomCode: code,
+                players: room.players,
+                conclusion: room.conclusion,
+              },
+              now,
+            );
+          return updated;
+        });
+    if (!saved) {
+      await this.reload(previous);
+      throw new RoomConflict();
+    }
     this.publish(next, revision + 1);
     return next;
   }
