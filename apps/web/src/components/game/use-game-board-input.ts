@@ -151,9 +151,26 @@ export function useGameBoardInput(
     if (!target || !board.allEntryByKey.has(key)) return;
     playGameSound("card-place");
     const newId = board.newDraftId();
-    updateDraft((current) =>
-      placeDraftCard(current, key, target, game?.activeCompositions ?? [], newId),
-    );
+    // Hover already inserted incoming cards. Replay that insertion once from
+    // the original draft, and only reorder existing cards against the visible run.
+    const row =
+      target.type === "draft" && target.overKey !== key
+        ? board.table.newCompositions.find((draft) => draft.id === target.id)
+        : undefined;
+    updateDraft((current) => {
+      let drafts = current;
+      if (
+        row &&
+        !baselineDrafts.some((draft) => draft.id === row.id && draft.handKeys.includes(key))
+      ) {
+        drafts = baselineDrafts;
+      } else if (row && row.displayEntries !== row.entries) {
+        drafts = current.map((draft) =>
+          draft.id === row.id ? { ...draft, handKeys: handEntryOrder(row.displayEntries) } : draft,
+        );
+      }
+      return placeDraftCard(drafts, key, target, game?.activeCompositions ?? [], newId);
+    });
   }
 
   const overlay =

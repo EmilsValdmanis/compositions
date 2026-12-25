@@ -43,7 +43,7 @@ export function TurnIndicator() {
 export function SeatPortrait({ player }: { player: Pick<PlayerSnapshot, "seat" | "name"> }) {
   return (
     <img
-      src={`/tide/seat-${player.seat % 4}.svg`}
+      src={`/tide/seat-${player.seat}.svg`}
       alt={player.name}
       className="size-full rounded-full"
     />
@@ -164,6 +164,7 @@ function PlayerAvatar({
 export function PlayerStrip({
   players,
   game,
+  stagedCardCount = 0,
   showHostBadges = true,
   showTurnIndicator = true,
   mobileHorizontal = false,
@@ -174,6 +175,7 @@ export function PlayerStrip({
 }: {
   players: PlayerSnapshot[];
   game: GameSnapshot | null;
+  stagedCardCount?: number;
   showHostBadges?: boolean;
   showTurnIndicator?: boolean;
   mobileHorizontal?: boolean;
@@ -200,6 +202,8 @@ export function PlayerStrip({
       {players.map((player) => {
         const gamePlayer = playerStates.find((item) => item.playerId === player.playerId);
         const isTurn = game?.turn.playerId === player.playerId;
+        const handCount =
+          gamePlayer && Math.max(0, gamePlayer.handCount - (isTurn ? stagedCardCount : 0));
         const showActiveTurn = showTurnIndicator && isTurn && !player.forfeited;
         return (
           <Item
@@ -259,13 +263,13 @@ export function PlayerStrip({
                   <span>{m.host()}</span>
                 </Badge>
               ) : null}
-              {gamePlayer ? (
+              {handCount !== undefined ? (
                 <Badge
                   variant={isBoard ? "ghost" : showActiveTurn ? "default" : "outline"}
-                  aria-label={m.cards_count({ count: gamePlayer.handCount })}
+                  aria-label={m.cards_count({ count: handCount })}
                   data-card-motion-player={player.playerId}
                 >
-                  <AnimatedNumber value={gamePlayer.handCount} />
+                  <AnimatedNumber value={handCount} />
                   <HugeiconsIcon icon={Cards02Icon} aria-hidden="true" />
                 </Badge>
               ) : null}

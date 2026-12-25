@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { activeSeat, gameOver, gameStateSchema, snapshot } from "@compositions/game";
 import {
+  MAX_PLAYERS,
   conclusion,
   dealChoice,
   endProposal,
@@ -33,7 +34,7 @@ const match = z.object({
 });
 const roomSchema = z.object({
   code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/),
-  players: seatSchema.array().min(1).max(4),
+  players: seatSchema.array().min(1).max(MAX_PLAYERS),
   hostPlayerId: z.uuid(),
   pending: dealChoice.extend({ gameMode: mode }).optional(),
   match: match.optional(),

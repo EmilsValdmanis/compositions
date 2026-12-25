@@ -97,7 +97,7 @@ describe("board input", () => {
     expect(drafts[0]?.reclaimTargets).toEqual({ six: 1 });
     const moved = placeDraftCard(drafts, "six", start, table, "draft-2");
     expect(moved).toHaveLength(1);
-    expect(moved[0]?.cardInsertIndices).toEqual({ six: 0 });
+    expect(moved[0]?.cardInsertIndices).toEqual({ six: 3 });
     expect(moved[0]?.reclaimTargets?.six).toBeUndefined();
     expect(drafts[0]?.reclaimTargets).toEqual({ six: 1 });
   });

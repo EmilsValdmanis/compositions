@@ -1,4 +1,4 @@
-import { card } from "./snapshots";
+import { MAX_PLAYERS, card } from "./snapshots";
 import { z } from "zod";
 
 // Guest names are shared with the table. Reject control characters, bidi
@@ -219,7 +219,7 @@ export const playerGameHistoryItemSchema = z.object({
   ranked: z.boolean(),
   completedAt: z.iso.datetime({ offset: true }),
   placement: z.number().int().positive(),
-  playerCount: z.number().int().min(2).max(4),
+  playerCount: z.number().int().min(2).max(MAX_PLAYERS),
   won: z.boolean(),
   forfeited: z.boolean(),
   totalPoints: z.number().int().nonnegative(),

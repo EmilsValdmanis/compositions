@@ -224,7 +224,10 @@ export function CompositionRow({
     useCompositionDrop(index, dropTargetsEnabled);
   const selection = use(BoardSelection);
   const selectedCard = selection?.selected.length === 1 ? selection.selected[0]?.card : undefined;
+  // Key before reversing so joker targets and activity keep their server indices.
+  const descending = composition.type === "run";
   const compositionCards = keyedCards(composition.cards);
+  if (descending) compositionCards.reverse();
   const reclaimByJokerIndex = new Map(
     draft?.reclaims.map((reclaim) => [reclaim.jokerIndex, reclaim]),
   );
@@ -236,11 +239,12 @@ export function CompositionRow({
   const addition = changes.find((change) => change.kind !== "joker_reclaim");
   const jokerReclaim = changes.find((change) => change.kind === "joker_reclaim");
 
-  const additionsAtStart =
-    draft?.additions.find((addition) => addition.insertIndex === 0)?.entries ?? [];
-  const additionsAtEnd =
+  const prepended = draft?.additions.find((addition) => addition.insertIndex === 0)?.entries ?? [];
+  const appended =
     draft?.additions.flatMap((addition) => (addition.insertIndex === 0 ? [] : addition.entries)) ??
     [];
+  const additionsAtStart = descending ? appended.toReversed() : prepended;
+  const additionsAtEnd = descending ? prepended.toReversed() : appended;
   const currentCards = draft ? cardsWithTableDraft(composition, draft) : composition.cards;
   const complete =
     (!draft && composition.complete) || isCompleteDraftComposition(currentCards, composition.type);
@@ -294,7 +298,7 @@ export function CompositionRow({
             />
           ) : null}
 
-          {compositionCards.map(({ card, index: cardIndex, key }) => {
+          {compositionCards.map(({ card, index: cardIndex, key }, displayIndex) => {
             const reclaim = reclaimByJokerIndex.get(cardIndex);
             const cardActivity = cardActivities[cardIndex];
             const highlight = cardActivity
@@ -326,7 +330,7 @@ export function CompositionRow({
                 data-card-suit={previewCard.suit}
                 data-card-joker={previewCard.isJoker || undefined}
                 data-composition-card-overlap={
-                  complete && (additionsAtStart.length > 0 || cardIndex > 0) ? "true" : undefined
+                  complete && (additionsAtStart.length > 0 || displayIndex > 0) ? "true" : undefined
                 }
               >
                 <div className={cn("relative", stagedEntriesInteractive ? null : "grid")}>

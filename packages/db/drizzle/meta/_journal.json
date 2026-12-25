@@ -15,6 +15,13 @@
       "when": 1798108284681,
       "tag": "0001_guest_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798206778527,
+      "tag": "0002_eight_players",
+      "breakpoints": true
     }
   ]
 }

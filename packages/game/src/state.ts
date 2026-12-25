@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { compose } from "./cards";
-import { card, composition, turn, mode, type GameSnapshot } from "@compositions/protocol";
+import {
+  MAX_PLAYERS,
+  card,
+  composition,
+  turn,
+  mode,
+  type GameSnapshot,
+} from "@compositions/protocol";
 
 const count = z.int().nonnegative();
 export const statisticsSchema = z.object({
@@ -53,7 +60,7 @@ const playerSchema = z.object({
 export const gameStateSchema = z
   .object({
     gameMode: mode,
-    players: playerSchema.array().min(2).max(4),
+    players: playerSchema.array().min(2).max(MAX_PLAYERS),
     activeCompositions: composition
       .refine((group) => !!compose(group.cards, group.type))
       .array()
@@ -133,7 +140,7 @@ export function reportSnapshot(state: State) {
   return {
     ...state,
     version: 1,
-    maxPlayers: 4,
+    maxPlayers: MAX_PLAYERS,
     activeCompositions: state.activeCompositions.map(({ type, cards }) => ({
       variant: type,
       cards,

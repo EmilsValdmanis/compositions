@@ -141,6 +141,24 @@
 [data-presentation="board"]:not(:has(> :nth-child(3))) {
   max-width: 22rem;
 }
+[data-presentation="board"]:has(> :nth-child(5)) {
+  width: 100%;
+  grid-auto-columns: minmax(0, 10rem);
+}
+/* Keep seats in clockwise order across two rows when one row would
+   squeeze the names and hand counts. */
+@container board (width < 54rem) {
+  [data-presentation="board"]:has(> :nth-child(5)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 10rem));
+  }
+}
+@container board (width < 72rem) {
+  [data-presentation="board"]:has(> :nth-child(7)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(4, minmax(0, 10rem));
+  }
+}
 [data-presentation="board"] [data-slot="item"] {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

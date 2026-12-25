@@ -35,7 +35,7 @@ function seeded(seed: number) {
 }
 function start(size = 2) {
   return startGame(
-    ["a", "b", "c", "d"].slice(0, size),
+    "abcdefgh".slice(0, size).split(""),
     "full",
     0,
     robo,
@@ -56,6 +56,18 @@ function discard(game: State, card: Card, cardIndex = 0) {
 }
 
 describe("the deal", () => {
+  it("deals eight hands with a maximum cut and rejects a ninth player", () => {
+    const ids = "abcdefgh".split("");
+    const deck = shuffle(newDeck(), seeded(71));
+    const game = startGame(ids, "quick", 7, { ...robo, cutSize: 12 }, deck);
+    expect(game.players.map((p) => p.hand.length)).toEqual(Array(8).fill(12));
+    expect(game.turn.playerIndex).toBe(0);
+    expect(game.discardPile).toEqual([deck[0]!]);
+    expect(game.drawPile).toEqual(deck.slice(1, 12));
+    expect(reportSnapshot(game).maxPlayers).toBe(8);
+    expect(() => startGame(ids, "quick", 7, { ...robo, cutSize: 13 })).toThrow("invalid_cut_size");
+    expect(() => startGame([...ids, "i"], "quick", 0, robo)).toThrow("room_full");
+  });
   it("deals clockwise after the dealer and puts the cut packet below the remaining stack", () => {
     const deck = shuffle(newDeck(), seeded(171));
     const game = startGame(["a", "b", "c"], "full", 1, { ...robo, cutSize: 8 }, deck);
@@ -453,7 +465,7 @@ describe("finishing rounds", () => {
     ).toBe(false);
   });
   it("conserves all 108 cards over repeated draw pile recycling", () => {
-    for (let n = 2; n <= 4; n++) {
+    for (let n = 2; n <= 8; n++) {
       let game = start(n);
       const random = seeded(n);
       for (let i = 0; i < 220 && game.phase === 1; i++) {

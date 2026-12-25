@@ -193,7 +193,7 @@ export const games = pgTable(
   (t) => [
     index().on(t.startedAt),
     index().on(t.completedAt.desc()),
-    check("valid_players", sql`${t.playerCount} between 2 and 4`),
+    check("valid_players", sql`${t.playerCount} between 2 and 8`),
     check("valid_game_mode", sql`${t.gameMode} in ('quick','full')`),
     check("valid_game_progress", sql`(${t.status}='in_progress') = (${t.completedAt} is null)`),
   ],

@@ -236,6 +236,68 @@ it("plays a four-player match through two tapped deals, scoring, Elo and lobby r
   expect(ratings.find((r) => r.userId === winner.user.id)?.ratingAfter).toBe(1016);
 });
 
+it("fills eight seats, scores a ranked match and starts a unanimous rematch", async () => {
+  const host = await player("Host");
+  host.client.send({ type: "create_room", data: {} });
+  const { room } = await host.client.next("room_state");
+  const seats = [host];
+  const join = { type: "join_room", data: { roomCode: room.code } } as const;
+  for (let i = 1; i < 8; i++) {
+    const seat = await player("Player " + i);
+    seat.client.send(join);
+    await seat.client.next("room_state");
+    seats.push(seat);
+  }
+  const ninth = await player("Ninth");
+  ninth.client.send(join);
+  expect((await ninth.client.next("error")).code).toBe("room_full");
+
+  // With the ordered test deck, the first packet is twelve cards of one suit.
+  const winner = seats[7]!;
+  for (const round of [1, 2]) {
+    const chooser = round === 1 ? winner : host;
+    host.client.send(
+      round === 1
+        ? { type: "start_game", data: { dealerIndex: 0, gameMode: "full" } }
+        : { type: "start_next_round", data: {} },
+    );
+    await chooser.client.next(
+      "room_state",
+      (d) => d.room.pendingDealChoice?.chooserPlayerId === chooser.playerId,
+    );
+    chooser.client.send({
+      type: "choose_dealing",
+      data: { dealType: "tap", cutSize: 0, order: [7, 6, 5, 4, 3, 2, 1, 0] },
+    });
+    const { game } = await host.client.next("game_state", (d) => d.game?.round === round);
+    expect(game).toMatchObject({
+      phase: round === 1 ? 2 : 3,
+      roundWinnerIndex: 7,
+      drawPileCount: 11,
+    });
+  }
+  const reset = await host.client.next("room_state", (d) => !!d.room.rematch);
+  const gameId = reset.room.rematch!.gameId;
+  const history = await gameHistory(db, winner.user.id, "full", { page: 1, pageSize: 5 });
+  expect(history?.games[0]).toMatchObject({ id: gameId, playerCount: 8, ranked: true, won: true });
+  const ratings = await db
+    .select()
+    .from(schema.ratingChanges)
+    .where(eq(schema.ratingChanges.gameId, gameId));
+  expect(ratings).toHaveLength(8);
+  expect(ratings.find((r) => r.userId === winner.user.id)?.ratingAfter).toBe(1016);
+
+  for (const seat of seats) {
+    seat.client.send({ type: "set_rematch", data: { gameId, ready: true } });
+    await seat.client.next("action_result", (d) => d.action === "set_rematch");
+  }
+  const next = await host.client.next(
+    "room_state",
+    (d) => d.room.pendingDealChoice?.dealerIndex === 2,
+  );
+  expect(next.room.players).toHaveLength(8);
+});
+
 it("sends one update per changed draft to other players and restores it on restart", async () => {
   const { host, guest, code } = await start();
   const revision = async () => {

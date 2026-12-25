@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { card, draft, room, game, mode, socialState } from "./snapshots";
+import { MAX_PLAYERS, card, draft, room, game, mode, socialState } from "./snapshots";
 export * from "./snapshots";
 
 const index = z.int().nonnegative();
@@ -16,7 +16,7 @@ const discard = z.object({ cardIndex: index, card });
 const deal = z.object({
   dealType: z.enum(["round_robin", "tap"]),
   cutSize: index.optional(),
-  order: index.array().max(4).optional(),
+  order: index.array().max(MAX_PLAYERS).optional(),
 });
 const drafts = z.object({ compositions: draft.array().max(17) });
 

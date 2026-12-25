@@ -373,7 +373,9 @@ export function tableCompositionInsertIndexForEdge(
   composition: CompositionSnapshot,
   edge: TableCompositionEdge,
 ) {
-  return edge === "start" ? 0 : composition.cards.length;
+  // Runs are stored low to high, so the left edge extends the high end.
+  const first = composition.type === "run" ? "end" : "start";
+  return edge === first ? 0 : composition.cards.length;
 }
 
 type DraftValidationResult = {

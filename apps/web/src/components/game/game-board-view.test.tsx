@@ -416,6 +416,8 @@ function dragStart(handKey: string) {
 }
 function dragEnd(_handKey: string, overId: string) {
   fireEvent.pointerUp(document, { ...aimAt(overId), buttons: 0 });
+  // jsdom omits the post-drag click that the SDK consumes before the next tap.
+  fireEvent.click(document.body);
 }
 async function dragOver(_handKey: string, overId: string) {
   fireEvent.pointerMove(document, aimAt(overId));
@@ -992,6 +994,63 @@ describe("GameBoardView discard drops", () => {
 });
 
 describe("GameBoardView spectator turn drafts", () => {
+  it("updates only the active player's count and stops subtracting after submission", () => {
+    const run = [5, 6, 7].map((rank) => ({ rank, suit: 0 }));
+    const game = makeGame([], {
+      activeCompositions: [{ type: "run", cards: run, points: 18, complete: false }],
+      turnActivity: {
+        playerId: "player-1",
+        round: 1,
+        turnNumber: 1,
+        draftCompositions: [
+          { id: "new", cards: [0, 1, 2].map((suit) => ({ rank: 9, suit })) },
+          { id: "add", tableIndex: 0, cards: [{ rank: 8, suit: 0 }] },
+        ],
+      },
+    });
+    const active = { ...game.players[0]!, handCount: 9 };
+    const other = { ...active, playerId: "player-2", handCount: 7 };
+    game.players = [active, other];
+    const props = {
+      roomCode: "ROOM",
+      viewerMode: "spectator",
+      playerId: "",
+      players: [
+        ...players,
+        { ...players[0]!, playerId: other.playerId, name: "Blair", seat: 1, isHost: false },
+      ],
+      turnState: { isMyTurn: false, canDrawDeck: false, canDrawDiscard: false, canDiscard: false },
+      onDiscardCard: vi.fn(),
+      onDrawFromDeck: vi.fn(),
+      onDrawFromDiscard: vi.fn(),
+      onPlayTableAndDiscard: vi.fn(),
+      onSendEmote: vi.fn(),
+    } satisfies Omit<ComponentProps<typeof GameBoardView>, "game">;
+    const view = render(<GameBoardView {...props} game={game} />);
+    expect(view.getByLabelText("5 cards").getAttribute("data-card-motion-player")).toBe(
+      active.playerId,
+    );
+    expect(view.getByLabelText("7 cards").getAttribute("data-card-motion-player")).toBe(
+      other.playerId,
+    );
+    view.rerender(<GameBoardView {...props} game={{ ...game, turnActivity: undefined }} />);
+    expect(view.getByLabelText("9 cards")).toBeTruthy();
+    view.rerender(
+      <GameBoardView
+        {...props}
+        game={{
+          ...game,
+          players: [{ ...active, handCount: 5 }, other],
+          turnActivity: {
+            ...game.turnActivity!,
+            compositionActivities: [{ tableIndex: 0, kind: "addition" }],
+          },
+        }}
+      />,
+    );
+    expect(view.getByLabelText("5 cards")).toBeTruthy();
+  });
+
   it("shows a duplicate-key joker reclaim draft as reclaim instead of add", () => {
     const view = render(
       <GameBoardView
@@ -1220,10 +1279,13 @@ describe("GameBoardView tap controls", () => {
       fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
     };
     play(["4 of Diamonds", "5 of Diamonds", "6 of Diamonds"]);
+    expect(view.getByLabelText("4 cards")).toBeTruthy();
     expect(view.getByText("Need 25 pts")).toBeTruthy();
     play(["10 of Hearts", "10 of Diamonds", "10 of Spades"]);
+    expect(view.getByLabelText("1 card")).toBeTruthy();
     expect(view.getByText("Choose a discard")).toBeTruthy();
     fireEvent.click(view.getByLabelText("10 of Spades"));
+    expect(view.getByLabelText("2 cards")).toBeTruthy();
     expect(view.getByText("Need 5 pts")).toBeTruthy();
     expect(props.onPlayTableAndDiscard).not.toHaveBeenCalled();
   });
@@ -1239,6 +1301,22 @@ describe("GameBoardView tap controls", () => {
     fireEvent.click(view.getByLabelText("Q of Hearts"));
     fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
     expect(view.getByText("Select cards")).toBeTruthy();
+  });
+
+  it("sorts the hand descending by rank or by suit, keeping identical cards stable", async () => {
+    const game = makeGame([
+      { rank: 7, suit: 3 },
+      { rank: 13, suit: 0 },
+      { rank: 7, suit: 0 },
+      { rank: 1, suit: 3 },
+      { isJoker: true },
+      { rank: 7, suit: 3 },
+    ]);
+    const view = render(<GameBoardView {...options(game)} roomCode="SORT" />);
+    await chooseHandAction(view, "Sort by rank");
+    expect(handOrder()).toEqual(["joker-1", "13-0-1", "7-3-1", "7-3-2", "7-0-1", "1-3-1"]);
+    await chooseHandAction(view, "Sort by suit");
+    expect(handOrder()).toEqual(["joker-1", "7-3-1", "7-3-2", "1-3-1", "13-0-1", "7-0-1"]);
   });
 
   it("tracks the taken discard through sorting and accepts an identical card in a draft", async () => {
@@ -1272,6 +1350,45 @@ describe("GameBoardView tap controls", () => {
     expect(marked()).toBe(view.getAllByLabelText("7 of Spades")[1]!);
   });
 
+  it.each([5, 7])("keeps the joker preview when dropped from hand onto %i", async (edge) => {
+    const ranks = edge === 5 ? [5, 6, 7] : [7, 6, 5];
+    const cards = ranks.map((rank) => ({ rank, suit: 3 }));
+    const props = options(makeGame([...cards, { isJoker: true }, { rank: 2, suit: 0 }]));
+    const view = render(<GameBoardView {...props} />);
+    for (const rank of ranks) fireEvent.click(view.getByLabelText(`${rank} of Spades`));
+    fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+    await act(async () => dragStart("joker-1"));
+    await act(async () => dragOver("joker-1", `${edge}-3-1`));
+    const preview = {
+      compositions: [expect.objectContaining({ cards: [{ isJoker: true }, ...cards] })],
+    };
+    expect(props.onUpdateTurnDrafts).toHaveBeenLastCalledWith(preview);
+    await act(async () => dragEnd("joker-1", `${edge}-3-1`));
+    expect(props.onUpdateTurnDrafts).toHaveBeenLastCalledWith(preview);
+  });
+
+  it("moves a joker to the high end of a run using the displayed order", async () => {
+    const cards = [7, 5, 6].map((rank) => ({ rank, suit: 3 }));
+    const props = options(makeGame([...cards, { isJoker: true }, { rank: 2, suit: 0 }]));
+    const view = render(<GameBoardView {...props} />);
+    for (const name of ["7 of Spades", "5 of Spades", "6 of Spades", "Joker"])
+      fireEvent.click(view.getByLabelText(name));
+    fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+    const order = () =>
+      Array.from(view.container.querySelectorAll(".table-draft [data-drag-id]"), (el) =>
+        el.getAttribute("data-drag-id"),
+      );
+    expect(order()).toEqual(["7-3-1", "6-3-1", "5-3-1", "joker-1"]);
+    await act(async () => dragStart("joker-1"));
+    await act(async () => dragEnd("joker-1", "7-3-1"));
+    expect(order()).toEqual(["joker-1", "7-3-1", "6-3-1", "5-3-1"]);
+    expect(props.onUpdateTurnDrafts).toHaveBeenLastCalledWith({
+      compositions: [
+        expect.objectContaining({ cards: [{ isJoker: true }, cards[0], cards[2], cards[1]] }),
+      ],
+    });
+  });
+
   it("only sends staged cards, then submits a single play and discard", () => {
     const run = [
       { rank: 5, suit: 3 },
@@ -1287,6 +1404,11 @@ describe("GameBoardView tap controls", () => {
     expect(props.onUpdateTurnDrafts).toHaveBeenLastCalledWith({
       compositions: [expect.objectContaining({ cards: run })],
     });
+    expect(
+      Array.from(view.container.querySelectorAll("[data-composition-card-wrap]"), (el) =>
+        el.getAttribute("data-card-rank"),
+      ),
+    ).toEqual(["7", "6", "5"]);
     fireEvent.click(view.getByLabelText("Q of Hearts"));
     fireEvent.click(view.getByRole("button", { name: "Discard Q of Hearts" }));
     expect(props.onPlayTableAndDiscard).toHaveBeenCalledExactlyOnceWith(
@@ -1317,7 +1439,7 @@ describe("GameBoardView tap controls", () => {
     for (const rank of [5, 6, 7]) fireEvent.click(view.getByLabelText(`${rank} of Spades`));
     fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
     fireEvent.click(view.getByLabelText("8 of Hearts"));
-    fireEvent.click(view.getByLabelText("Add to end of composition 1"));
+    fireEvent.click(view.getByLabelText("Add to start of composition 1"));
     await act(async () => dragStart("12-1-1"));
     await act(async () => dragOver("12-1-1", "6-3-1"));
     await act(async () => dragEnd("12-1-1", "discard-pile"));
@@ -1375,14 +1497,14 @@ describe("GameBoardView tap controls", () => {
     expect(props.onPlayTableAndDiscard).not.toHaveBeenCalled();
   });
 
-  it("keeps the tapped order at the start of a run and can undo the placement", async () => {
+  it("extends both ends of a descending run and submits additions in server order", async () => {
     const start = [
       { rank: 3, suit: 0 },
       { rank: 4, suit: 0 },
     ];
     const last = { rank: 12, suit: 0 };
     const props = options(
-      makeGame([...start, last], {
+      makeGame([...start, { rank: 8, suit: 0 }, { rank: 9, suit: 0 }, last], {
         activeCompositions: [
           {
             type: "run",
@@ -1399,21 +1521,41 @@ describe("GameBoardView tap controls", () => {
     );
     const view = render(<GameBoardView {...props} />);
     const add = () => {
-      fireEvent.click(view.getByLabelText("3 of Hearts"));
       fireEvent.click(view.getByLabelText("4 of Hearts"));
+      fireEvent.click(view.getByLabelText("3 of Hearts"));
+      fireEvent.click(view.getByLabelText("Add to end of composition 1"));
+      fireEvent.click(view.getByLabelText("9 of Hearts"));
+      fireEvent.click(view.getByLabelText("8 of Hearts"));
       fireEvent.click(view.getByLabelText("Add to start of composition 1"));
     };
     add();
     expect(view.container.querySelectorAll(".hand-cell")).toHaveLength(1);
+    expect(view.getByLabelText("1 card")).toBeTruthy();
     await chooseHandAction(view, "Reset");
-    expect(view.container.querySelectorAll(".hand-cell")).toHaveLength(3);
+    expect(view.getByLabelText("5 cards")).toBeTruthy();
+    expect(view.container.querySelectorAll(".hand-cell")).toHaveLength(5);
     add();
+    expect(
+      Array.from(view.container.querySelectorAll("[data-composition-card-wrap]"), (el) =>
+        el.getAttribute("data-card-rank"),
+      ),
+    ).toEqual(["9", "8", "7", "6", "5", "4", "3"]);
     fireEvent.click(view.getByLabelText("Q of Hearts"));
     fireEvent.click(view.getByRole("button", { name: "Discard Q of Hearts" }));
     expect(props.onPlayTableAndDiscard).toHaveBeenCalledExactlyOnceWith(
       {
         compositions: [],
-        additions: [{ compositionIndex: 0, insertIndex: 0, cards: start }],
+        additions: [
+          {
+            compositionIndex: 0,
+            insertIndex: 3,
+            cards: [
+              { rank: 8, suit: 0 },
+              { rank: 9, suit: 0 },
+            ],
+          },
+          { compositionIndex: 0, insertIndex: 0, cards: start },
+        ],
         reclaims: [],
       },
       0,
@@ -1432,9 +1574,14 @@ describe("GameBoardView tap controls", () => {
           activeCompositions: [
             {
               type: "run",
-              cards: [{ rank: 5, suit: 0 }, { isJoker: true }, { rank: 7, suit: 0 }],
+              cards: [
+                { rank: 5, suit: 0 },
+                { isJoker: true },
+                { rank: 7, suit: 0 },
+                { rank: 8, suit: 0 },
+              ],
               jokerRepresentations: { 1: [{ rank: 6, suit: 0 }] },
-              points: 18,
+              points: 26,
               complete: false,
             },
           ],
@@ -1448,8 +1595,16 @@ describe("GameBoardView tap controls", () => {
     await chooseHandAction(view, "Clear selection");
     fireEvent.click(view.getByLabelText("6 of Hearts"));
     fireEvent.click(view.getByLabelText("Replace joker in composition 1"));
+    expect(view.getByLabelText("2 cards")).toBeTruthy();
+    expect(
+      Array.from(view.container.querySelectorAll("[data-composition-card-wrap]"), (el) =>
+        el.getAttribute("data-card-rank"),
+      ),
+    ).toEqual(["8", "7", "6", "5"]);
     fireEvent.click(view.getByLabelText("Joker"));
     expect(view.queryByRole("button", { name: /^Discard/ })).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+    expect(view.getByLabelText("1 card")).toBeTruthy();
     expect(props.onDiscardCard).not.toHaveBeenCalled();
   });
 

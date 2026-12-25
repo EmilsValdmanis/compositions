@@ -206,7 +206,7 @@ describe("draftPreviewForComposition", () => {
       [...view.container.querySelectorAll<HTMLElement>("[aria-label]")].map((card) =>
         card.getAttribute("aria-label"),
       ),
-    ).toEqual(["10 of Hearts", "Joker", "Q of Hearts", "K of Hearts", "A of Hearts"]);
+    ).toEqual(["A of Hearts", "K of Hearts", "Q of Hearts", "Joker", "10 of Hearts"]);
     expect(view.queryByText("#1")).toBeNull();
     expect(view.queryByText("30 pts")).toBeNull();
     expect(view.container.querySelectorAll('[data-spectator-card-motion="addition"]')).toHaveLength(
@@ -353,6 +353,18 @@ describe("draftPreviewForComposition", () => {
 });
 
 describe("GameBoardTable draft total", () => {
+  it("shows a drafted low ace last for spectators, even with an unordered run", () => {
+    const view = renderDraftTable(
+      false,
+      [2, 1, 3].map((rank) => ({ rank, suit: 0 })),
+    );
+    expect(
+      Array.from(view.container.querySelectorAll("[data-composition-card-wrap]"), (el) =>
+        el.getAttribute("data-card-rank"),
+      ),
+    ).toEqual(["3", "2", "1"]);
+  });
+
   it("marks remote draft compositions and cards for spectator motion", () => {
     const view = renderDraftTable(false, undefined, "player-2");
 

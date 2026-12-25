@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const MAX_PLAYERS = 8;
+
 export const PLAYER_EMOTES = [
   "👋",
   "👍",
@@ -99,7 +101,7 @@ export const game = z.object({
   dealerIndex: index,
   roundWinnerIndex: z.int(),
   turn,
-  players: playerState.array(),
+  players: playerState.array().max(MAX_PLAYERS),
   hand: card.array(),
   drawPileCount: index,
   discardPile: card.array(),
@@ -152,7 +154,7 @@ export const rematch = z.object({
   gameId: z.uuid(),
   gameMode: mode,
   dealerIndex: index,
-  readyPlayerIds: z.string().array().max(4),
+  readyPlayerIds: z.string().array().max(MAX_PLAYERS),
 });
 export type RematchSnapshot = z.infer<typeof rematch>;
 
@@ -167,7 +169,7 @@ export const room = z.object({
   endProposal: endProposal.optional(),
   conclusion: conclusion.optional(),
   spectatorCount: index.optional(),
-  players: player.array(),
+  players: player.array().max(MAX_PLAYERS),
 });
 export type RoomSnapshot = z.infer<typeof room>;
 

@@ -16,6 +16,7 @@ The app supports two game modes:
 
 ## Setup
 
+- **2 to 8 players** can play in either game mode.
 - Use **2 shuffled decks** (including jokers).
 - Each player is dealt **12 cards** during the dealing phase.
 - After all hands are dealt, the **draw deck** is formed from the undealt
