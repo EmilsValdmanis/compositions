@@ -73,28 +73,31 @@ it("cancels the backoff immediately when the caller leaves", async () => {
   expect(send).toHaveBeenCalledTimes(1);
 });
 
-it("wakes the API before handing an old sign-in tab to Google exactly once", async () => {
-  vi.stubEnv("VITE_GAME_SERVER_URL", "https://api.example.test");
-  const assign = vi.fn<(target: URL) => void>();
-  vi.stubGlobal("window", { location: { assign } });
-  using send = spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(new Response(null, { status: 502 }))
-    .mockResolvedValueOnce(Response.json({ status: "ok" }));
-  vi.advanceTimersByTime(600_000);
-  const login = authClient.signInWithGoogle("/en?room=ABC");
-  expect(assign).not.toHaveBeenCalled();
-  await vi.advanceTimersByTimeAsync(250);
-  await login;
-  expect(send).toHaveBeenCalledTimes(2);
-  for (const [input] of send.mock.calls)
-    expect(input instanceof URL && input.href).toBe("https://api.example.test/health");
-  expect(assign).toHaveBeenCalledTimes(1);
-  const target = assign.mock.calls[0]![0];
-  expect(target.pathname).toBe("/auth/google");
-  expect(target.searchParams.get("returnTo")).toBe("/en?room=ABC");
-});
+it.each([0, 600_000])(
+  "wakes the API before a single Google redirect at tab age %i ms",
+  async (age) => {
+    vi.stubEnv("VITE_GAME_SERVER_URL", "https://api.example.test");
+    const assign = vi.fn<(target: URL) => void>();
+    vi.stubGlobal("window", { location: { assign } });
+    using send = spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 502 }))
+      .mockResolvedValueOnce(Response.json({ status: "ok" }));
+    vi.advanceTimersByTime(age);
+    const login = authClient.signInWithGoogle("/en?room=ABC");
+    expect(assign).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(250);
+    await login;
+    expect(send).toHaveBeenCalledTimes(2);
+    for (const [input] of send.mock.calls)
+      expect(input instanceof URL && input.href).toBe("https://api.example.test/health");
+    expect(assign).toHaveBeenCalledTimes(1);
+    const target = assign.mock.calls[0]![0];
+    expect(target.pathname).toBe("/auth/google");
+    expect(target.searchParams.get("returnTo")).toBe("/en?room=ABC");
+  },
+);
 
-it("skips the probe on a fresh page and never resends an auth POST", async () => {
+it("skips the probe on a fresh signed-in page and never resends a sign-out POST", async () => {
   vi.stubEnv("VITE_GAME_SERVER_URL", "https://api.example.test");
   using send = spyOn(globalThis, "fetch").mockResolvedValueOnce(
     new Response(null, { status: 502 }),
@@ -104,20 +107,29 @@ it("skips the probe on a fresh page and never resends an auth POST", async () =>
   expect(send.mock.calls[0]![1]?.method).toBe("POST");
 });
 
-it("posts a guest name once with cookies and returns to a local invite", async () => {
+it("retries a cold API before posting a guest name once and returning to a local invite", async () => {
   vi.stubEnv("VITE_GAME_SERVER_URL", "https://api.example.test");
   const origin = "https://play.example.test";
   const assign = vi.fn<(url: URL) => void>();
   vi.stubGlobal("window", { location: { assign, origin } });
-  using send = spyOn(globalThis, "fetch")
-    .mockResolvedValueOnce(new Response(null, { status: 204 }))
-    .mockResolvedValueOnce(new Response(null, { status: 204 }))
-    .mockResolvedValueOnce(new Response(null, { status: 429 }))
-    .mockResolvedValueOnce(new Response(null, { status: 503 }));
-  expect(await authClient.signInAsGuest("Jānis", "/lv?room=ABCDEF")).toBe("success");
-  const endpoint = send.mock.calls[0]![0];
+  using send = spyOn(globalThis, "fetch").mockResolvedValueOnce(
+    new Response(null, { status: 502 }),
+  );
+  for (const status of [204, 204, 429, 503]) {
+    send.mockResolvedValueOnce(Response.json({ status: "ok" }));
+    send.mockResolvedValueOnce(new Response(null, { status }));
+  }
+  const login = authClient.signInAsGuest("Jānis", "/lv?room=ABCDEF");
+  await vi.advanceTimersByTimeAsync(250);
+  expect(await login).toBe("success");
+  expect(send).toHaveBeenCalledTimes(3);
+  for (const [input, init] of send.mock.calls.slice(0, 2)) {
+    expect(input instanceof URL && input.href).toBe("https://api.example.test/health");
+    expect(init?.method ?? "GET").toBe("GET");
+  }
+  const endpoint = send.mock.calls[2]![0];
   expect(endpoint instanceof URL && endpoint.href).toBe("https://api.example.test/auth/guest");
-  expect(send.mock.calls[0]![1]).toMatchObject({
+  expect(send.mock.calls[2]![1]).toMatchObject({
     method: "POST",
     credentials: "include",
     body: JSON.stringify({ name: "Jānis" }),
@@ -128,5 +140,5 @@ it("posts a guest name once with cookies and returns to a local invite", async (
   expect(await authClient.signInAsGuest("Lina", "/")).toBe("limited");
   await expect(authClient.signInAsGuest("Lina", "/")).rejects.toThrow();
   expect(assign).toHaveBeenCalledTimes(2);
-  expect(send).toHaveBeenCalledTimes(4);
+  expect(send.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(4);
 });

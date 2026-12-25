@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "description": "Reject scanner requests for PHP, WordPress, repository metadata and private configuration",
+      "priority": 10,
+      "enabled": true,
+      "if": {
+        "or": [
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": ".php"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/.env"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/.git"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/.hg/"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/.svn/"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/.ssh/"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/.aws/"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/.kube/"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/.docker/"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/.composer/"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/.npmrc"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/.netrc"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/wp-admin"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/wp-content/"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/wp-includes/"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/credentials.json"
+          },
+          {
+            "attr": "http.path",
+            "op": "contains",
+            "value": "/service-account.json"
+          }
+        ]
+      },
+      "then": {
+        "action": "block",
+        "params": {
+          "status": 404,
+          "body": "Not Found"
+        }
+      }
+    }
+  ]
+}
