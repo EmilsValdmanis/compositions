@@ -21,11 +21,7 @@ export function createAuth(db: Database, config: AuthConfig) {
     // The server reports sanitized errors. Adapter logs can include raw session tokens.
     logger: { disabled: true },
     trustedOrigins: [config.FRONTEND_URL],
-    database: drizzleAdapter(db, {
-      provider: "pg",
-      schema: { ...schema, user: schema.authUserTable() },
-      transaction: true,
-    }),
+    database: drizzleAdapter(db, { provider: "pg", schema, transaction: true }),
     plugins: [
       anonymous({
         // A quick game can still refer to the guest after the session ends.
