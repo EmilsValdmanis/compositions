@@ -67,7 +67,15 @@ export function gameSoundsForStateChange(previous: LobbyState, current: LobbySta
   }
 
   if (previous.game.turn.number !== current.game.turn.number) {
-    sounds.push("card-discard");
+    const previousSeat = previous.game.turn.playerIndex;
+    const player = current.game.players[previousSeat];
+    const lastCard =
+      current.room?.phase === "in_progress" &&
+      current.game.turn.number === previous.game.turn.number + 1 &&
+      player?.handCount === 1 &&
+      !player.forfeited &&
+      (previous.game.players[previousSeat]?.handCount ?? 0) > 1;
+    sounds.push(lastCard ? "last-card" : "card-discard");
     if (current.room?.phase === "in_progress" && current.game.turn.playerId === current.playerId) {
       sounds.push("turn-start");
     }

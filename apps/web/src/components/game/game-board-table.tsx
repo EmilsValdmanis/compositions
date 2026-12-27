@@ -221,7 +221,7 @@ function EditableNewDraft({
   const { pointTotal, complete } = composition;
   const selection = use(BoardSelection);
   return (
-    <div data-onboarding-target="new-composition" className="w-fit rounded-3xl">
+    <div className="w-fit rounded-3xl">
       <GameBoardDraftDropZone
         id={draftCompositionDropId(composition.id)}
         completedComposition={complete}
@@ -282,7 +282,6 @@ function DraftCompositionsSection({
   turnPlayerId,
   animateStagedDrafts,
   invalidCompositionIds,
-  showNewCompositionDropCue,
 }: {
   sectionRef: RefObject<HTMLDivElement | null>;
   opening: boolean;
@@ -293,23 +292,9 @@ function DraftCompositionsSection({
   turnPlayerId?: string;
   animateStagedDrafts: boolean;
   invalidCompositionIds: Set<string>;
-  showNewCompositionDropCue: boolean;
 }) {
-  const selection = use(BoardSelection);
   return (
     <div ref={sectionRef} className="draft-sets">
-      {showNewCompositionDropCue && newCompositions.length === 0 ? (
-        <button
-          type="button"
-          data-onboarding-target="new-composition"
-          className="draft-cue"
-          disabled={!selection?.selected.length}
-          onClick={() => selection?.place({ type: "new" })}
-        >
-          <HugeiconsIcon icon={Cards01Icon} className="size-5" aria-hidden="true" />
-          {m.onboarding_drop_cards_here()}
-        </button>
-      ) : null}
       {total !== undefined ? <DraftTotal points={total} opening={opening} /> : null}
 
       <AnimatePresence initial={false} mode="popLayout">
@@ -452,7 +437,6 @@ export function GameBoardTable({
   openingTurn = false,
   invalidCompositionIds = new Set<string>(),
   invalidEntryKeys = new Set<string>(),
-  showNewCompositionDropCue = false,
 }: {
   table: ReturnType<typeof boardTableState>;
   players: PlayerSnapshot[];
@@ -461,7 +445,6 @@ export function GameBoardTable({
   openingTurn?: boolean;
   invalidCompositionIds?: Set<string>;
   invalidEntryKeys?: Set<string>;
-  showNewCompositionDropCue?: boolean;
 }) {
   const shouldReduceMotion = useShouldReduceMotion();
   const { newCompositions, activity: turnActivity } = table;
@@ -475,21 +458,20 @@ export function GameBoardTable({
     const previousCount = previousNewCompositionCountRef.current;
     previousNewCompositionCountRef.current = newCompositions.length;
 
-    if (newCompositions.length <= previousCount && !showNewCompositionDropCue) {
+    if (newCompositions.length <= previousCount) {
       return;
     }
 
     draftSectionRef.current?.lastElementChild?.scrollIntoView?.({
-      behavior: shouldReduceMotion || showNewCompositionDropCue ? "auto" : "smooth",
+      behavior: shouldReduceMotion ? "auto" : "smooth",
       block: "nearest",
       inline: "nearest",
     });
-  }, [newCompositions.length, shouldReduceMotion, showNewCompositionDropCue]);
+  }, [newCompositions.length, shouldReduceMotion]);
 
   return (
     <div
       data-drop-id={canCompose ? NEW_COMPOSITION_DROP_ID : undefined}
-      data-onboarding-target="table"
       data-over={isOverNewCompositionBoard || undefined}
       className="table-surface"
     >
@@ -502,7 +484,7 @@ export function GameBoardTable({
           activityByIndex={table.activityByIndex}
           openingTurn={openingTurn}
           players={players}
-          canCompose={canCompose && !showNewCompositionDropCue}
+          canCompose={canCompose}
           viewerPlayerId={viewerPlayerId}
           invalidEntryKeys={invalidEntryKeys}
         />
@@ -519,7 +501,6 @@ export function GameBoardTable({
             turnActivity?.playerId && turnActivity.playerId !== viewerPlayerId,
           )}
           invalidCompositionIds={invalidCompositionIds}
-          showNewCompositionDropCue={showNewCompositionDropCue}
         />
       </TableScrollArea>
     </div>

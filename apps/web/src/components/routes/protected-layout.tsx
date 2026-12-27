@@ -6,7 +6,6 @@ import { AutoConnectWebSocket } from "#/components/routes/auto-connect-websocket
 import { AppSidebar } from "#/components/app-sidebar";
 import { GlobalConnectionRecoveryDialog } from "#/components/connection-recovery-dialog";
 import { GameControlsMenu } from "#/components/game/game-controls-menu";
-import { GameOnboardingProvider } from "#/components/game/game-onboarding-provider";
 import { NotificationsDropdown } from "#/components/social/notifications-dropdown";
 import { ThemeSwitcher } from "#/components/theme-switcher";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "#/components/ui/sidebar";
@@ -19,13 +18,7 @@ export function ProtectedLayout({ children = <Outlet /> }: { children?: React.Re
 
   return (
     <GameWebSocketProvider key={playerID}>
-      <GameOnboardingProvider
-        isGuest={session?.user.isGuest}
-        completedVersion={session?.user.onboardingVersion ?? null}
-        requiredVersion={session?.user.requiredOnboardingVersion ?? null}
-      >
-        <AppShell>{children}</AppShell>
-      </GameOnboardingProvider>
+      <AppShell>{children}</AppShell>
       <AutoConnectWebSocket />
     </GameWebSocketProvider>
   );

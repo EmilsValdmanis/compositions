@@ -1,7 +1,6 @@
 import { vibrate } from "#/lib/haptics";
 import { minimumOpeningPoints } from "@compositions/game";
 import { m } from "#/paraglide/messages.js";
-import { cardsEqual } from "./card";
 import { useTapMotion } from "./use-tap-motion";
 import { createContext, useState, type RefObject } from "react";
 import type { GameBoardOptions, useGameBoard } from "./use-game-board";
@@ -18,7 +17,7 @@ export function useBoardSelection(
   board: Board,
   boardRef: RefObject<HTMLElement | null>,
 ) {
-  const { game, playerId, turnState, guidance } = options;
+  const { game, playerId, turnState } = options;
   const motion = useTapMotion(boardRef, game);
   const scope =
     turnState.canDiscard && game && game.turn.playerId === playerId ? board.scope : null;
@@ -31,10 +30,6 @@ export function useBoardSelection(
         )
       : [];
   const keys = handEntryOrder(selected);
-  // A practice turn has one target run. Combining input methods should
-  // finish that run even if a player dragged just one of its cards first.
-  const guidingRun = guidance?.stage === "compose";
-  const practiceDraft = guidingRun ? board.table.newCompositions[0] : undefined;
 
   function turnPrompt() {
     if (board.readyToDiscard) return m.board_ready();
@@ -44,12 +39,6 @@ export function useBoardSelection(
       return m.board_opening_remaining({ count: minimumOpeningPoints - total });
     }
     return m.board_select();
-  }
-
-  function canStage(key: string) {
-    if (!guidance?.targetRun) return true;
-    const entry = board.allEntryByKey.get(key);
-    return Boolean(entry && guidance.targetRun.some((card) => cardsEqual(card, entry.card)));
   }
 
   function clear() {
@@ -65,16 +54,13 @@ export function useBoardSelection(
       playGameSound("card-place");
       return;
     }
-    if (guidingRun && !canStage(key)) return;
     const remove = keys.includes(key);
     setPicked({ scope, keys: remove ? keys.filter((id) => id !== key) : [...keys, key] });
     playGameSound(remove ? "card-place" : "card-pickup");
   }
 
-  function place(request: DraftTarget) {
+  function place(target: DraftTarget) {
     if (!scope || !game || !keys.length) return;
-    if (guidance && request.type === "table") return;
-    const target: DraftTarget = practiceDraft ? { type: "draft", id: practiceDraft.id } : request;
     motion.beforeReflow();
     const id = board.newDraftId();
     board.updateDraft((current) => {
@@ -99,14 +85,10 @@ export function useBoardSelection(
     motion.capture({ source: from });
     if (from === "deck") options.onDrawFromDeck();
     else options.onDrawFromDiscard();
-    guidance?.onDrawSettled();
   }
 
   const discardable =
-    !board.requiredKey &&
-    guidance?.stage !== "compose" &&
-    selected.length === 1 &&
-    !selected[0]?.isVirtual
+    !board.requiredKey && selected.length === 1 && !selected[0]?.isVirtual
       ? selected[0]
       : undefined;
   function discard() {
@@ -138,10 +120,9 @@ export function useBoardSelection(
     cancelTap: motion.cancel,
     selected,
     keys,
-    canStartGroup: !guidance && (selected.length > 1 || Boolean(selected[0]?.isVirtual)),
+    canStartGroup: selected.length > 1 || Boolean(selected[0]?.isVirtual),
     requiredKey: board.requiredKey,
     turnPrompt,
-    canStage,
     canSelect: Boolean(scope),
     clear,
     toggle,
@@ -149,15 +130,14 @@ export function useBoardSelection(
     draw,
     discardable,
     discard,
-    handMenu:
-      game && !guidance
-        ? {
-            sort,
-            byRank,
-            clear: keys.length ? clear : null,
-            reset: board.draftCompositions.length ? reset : null,
-          }
-        : null,
+    handMenu: game
+      ? {
+          sort,
+          byRank,
+          clear: keys.length ? clear : null,
+          reset: board.draftCompositions.length ? reset : null,
+        }
+      : null,
   };
 }
 

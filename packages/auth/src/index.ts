@@ -12,8 +12,6 @@ export interface AuthConfig {
   COOKIE_DOMAIN?: string;
 }
 
-export const requiredOnboardingVersion = 1;
-
 export function createAuth(db: Database, config: AuthConfig) {
   const domain = config.COOKIE_DOMAIN;
   return betterAuth({
@@ -46,7 +44,6 @@ export function createAuth(db: Database, config: AuthConfig) {
       },
       additionalFields: {
         isAdmin: { type: "boolean", required: true, defaultValue: false, input: false },
-        onboardingVersion: { type: "number", required: true, defaultValue: 0, input: false },
       },
     },
     session: {

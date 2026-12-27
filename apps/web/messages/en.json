@@ -59,7 +59,6 @@
   "friend_request_received": "Request received",
   "social_action_failed": "Couldn’t complete that action.",
   "rules": "Rules",
-  "tutorial": "Tutorial",
   "haptic_feedback": "Haptic feedback",
   "sound_effects": "Sound effects",
   "reduce_motion": "Reduce motion",
@@ -69,7 +68,6 @@
   "theme_system": "System",
   "sign_out": "Sign out",
   "sign_in_google": "Sign in with Google",
-  "skip_practice": "Skip practice",
   "play_as_guest": "Play as guest",
   "guest": "Guest",
   "guest_name": "Name at the table",
@@ -320,6 +318,8 @@
       }
     }
   ],
+  "winning_hand": "{name}’s winning hand",
+  "six_pairs_win": "Six pairs",
   "leftover_hand": "{name}’s remaining cards",
   "player_cards_left": [
     {
@@ -334,47 +334,6 @@
   "waiting_for_host": "Waiting for the host.",
   "start_next_round": "Start next round",
   "rules_description": "A quick guide to turns, compositions, jokers, scoring, and winning.",
-  "onboarding_progress": "Tutorial progress",
-  "onboarding_begin": "Start turn",
-  "onboarding_done": "Start playing",
-  "onboarding_waiting_for_action": "Your move",
-  "onboarding_cards_placed": [
-    {
-      "declarations": ["input total", "local totalPlural = total: plural"],
-      "selectors": ["totalPlural"],
-      "match": {
-        "totalPlural=one": "{count} of {total} card placed",
-        "totalPlural=other": "{count} of {total} cards placed"
-      }
-    }
-  ],
-  "onboarding_practice_game": "Practice game",
-  "onboarding_practice_description": "Practice freely — nothing here affects your stats.",
-  "onboarding_practice_badge": "Tutorial",
-  "onboarding_welcome_eyebrow": "Practice round",
-  "onboarding_welcome_title": "Let’s play one turn together",
-  "onboarding_welcome_description": "Try one turn. Draw a card, build a run, then discard.",
-  "onboarding_orientation_eyebrow": "Board tour",
-  "onboarding_orientation_title": "Around the table",
-  "onboarding_orientation_description": "Draw from the deck, organize cards in your hand, and build sets or runs on the table. End your turn by discarding one card.",
-  "onboarding_orientation_done": "Got it",
-  "onboarding_orientation_hand": "Your hand",
-  "onboarding_orientation_piles": "Draw & discard",
-  "onboarding_orientation_composition": "Table",
-  "onboarding_draw_eyebrow": "1 · Draw",
-  "onboarding_draw_title": "Draw from the deck",
-  "onboarding_draw_hint": "Tap the deck or drag its top card into your hand.",
-  "onboarding_compose_eyebrow": "2 · Build",
-  "onboarding_compose_title": "Build a spade run",
-  "onboarding_compose_hint": "Select 5♠, 6♠ and 7♠, then tap the marked spot on the table. You can also drag the cards there.",
-  "onboarding_drop_cards_here": "Drop the run here",
-  "onboarding_discard_eyebrow": "3 · Discard",
-  "onboarding_discard_title": "Discard to end your turn",
-  "onboarding_discard_hint": "Select the Queen and tap the discard pile, or drag her onto it.",
-  "onboarding_complete_eyebrow": "Turn complete",
-  "onboarding_complete_title": "Nice — you finished a turn",
-  "onboarding_complete_description": "You drew a card, made a run and discarded. You’re ready for a game.",
-  "onboarding_completion_error": "Couldn’t save your progress. Please try again.",
   "quick_rules": "Quick rules",
   "two_decks": "2 decks",
   "goal": "Goal",

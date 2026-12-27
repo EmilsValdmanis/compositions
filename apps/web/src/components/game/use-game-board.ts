@@ -5,7 +5,6 @@ import { boardTableState } from "./game-board-table-state";
 import type {
   ActionResult,
   CardSnapshot,
-  DraftCompositionSnapshot,
   GameSnapshot,
   TablePlayRequest,
   TurnDraftUpdateRequest,
@@ -47,18 +46,6 @@ export type GameBoardOptions = {
     card: CardSnapshot,
   ) => Promise<ActionResult> | void;
   onUpdateTurnDrafts?: (update: TurnDraftUpdateRequest) => void;
-  guidance?: {
-    stage: "orientation" | "draw" | "compose" | "discard";
-    targetRun?: readonly CardSnapshot[];
-    onDrawSettled: () => void;
-    onDrawDragStateChange: (isDragging: boolean) => void;
-    onDraftStateChange: (state: {
-      hasDraftedCompositions: boolean;
-      canSubmitTablePlay: boolean;
-      draftCompositions: DraftCompositionSnapshot[];
-      isDraggingCard: boolean;
-    }) => void;
-  };
 };
 
 const emptyDrafts: DraftComposition[] = [];
@@ -115,7 +102,6 @@ export function useGameBoard(
     roomCode,
     playerId,
     turnState,
-    guidance,
     onUpdateTurnDrafts,
     onDiscardCard,
     onPlayTableAndDiscard,
@@ -195,13 +181,12 @@ export function useGameBoard(
     availableHandEntries.length &&
     availableHandEntries.every((entry) => !entry.isVirtual),
   );
-  const isGuided = Boolean(guidance);
   useEffect(() => {
-    if (turn && !isGuided) toast.info(m.your_turn(), { id: `your-turn:${turn}`, duration: 1_600 });
-  }, [turn, isGuided]);
+    if (turn) toast.info(m.your_turn(), { id: `your-turn:${turn}`, duration: 1_600 });
+  }, [turn]);
   useDraftSync(scope, views, onUpdateTurnDrafts);
 
-  function commitDraft(next: DraftState, preview: boolean) {
+  function commitDraft(next: DraftState) {
     setInvalidDraft(null);
     const current = latest.current;
     if (
@@ -211,20 +196,6 @@ export function useGameBoard(
     ) {
       latest.current = next;
       setDraft(next);
-    }
-    if (guidance) {
-      const drafts = resolveDraftViews(active, next.compositions, rawHand).draftedCompositionsView;
-      const hasOpened =
-        game?.players.find((player) => player.playerId === playerId)?.hasOpened ?? false;
-      guidance.onDraftStateChange({
-        hasDraftedCompositions: drafts.length > 0,
-        canSubmitTablePlay:
-          turnState.canDiscard &&
-          drafts.length > 0 &&
-          validateOpeningTablePlay(hasOpened, drafts).canSubmit,
-        draftCompositions: drafts.map(buildDraftCompositionSnapshot),
-        isDraggingCard: preview,
-      });
     }
   }
 
@@ -239,13 +210,13 @@ export function useGameBoard(
         ? (current?.baselineOrder ?? (compositions.length ? handEntryOrder(hand) : null))
         : null;
 
-    commitDraft({ scope, compositions, baselineOrder }, preview);
+    commitDraft({ scope, compositions, baselineOrder });
   }
 
   function resetDraft() {
     const current = latest.current;
     if (current.scope === scope && current.baselineOrder) orderHand(current.baselineOrder);
-    commitDraft({ scope, compositions: [], baselineOrder: null }, false);
+    commitDraft({ scope, compositions: [], baselineOrder: null });
   }
 
   async function discard(key: string) {

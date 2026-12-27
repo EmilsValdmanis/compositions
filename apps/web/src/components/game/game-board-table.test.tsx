@@ -479,7 +479,7 @@ describe("GameBoardTable draft total", () => {
 });
 
 describe("GameBoardTable draft placement", () => {
-  it("scrolls the tutorial cue and newly created compositions into view", () => {
+  it("scrolls newly created compositions into view", () => {
     const originalScrollIntoView = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
       "scrollIntoView",
@@ -491,12 +491,11 @@ describe("GameBoardTable draft placement", () => {
       value: scrollIntoView,
     });
 
-    const renderTable = (newCompositions: DraftedCompositionView[], showCue = false) => (
+    const renderTable = (newCompositions: DraftedCompositionView[]) => (
       <>
         <TableFromSnapshots
           tableCompositions={[]}
           newCompositions={newCompositions}
-          showNewCompositionDropCue={showCue}
           players={[]}
           canCompose
           showDraftTotal={false}
@@ -505,13 +504,6 @@ describe("GameBoardTable draft placement", () => {
     );
     const view = render(renderTable([]));
     expect(scrollIntoView).not.toHaveBeenCalled();
-    view.rerender(renderTable([], true));
-    expect(scrollIntoView).toHaveBeenCalledWith({
-      behavior: "auto",
-      block: "nearest",
-      inline: "nearest",
-    });
-
     view.rerender(
       renderTable([
         {

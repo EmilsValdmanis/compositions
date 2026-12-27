@@ -4,7 +4,7 @@ Run the [workspace setup](../../README.md#local-development) first. Use `bun run
 
 Vite+ runs `vp dev` and `vp build` inside this workspace. The production build uses Nitro's Bun preset. From the repository root, run `bun run build --filter=web` followed by `bun run --cwd apps/web start`.
 
-Bun runs the DOM tests with jsdom. Run `bun test ./apps/web` from the root. The dev-only [game board](http://localhost:3000/en/dev-ui) and [leaderboard](http://localhost:3000/en/dev-ui?view=elo) use local data. For focused previews open `/dev-ui?view=` with `start`, `lobby`, `deal`, `board`, `draw`, `busy`, `spectate`, `cards`, `results`, `winner`, `practice`, `rules`, `elo`, `analytics` or `profile`. The `signin` view uses the real local sign-in form and supports a six-character `room` parameter. Use `/lv/dev-ui` for Latvian.
+Bun runs the DOM tests with jsdom. Run `bun test ./apps/web` from the root. The dev-only [game board](http://localhost:3000/en/dev-ui) and [leaderboard](http://localhost:3000/en/dev-ui?view=elo) use local data. For focused previews open `/dev-ui?view=` with `start`, `lobby`, `deal`, `board`, `draw`, `busy`, `spectate`, `cards`, `results`, `winner`, `rules`, `elo`, `analytics` or `profile`. The `signin` view uses the real local sign-in form and supports a six-character `room` parameter. Use `/lv/dev-ui` for Latvian.
 
 On the table, tap to select cards and tap a highlighted target to place them. Drag with a mouse or hold briefly before dragging on touch. Press Space to pick up a focused card, move with the arrow keys and press Space to drop or Escape to cancel. The player's own avatar opens hand actions. Use the account menu for sound, vibration on supported devices, or reduced motion.
 

@@ -59,7 +59,6 @@
   "friend_request_received": "Uzaicinājums saņemts",
   "social_action_failed": "Darbību neizdevās izpildīt.",
   "rules": "Noteikumi",
-  "tutorial": "Pamācība",
   "haptic_feedback": "Vibrācija",
   "sound_effects": "Skaņas efekti",
   "reduce_motion": "Samazināt animācijas",
@@ -69,7 +68,6 @@
   "theme_system": "Sistēmas",
   "sign_out": "Izrakstīties",
   "sign_in_google": "Pierakstīties ar Google",
-  "skip_practice": "Izlaist treniņu",
   "play_as_guest": "Spēlēt kā viesim",
   "guest": "Viesis",
   "guest_name": "Vārds pie galda",
@@ -325,6 +323,8 @@
       }
     }
   ],
+  "winning_hand": "Spēlētāja {name} uzvaras kārtis",
+  "six_pairs_win": "Seši pāri",
   "leftover_hand": "Spēlētāja {name} atlikušās kārtis",
   "player_cards_left": [
     {
@@ -340,48 +340,6 @@
   "waiting_for_host": "Gaida istabas vadītāju.",
   "start_next_round": "Sākt nākamo raundu",
   "rules_description": "Īss pārskats par gājieniem, kompozīcijām, džokeriem, punktiem un uzvaras nosacījumiem.",
-  "onboarding_progress": "Pamācības progress",
-  "onboarding_begin": "Sākt gājienu",
-  "onboarding_done": "Sākt spēlēt",
-  "onboarding_waiting_for_action": "Tavs solis",
-  "onboarding_cards_placed": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=zero": "Izliktas {count} no {total} kārtīm",
-        "countPlural=one": "Izlikta {count} no {total} kārtīm",
-        "countPlural=other": "Izliktas {count} no {total} kārtīm"
-      }
-    }
-  ],
-  "onboarding_practice_game": "Treniņspēle",
-  "onboarding_practice_description": "Šeit droši vari trenēties — tas neietekmēs tavu statistiku.",
-  "onboarding_practice_badge": "Pamācība",
-  "onboarding_welcome_eyebrow": "Treniņraunds",
-  "onboarding_welcome_title": "Izspēlēsim vienu gājienu kopā",
-  "onboarding_welcome_description": "Izmēģini vienu gājienu. Paņem kārti, izveido secību un nomet lieko kārti.",
-  "onboarding_orientation_eyebrow": "Spēles laukums",
-  "onboarding_orientation_title": "Iepazīsti spēles galdu",
-  "onboarding_orientation_description": "Paņem kārtis no kavas, sakārto tās rokā un liec kompozīcijas uz galda. Gājienu noslēdz, nometot vienu kārti nomesto kāršu kaudzē.",
-  "onboarding_orientation_done": "Sapratu",
-  "onboarding_orientation_hand": "Tavas kārtis",
-  "onboarding_orientation_piles": "Kava un nomestās",
-  "onboarding_orientation_composition": "Kompozīciju laukums",
-  "onboarding_draw_eyebrow": "1 · Paņem",
-  "onboarding_draw_title": "Paņem kārti no kavas",
-  "onboarding_draw_hint": "Pieskaries kavai vai ievelc virsējo kārti savā rokā.",
-  "onboarding_compose_eyebrow": "2 · Veido",
-  "onboarding_compose_title": "Izveido pīķa secību",
-  "onboarding_compose_hint": "Izvēlies 5♠, 6♠ un 7♠ un pieskaries iezīmētajam laukumam uz galda. Vari arī ievilkt kārtis šajā laukumā.",
-  "onboarding_drop_cards_here": "Ievelc secību šeit",
-  "onboarding_discard_eyebrow": "3 · Nomet",
-  "onboarding_discard_title": "Nomet kārti, lai beigtu gājienu",
-  "onboarding_discard_hint": "Izvēlies dāmu un pieskaries nomesto kāršu kaudzei vai ievelc dāmu tajā.",
-  "onboarding_complete_eyebrow": "Gājiens pabeigts",
-  "onboarding_complete_title": "Lieliski! Gājiens ir pabeigts",
-  "onboarding_complete_description": "Tu paņēmi kārti, izveidoji secību un nometi lieko kārti. Vari sākt spēli!",
-  "onboarding_completion_error": "Neizdevās saglabāt progresu. Mēģini vēlreiz.",
   "quick_rules": "Īsie noteikumi",
   "two_decks": "2 kavas",
   "goal": "Mērķis",

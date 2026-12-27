@@ -2,9 +2,9 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { methodNotAllowed } from "hono/method-not-allowed";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { requiredOnboardingVersion, signIn, type Auth, type Session } from "@compositions/auth";
+import { signIn, type Auth, type Session } from "@compositions/auth";
 import {
   analytics,
   bugReport,
@@ -74,8 +74,6 @@ function sessionResponse({ user }: Session): AuthSession {
       isGuest: user.isAnonymous || undefined,
       image: user.image ?? "",
       isAdmin: user.isAdmin,
-      onboardingVersion: user.onboardingVersion,
-      requiredOnboardingVersion,
     },
   };
 }
@@ -180,17 +178,6 @@ export function createHttp({ db, auth, config, limits, revoke, releaseGuest, rep
   app.get("/auth/session", async (c) => {
     const current = await session(c);
     return c.json(current ? sessionResponse(current) : null);
-  });
-  app.post("/auth/onboarding/complete", async (c) => {
-    const { id } = await requireUser(c);
-    await db
-      .update(schema.user)
-      .set({
-        onboardingVersion: sql`greatest(${schema.user.onboardingVersion},${requiredOnboardingVersion})`,
-        updatedAt: new Date(),
-      })
-      .where(eq(schema.user.id, id));
-    return c.body(null, 204);
   });
   app.post("/auth/logout", async (c) => {
     const current = await session(c);

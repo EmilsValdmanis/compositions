@@ -1,7 +1,6 @@
 import { DevAnalyticsUi } from "#/components/routes/dev-analytics-ui";
 import { AuthLayout } from "#/components/routes/auth-layout";
 import SignInButton from "#/components/auth/sign-in-button";
-import TutorialGame from "#/components/game/game-onboarding";
 import { GameRulesDialog } from "#/components/game/game-rules-dialog";
 import { z } from "zod";
 import { createFileRoute, redirect } from "@tanstack/react-router";
@@ -20,7 +19,6 @@ export const Route = createFileRoute("/dev-ui")({
         "analytics",
         "elo",
         "profile",
-        "practice",
         "rules",
         "start",
         "board",
@@ -65,7 +63,6 @@ function DevUiRoute() {
         <SignInButton returnTo={room ? "/?room=" + room : undefined} />
       </AuthLayout>
     );
-  if (view === "practice") return <TutorialGame isCompleting={false} onComplete={backToStart} />;
   return (
     <ProtectedLayout>
       {view === "analytics" ? (

@@ -31,8 +31,6 @@ it.each(["__Secure-compositions.session_token", "compositions.session_token"])(
         image: "",
         isAdmin: false,
         isGuest: true,
-        onboardingVersion: 0,
-        requiredOnboardingVersion: 1,
       },
     };
     vi.mocked(getCookie).mockImplementation((name) => (name === cookie ? "token" : undefined));

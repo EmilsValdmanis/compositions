@@ -19,8 +19,6 @@ export const authSessionSchema = z
       image: z.string(),
       isAdmin: z.boolean(),
       isGuest: z.boolean().optional(),
-      onboardingVersion: z.int(),
-      requiredOnboardingVersion: z.int(),
     }),
   })
   .nullable();
