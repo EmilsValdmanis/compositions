@@ -3,6 +3,7 @@ import {
   endWithoutWinner,
   forfeit,
   gameOver,
+  inProgress,
   move,
   nextRound,
   reportSnapshot,
@@ -40,12 +41,10 @@ export function join(room: Room, seat: Seat): Room {
 
 function requestDeal(
   room: Room,
-  playerId: string,
   online: Online,
-  first?: { dealerIndex: number; gameMode: GameMode },
+  start?: { dealerIndex: number; gameMode: GameMode },
 ) {
-  if (room.hostPlayerId !== playerId)
-    throw new ClientError(first ? "host_only_start" : "host_only_next_round");
+  const first = start ?? room.rematch;
   if (first && room.match) throw new ClientError("game_already_started");
   if (first && room.players.length < 2) throw new ClientError("not_enough_players");
   if (first?.gameMode === "full" && room.players.some((p) => p.isGuest))
@@ -54,7 +53,6 @@ function requestDeal(
     throw new ClientError("players_disconnected");
   if (room.pending) throw new ClientError("deal_choice_pending");
   const game = room.match?.game;
-  if (!first && game?.phase !== roundOver) throw new ClientError("cannot_start_next_round");
   const dealerIndex = game ? activeSeat(game.players, game.dealerIndex) : first!.dealerIndex;
   if (!room.players[dealerIndex]) throw new ClientError("invalid_dealing_order");
   const count = room.players.length;
@@ -67,6 +65,7 @@ function requestDeal(
     chooserIndex,
     chooserPlayerId: room.players[chooserIndex]!.playerId,
     gameMode: game?.gameMode ?? first!.gameMode,
+    fromVote: !start,
   };
 }
 
@@ -110,6 +109,7 @@ function withdraw(room: Room, id: string) {
   const match = requireMatch(room);
   match.game = forfeit(match.game, id);
   delete room.pending;
+  delete match.readyPlayerIds;
   delete match.activity;
   if (room.hostPlayerId === id) room.hostPlayerId = remaining(room)[0]!.playerId;
   const proposal = room.proposal;
@@ -172,16 +172,48 @@ export function transition(
       if (room.players.every((p) => ready.has(p.playerId))) {
         // The host has consented too. Use the normal cut and deal flow,
         // with the next clockwise player as dealer.
-        requestDeal(room, room.hostPlayerId, online, offer);
+        requestDeal(room, online);
       } else room.rematch = { ...offer, readyPlayerIds: [...ready] };
       break;
     }
+    case "set_game_mode":
+      if (room.hostPlayerId !== playerId) throw new ClientError("host_only_start");
+      if (room.match || room.pending) throw new ClientError("game_already_started");
+      if (cmd.data.gameMode === "full" && room.players.some((p) => p.isGuest))
+        throw new ClientError("guest_quick_only");
+      room.lobbyMode = cmd.data.gameMode;
+      break;
     case "start_game":
-      requestDeal(room, playerId, online, cmd.data);
+      if (room.hostPlayerId !== playerId) throw new ClientError("host_only_start");
+      // A quick click on Start may still carry the previous mode while the
+      // host's change is being broadcast. Never deal a different game.
+      if (
+        room.lobbyMode &&
+        room.lobbyMode !== cmd.data.gameMode &&
+        !room.players.some((p) => p.isGuest)
+      )
+        throw new ClientError("room_changed");
+      requestDeal(room, online, cmd.data);
       break;
-    case "start_next_round":
-      requestDeal(room, playerId, online);
+    case "set_next_round_ready": {
+      const match = room.match;
+      if (
+        !match ||
+        match.id !== cmd.data.gameId ||
+        match.game.round !== cmd.data.round ||
+        match.game.phase !== roundOver ||
+        room.pending
+      )
+        throw new ClientError("cannot_start_next_round");
+      const ready = new Set(match.readyPlayerIds);
+      if (cmd.data.ready) ready.add(playerId);
+      else ready.delete(playerId);
+      if (remaining(room).every((p) => ready.has(p.playerId))) {
+        requestDeal(room, online);
+        delete match.readyPlayerIds;
+      } else match.readyPlayerIds = [...ready];
       break;
+    }
     case "choose_dealing": {
       const choice = room.pending;
       if (!choice) throw new ClientError("no_deal_choice");
@@ -189,6 +221,7 @@ export function transition(
       if (room.match) {
         room.match.game = nextRound(room.match.game, cmd.data);
         delete room.match.activity;
+        delete room.match.handOrders;
       } else {
         const game = startGame(
           room.players.map((p) => p.playerId),
@@ -258,6 +291,12 @@ export function transition(
         };
         resolveVote(room);
       }
+      break;
+    }
+    case "set_hand_order": {
+      const match = room.match;
+      if (match?.game.phase === inProgress && match.game.round === cmd.data.round)
+        match.handOrders = { ...match.handOrders, [playerId]: cmd.data.order };
       break;
     }
     case "draft_update": {

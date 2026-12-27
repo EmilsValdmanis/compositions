@@ -92,6 +92,7 @@ export function GameBoardView(props: GameBoardViewProps) {
               >
                 <GameBoardTable
                   table={table}
+                  readyToDiscard={board.readyToDiscard}
                   players={players}
                   canCompose={turnState.canDiscard}
                   viewerPlayerId={playerId}
@@ -103,9 +104,7 @@ export function GameBoardView(props: GameBoardViewProps) {
 
               <div className="board-piles min-w-0">
                 <GameBoardPiles
-                  drawPileCount={game?.drawPileCount ?? 0}
-                  discardPileCount={game?.discardPile.length ?? 0}
-                  topDiscardCard={game?.discardPile[0] ?? null}
+                  game={game}
                   canDrawDeck={turnState.canDrawDeck}
                   canDrawDiscard={turnState.canDrawDiscard}
                   canDiscard={turnState.canDiscard}
@@ -123,6 +122,8 @@ export function GameBoardView(props: GameBoardViewProps) {
                   </span>
                   <GameBoardHand
                     hasGame={Boolean(game)}
+                    dealIn={game?.turn.number === 1 && !game.turn.hasDrawn}
+                    drawnKey={board.drawnKey}
                     hasDraftedCompositions={hasDrafts}
                     availableHandEntries={board.availableHandEntries}
                     revealedHandKey={revealedHandKey}

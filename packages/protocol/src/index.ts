@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_PLAYERS, card, draft, room, game, mode, socialState } from "./snapshots";
+import { MAX_PLAYERS, card, draft, room, game, mode, socialState, handOrder } from "./snapshots";
 export * from "./snapshots";
 
 const index = z.int().nonnegative();
@@ -49,6 +49,7 @@ const acknowledged = {
   discard,
   forfeit_game: empty,
   set_rematch: z.object({ gameId: z.uuid(), ready: z.boolean() }),
+  set_next_round_ready: z.object({ gameId: z.uuid(), round: index, ready: z.boolean() }),
   request_end_game: z.object({ kind: z.literal("mutual_end") }),
   vote_end_game: z.object({ proposalId: z.string(), approve: z.boolean() }),
   report_issue: z.object({ description: z.string(), requestAbort: z.boolean() }),
@@ -61,7 +62,8 @@ const commands = {
   join_room: z.object({ roomCode: z.string() }),
   start_game: z.object({ dealerIndex: index, gameMode: mode }),
   choose_dealing: deal,
-  start_next_round: empty,
+  set_game_mode: z.object({ gameMode: mode }),
+  set_hand_order: z.object({ round: index, order: handOrder }),
   leave_room: empty,
   send_emote: z.object({ emoji: z.string() }),
   draw: z.object({ source: z.enum(["deck", "discard"]) }),

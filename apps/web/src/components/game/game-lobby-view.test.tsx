@@ -241,6 +241,9 @@ describe("GameLobbyView", () => {
     });
 
     expect(view.queryByRole("group", { name: "Game mode" })).toBeNull();
+    expect(view.getByText("Ranked")).toBeTruthy();
+    view.rerender(<GameLobbyView {...view.props} gameMode="quick" />);
+    expect(view.getByText("Quick")).toBeTruthy();
     expect(view.queryByRole("button", { name: "Start game" })).toBeNull();
     expect(view.getByRole("button", { name: "Leave room" })).toBeTruthy();
   });
@@ -457,6 +460,26 @@ it("disables ranked games in guest rooms and keeps the Quick action available", 
     false,
   );
   cleanup();
+});
+
+it("shares the localized invite directly, leaves cancellation alone and keeps the copy options", async () => {
+  const { roomShareUrl } = await import("#/lib/room-code");
+  const previous = Object.getOwnPropertyDescriptor(navigator, "share");
+  const share = vi.fn(async () => {
+    throw new DOMException("Canceled", "AbortError");
+  });
+  Object.defineProperty(navigator, "share", { value: share, configurable: true });
+  try {
+    const view = renderLobby({ room: makeRoom(), players, currentPlayerId: "player-1" });
+    await act(async () => fireEvent.click(view.getByRole("button", { name: "Share" })));
+    expect(share).toHaveBeenCalledWith({ title: "Compositions", url: roomShareUrl("ABCD12") });
+    expect(view.queryByRole("menu")).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "More sharing options" }));
+    expect(await view.findByRole("menuitem", { name: "Copy link" })).toBeTruthy();
+  } finally {
+    if (previous) Object.defineProperty(navigator, "share", previous);
+    else Reflect.deleteProperty(navigator, "share");
+  }
 });
 
 it("encodes the same localized home link in the QR code without forwarding private URL data", async () => {

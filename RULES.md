@@ -236,6 +236,7 @@ All other players:
 
 - In a quick game, the first completed round ends the game and its round winner wins.
 - In a full game, play continues across multiple rounds and players accumulate points.
+- Before each subsequent round, every active player must be ready and connected. A player can withdraw their vote until everyone is ready. A forfeit clears the votes. The deal then rotates to the next active player clockwise.
 
 ### Leaving and Ending Early
 

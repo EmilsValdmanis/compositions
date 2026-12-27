@@ -8,6 +8,7 @@ import {
   inferCardTransfer,
   inferTappedTransfer,
   inferCompletedCompositionCollection,
+  recycledDeck,
 } from "#/components/game/card-transfer-state";
 import { buildCompletedCardCollectionKeyframes } from "#/components/game/completed-composition-animation";
 import { type GameSnapshot } from "@compositions/protocol";
@@ -109,6 +110,33 @@ describe("confirmed tap animations", () => {
 });
 
 describe("inferCardTransfer", () => {
+  it("keeps local and remote discard flights when the old pile becomes the deck", () => {
+    const before = game({
+      drawPileCount: 0,
+      discardPile: [
+        { rank: 7, suit: 1 },
+        { rank: 9, suit: 1 },
+      ],
+      turn: { ...game().turn, hasDrawn: true },
+    });
+    const card = { rank: 8, suit: 2 };
+    const after = game({
+      drawPileCount: 2,
+      discardPile: [card],
+      turn: { ...before.turn, hasDrawn: false, number: 5, playerId: "viewer" },
+    });
+    expect(recycledDeck(before, after)).toBe(true);
+    expect(inferTappedTransfer(before, after, { source: "player", card })?.card).toEqual(card);
+    expect(inferCardTransfer(before, after, "viewer")?.card).toEqual(card);
+    expect(recycledDeck(before, { ...after, round: 2 })).toBe(false);
+    expect(
+      recycledDeck(before, {
+        ...after,
+        players: after.players.map((p) => ({ ...p, forfeited: p.playerId === "other-player" })),
+      }),
+    ).toBe(false);
+  });
+
   it("keeps deck draws face down while moving them to the active player", () => {
     const previous = game();
     const current = game({

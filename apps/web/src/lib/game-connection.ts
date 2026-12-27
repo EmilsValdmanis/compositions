@@ -36,7 +36,9 @@ type GameCommands = {
   spectateGame: (userId: string) => Promise<ActionResult>;
   stopSpectating: () => Promise<ActionResult>;
   startGame: (gameMode: GameMode) => void;
-  startNextRound: () => void;
+  setGameMode: (gameMode: GameMode) => void;
+  setNextRoundReady: (gameId: string, round: number, ready: boolean) => Promise<ActionResult>;
+  setHandOrder: (round: number, order: string[]) => void;
   chooseDealing: (choice: DealingChoiceRequest) => void;
   leaveRoom: () => void;
   forfeitGame: () => Promise<ActionResult>;
@@ -319,7 +321,10 @@ export function createGameConnection() {
     stopSpectating: () => sendForResult("stop_spectating", {}),
     startGame: (gameMode) =>
       send("start_game", { dealerIndex: getDealerIndex(store.get().room), gameMode }),
-    startNextRound: () => send("start_next_round", {}),
+    setGameMode: (gameMode) => send("set_game_mode", { gameMode }),
+    setNextRoundReady: (gameId, round, ready) =>
+      sendForResult("set_next_round_ready", { gameId, round, ready }),
+    setHandOrder: (round, order) => send("set_hand_order", { round, order }),
     chooseDealing: (choice) => send("choose_dealing", choice),
     leaveRoom: () => send("leave_room", {}),
     forfeitGame: () => sendForResult("forfeit_game", {}),

@@ -1,5 +1,7 @@
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Cards02Icon from "@hugeicons/core-free-icons/Cards02Icon";
+import Cards01Icon from "@hugeicons/core-free-icons/Cards01Icon";
+import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import SkullIcon from "@hugeicons/core-free-icons/SkullIcon";
 import Sorting05Icon from "@hugeicons/core-free-icons/Sorting05Icon";
 import UndoIcon from "@hugeicons/core-free-icons/UndoIcon";
@@ -184,6 +186,8 @@ function PlayerAvatar({
 export function PlayerStrip({
   players,
   game,
+  readyPlayerIds,
+  dealerIndex = game?.dealerIndex,
   stagedCardCount = 0,
   showHostBadges = true,
   showTurnIndicator = true,
@@ -195,6 +199,8 @@ export function PlayerStrip({
 }: {
   players: PlayerSnapshot[];
   game: GameSnapshot | null;
+  readyPlayerIds?: string[];
+  dealerIndex?: number;
   stagedCardCount?: number;
   showHostBadges?: boolean;
   showTurnIndicator?: boolean;
@@ -232,6 +238,12 @@ export function PlayerStrip({
           gamePlayer?.handCount === 1 &&
           !(isTurn && game.turn.hasDrawn);
         const showActiveTurn = showTurnIndicator && isTurn && !player.forfeited;
+        const ready = readyPlayerIds?.includes(player.playerId);
+        const marker = ready
+          ? m.player_ready({ name: player.name })
+          : player.seat === dealerIndex && !player.forfeited
+            ? m.dealer_named({ name: player.name })
+            : null;
         return (
           <Item
             key={player.playerId}
@@ -243,6 +255,21 @@ export function PlayerStrip({
             className="relative isolate max-w-full min-w-0 flex-nowrap"
           >
             {showActiveTurn ? <TurnIndicator /> : null}
+            {marker ? (
+              <span
+                className="seat-marker"
+                data-ready={ready || undefined}
+                role="img"
+                aria-label={marker}
+                title={marker}
+              >
+                <HugeiconsIcon
+                  icon={ready ? Tick02Icon : Cards01Icon}
+                  strokeWidth={ready ? 3 : 2}
+                  aria-hidden="true"
+                />
+              </span>
+            ) : null}
             {player.activeEmote ? (
               <PlayerEmoteBubble
                 key={player.activeEmote.id}

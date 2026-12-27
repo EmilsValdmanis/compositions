@@ -195,6 +195,8 @@ export function GameLobbyView({
     <PlayerStrip
       players={players}
       game={game}
+      readyPlayerIds={room.rematch?.readyPlayerIds}
+      dealerIndex={dealChoice.pendingDealChoice?.dealerIndex}
       currentPlayerId={currentPlayerId}
       social={social}
       onSendFriendRequest={onSendFriendRequest}
@@ -300,7 +302,20 @@ export function GameLobbyView({
                         : m.full_game_description()}
                   </FieldDescription>
                 </FieldSet>
-              ) : null}
+              ) : (
+                <div
+                  className="flex items-center justify-between gap-2 text-sm font-medium"
+                  role="status"
+                >
+                  {m.game_mode()}
+                  <Badge variant="secondary">
+                    <HugeiconsIcon
+                      icon={guestTable || gameMode === "quick" ? ZapIcon : RankingIcon}
+                    />
+                    {guestTable || gameMode === "quick" ? m.quick_mode() : m.ranked()}
+                  </Badge>
+                </div>
+              )}
               {!isHost && guestTable ? (
                 <FieldDescription>{m.guest_quick_only()}</FieldDescription>
               ) : null}

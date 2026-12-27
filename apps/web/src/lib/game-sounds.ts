@@ -6,6 +6,10 @@ export type GameSound =
   | "card-place"
   | "card-draw"
   | "card-discard"
+  | "deck-recycle"
+  | "composition-sweep"
+  | "deal-choice"
+  | "vote"
   | "last-card"
   | "composition-create"
   | "joker-reclaim"
@@ -37,6 +41,10 @@ const sounds: Record<GameSound, Cue> = {
   "card-draw": ["slide", 1.38, 0.22],
   "last-card": ["glass", 1.52, 0.32],
   "card-discard": ["flick", 0.8, 0.47],
+  "deck-recycle": ["slide", 0.82, 0.33],
+  "composition-sweep": ["splash", 1.78, 0.32],
+  "deal-choice": ["glass", 1.32, 0.36],
+  vote: ["bubble", 1.08, 0.3],
   "composition-create": ["glass", 1.17, 0.29],
   "joker-reclaim": ["splash", 1.4, 0.42],
   "turn-start": ["bubble", 1, 0.53],
@@ -135,10 +143,13 @@ async function play([name, speed, level]: Cue, feedback = false) {
 
 export function playGameSound(sound: GameSound, origin: "local" | "room" = "local") {
   if (sound === "invalid-action") vibrate("error");
-  else if (sound === "turn-start") vibrate("turn");
+  else if (sound === "turn-start" || sound === "deal-choice") vibrate("turn");
   else if (origin === "local" && sound === "card-pickup") vibrate("pick");
   else if (origin === "local" && sound === "card-place") vibrate("place");
-  if (gameSounds.get().value === "true") void play(sounds[sound]);
+  if (gameSounds.get().value !== "true") return;
+  const [cut, speed, level] = sounds[sound];
+  const pitch = sound.startsWith("card-") ? 1 + (Math.random() - 0.5) * 0.07 : 1;
+  void play([cut, speed * pitch, level]);
 }
 
 export function setGameSoundsEnabled(enabled: boolean) {

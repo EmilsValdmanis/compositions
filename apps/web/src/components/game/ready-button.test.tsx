@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { RematchButton } from "./rematch-button";
+import { ReadyButton } from "./ready-button";
 
 afterEach(cleanup);
 
@@ -9,7 +9,7 @@ it("votes only on the current match, offers cancellation and reflects votes from
   const gameId = crypto.randomUUID();
   const vote = vi.fn(async (_gameId: string, _ready: boolean) => {});
   const button = (ready: string[], connected = true) => (
-    <RematchButton
+    <ReadyButton
       offer={{ gameId, gameMode: "quick", readyPlayerIds: ready, dealerIndex: 1 }}
       playerId="me"
       connected={connected}

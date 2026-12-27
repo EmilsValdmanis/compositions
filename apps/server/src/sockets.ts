@@ -14,6 +14,7 @@ const gameplayCommands = new Set<Command["type"]>([
   "play_and_discard",
   "discard",
   "draft_update",
+  "set_hand_order",
   "send_emote",
 ]);
 // Heartbeats revalidate all connected sessions every 25s. If verification is

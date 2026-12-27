@@ -16,6 +16,8 @@ export const Route = createFileRoute("/dev-ui")({
       .enum([
         "signin",
         "lobby",
+        "member",
+        "recycle",
         "analytics",
         "elo",
         "profile",

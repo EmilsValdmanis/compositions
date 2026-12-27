@@ -2,6 +2,8 @@ import { use } from "react";
 import { BoardSelection } from "./use-board-selection";
 import { m } from "#/paraglide/messages.js";
 import { keyedCards, type HandEntry } from "#/components/game/card";
+import { cardName } from "./game-card-utils";
+import { getLocale } from "#/paraglide/runtime.js";
 import { useCompositionDrop } from "#/components/game/board-dnd";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -310,8 +312,17 @@ export function CompositionRow({
                 ? "joker_reclaim"
                 : undefined;
             const previewCard = reclaim?.replacementEntry.card ?? card;
+            const options = previewCard.isJoker && composition.jokerRepresentations?.[cardIndex];
             const cardProps: GameCardProps = {
               card: previewCard,
+              screenReaderLabel:
+                options && options.length
+                  ? m.joker_represents({
+                      cards: new Intl.ListFormat(getLocale(), { type: "disjunction" }).format(
+                        options.map(cardName),
+                      ),
+                    })
+                  : undefined,
               decoration: { highlight },
               invalid: reclaim && invalidEntryKeys.has(reclaim.replacementEntry.key),
             };

@@ -235,6 +235,11 @@ export class Lobby {
         request?.cmd ??
         (previous.match ? { type: "forfeit_game", data: {} } : { type: "leave_room", data: {} });
       const { room, report } = transition(previous, seat, cmd, this.audience.online, now);
+      if (cmd.type === "set_hand_order") {
+        // Private presentation only. The next normal save checkpoints it.
+        this.rooms.updateLocal(room);
+        return;
+      }
       if (cmd.type === "send_emote") {
         this.rooms.updateLocal(room);
         this.audience.announce(room);
@@ -264,7 +269,7 @@ export class Lobby {
         if (next.players.length) this.audience.announce(next);
         return;
       }
-      if (cmd.type === "start_game" || cmd.type === "start_next_round") {
+      if (cmd.type === "start_game" || cmd.type === "set_game_mode") {
         this.audience.announce(next);
         return;
       }
@@ -275,7 +280,8 @@ export class Lobby {
       }
       if (
         phase !== gameOver &&
-        (cmd.type === "request_end_game" ||
+        (cmd.type === "set_next_round_ready" ||
+          cmd.type === "request_end_game" ||
           cmd.type === "report_issue" ||
           cmd.type === "vote_end_game")
       )

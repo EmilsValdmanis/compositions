@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { toast } from "#/components/ui/toast";
-import { minimumOpeningPoints } from "@compositions/game";
+import { inProgress, minimumOpeningPoints } from "@compositions/game";
 import { boardTableState } from "./game-board-table-state";
 import type {
   ActionResult,
@@ -47,6 +47,7 @@ export type GameBoardOptions = {
     card: CardSnapshot,
   ) => Promise<ActionResult> | void;
   onUpdateTurnDrafts?: (update: TurnDraftUpdateRequest) => string | void;
+  onSetHandOrder?: (round: number, order: string[]) => void;
 };
 
 const emptyDrafts: DraftComposition[] = [];
@@ -57,16 +58,27 @@ type DraftState = {
   baselineOrder: string[] | null;
 };
 
-function useBoardHand(rawHand: HandEntry[], scope: string | null, previewing: boolean) {
+function useBoardHand(
+  rawHand: HandEntry[],
+  scope: string | null,
+  previewing: boolean,
+  round: number | undefined,
+  onSetHandOrder: GameBoardOptions["onSetHandOrder"],
+) {
   const persistedOrder = usePersistedHandOrder(scope);
   const [local, setLocal] = useState<{ scope: string | null; order: string[] } | null>(null);
   const order = local?.scope === scope ? local.order : persistedOrder;
   const hand = useMemo(() => applyHandEntryOrder(rawHand, order), [rawHand, order]);
 
-  // Hover changes are transient. Only write the settled order to storage.
+  const connected = useOptionalGameConnected();
+  // Hover changes are transient. Only sync the settled preference. It is
+  // applied to the cards still held at reveal, never to the live hand.
   useEffect(() => {
-    if (!previewing && local?.scope === scope) setPersistedHandOrder(scope, local.order);
-  }, [scope, local, previewing]);
+    if (previewing || !scope || !round) return;
+    if (order.length) setPersistedHandOrder(scope, order);
+    // An empty preference restores dealt order when changing devices.
+    if (connected) onSetHandOrder?.(round, order);
+  }, [scope, order, previewing, round, connected, onSetHandOrder]);
 
   function orderHand(next: string[]) {
     setLocal({ scope, order: next });
@@ -194,6 +206,7 @@ export function useGameBoard(
     playerId,
     turnState,
     onUpdateTurnDrafts,
+    onSetHandOrder,
     onDiscardCard,
     onPlayTableAndDiscard,
   }: GameBoardOptions,
@@ -201,7 +214,13 @@ export function useGameBoard(
 ) {
   const handScope = roomCode && playerId ? `${roomCode}:${playerId}` : null;
   const rawHand = useMemo(() => buildHandEntries(game?.hand ?? []), [game?.hand]);
-  const { hand, orderHand, moveCard } = useBoardHand(rawHand, handScope, previewing);
+  const { hand, orderHand, moveCard } = useBoardHand(
+    rawHand,
+    handScope,
+    previewing,
+    game?.phase === inProgress ? game.round : undefined,
+    onSetHandOrder,
+  );
   const turn = game && turnState.isMyTurn ? `${playerId}:${game.round}:${game.turn.number}` : null;
   const scope = turn ? `${roomCode}:${turn}` : null;
   const [draft, setDraft] = useState<DraftState>({
@@ -254,9 +273,11 @@ export function useGameBoard(
   const validation = invalidDraft === draft && draft.scope === scope ? issues : undefined;
   // A draw appends to the dealt hand, independent of the player's display
   // order. Either copy of the same card can satisfy the discard requirement.
-  const drawn = turnState.canDiscard && game?.turn.mustUseDiscardDraw ? rawHand.at(-1) : undefined;
+  const drawn = turnState.canDiscard ? rawHand.at(-1) : undefined;
   const requiredKey =
-    drawn && !views.some(({ entries }) => entries.some(({ card }) => cardsEqual(card, drawn.card)))
+    drawn &&
+    game?.turn.mustUseDiscardDraw &&
+    !views.some(({ entries }) => entries.some(({ card }) => cardsEqual(card, drawn.card)))
       ? drawn.key
       : undefined;
   // Hints never gate a game action. The server still adjudicates each play.
@@ -381,6 +402,7 @@ export function useGameBoard(
     availableHandEntries,
     sortableIds,
     table,
+    drawnKey: drawn?.key,
     requiredKey,
     readyToDiscard,
     validation,

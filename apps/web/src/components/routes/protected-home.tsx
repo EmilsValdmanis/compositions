@@ -4,7 +4,7 @@ import { ClientOnly, getRouteApi } from "@tanstack/react-router";
 import { toast } from "#/components/ui/toast";
 import { inferCompletedCompositionCollection } from "#/components/game/card-transfer-state";
 import { EndGameProposalAlert } from "#/components/game/end-game-proposal-alert";
-import { RematchButton } from "#/components/game/rematch-button";
+import { ReadyButton } from "#/components/game/ready-button";
 import { GameLobbyView } from "#/components/game/game-lobby-view";
 import { boardTurnState } from "#/components/game/game-board-view-state";
 import { playersForResults } from "#/components/game/game-view-helpers";
@@ -14,7 +14,7 @@ import { GameRouteLoadingScreen } from "#/components/routes/game-route-loading-s
 import { isGameRouteSnapshotResolving } from "#/components/routes/game-route-view-state";
 import { useGameSoundEvents } from "#/lib/game-sound-events";
 import { playGameSound } from "#/lib/game-sounds";
-import { pageTitle } from "#/lib/page-title";
+import { useGameTitle } from "#/lib/page-title";
 import { isCompleteRoomCode } from "#/lib/room-code";
 import { m } from "#/paraglide/messages.js";
 
@@ -86,7 +86,9 @@ export function ProtectedHome() {
     leaveRoom,
     startGame,
     setRematch,
-    startNextRound,
+    setGameMode,
+    setHandOrder,
+    setNextRoundReady,
     dismissCompletedGame,
     chooseDealing,
     sendEmote,
@@ -124,7 +126,6 @@ export function ProtectedHome() {
   );
   const autoJoinAttemptedRoomCodeRef = useRef<string | null>(null);
   const [roomCode, setRoomCode] = useState(search.room ?? "");
-  const [gameMode, setGameMode] = useState<GameMode>("full");
   const players = state.room?.players ?? [];
   const activePlayers = players.filter((player) => !player.forfeited);
   const currentPlayer = players.find((player) => player.playerId === state.playerId) ?? null;
@@ -133,14 +134,21 @@ export function ProtectedHome() {
   const isGameInProgress = phase === "in_progress";
   const isHost = currentPlayer?.isHost ?? false;
   const pendingDealChoice = state.room?.pendingDealChoice ?? null;
-  const selectedMode = players.some((player) => player.isGuest)
-    ? "quick"
-    : pendingDealChoice
-      ? (state.room?.gameMode ?? gameMode)
-      : gameMode;
+  const guestTable = players.some((player) => player.isGuest);
+  const [pendingMode, setPendingMode] = useState<GameMode>();
+  const canSelectMode =
+    isHost && isLobbyPhase && !pendingDealChoice && state.connectionStatus === "connected";
+  // The socket processes commands in order. A quick Start must use the
+  // choice just sent, even before the room update comes back.
+  if (
+    pendingMode &&
+    (!canSelectMode || guestTable || state.lastError || state.room?.gameMode === pendingMode)
+  )
+    setPendingMode(undefined);
+  const selectedMode = guestTable ? "quick" : (pendingMode ?? state.room?.gameMode ?? "full");
   const rematchAction =
     state.room?.rematch && currentPlayer && !state.isSpectating && phase === "lobby" ? (
-      <RematchButton
+      <ReadyButton
         key={state.room.rematch.gameId}
         offer={state.room.rematch}
         playerId={state.playerId}
@@ -188,14 +196,21 @@ export function ProtectedHome() {
   const boardIsSpectating = collection?.isSpectating ?? state.isSpectating;
   const roundResultPlayers = playersForResults(visibleRoundResults?.room ?? null, state.room);
   const isBootstrappingConnection = isGameRouteSnapshotResolving(state);
-  const currentPageTitle = visibleRoundResults
-    ? m.results()
-    : isLobbyPhase && !collection
-      ? state.room
-        ? m.lobby()
-        : m.start()
-      : m.board();
-
+  const currentPageTitle = isBootstrappingConnection
+    ? m.loading()
+    : visibleRoundResults
+      ? m.results()
+      : isLobbyPhase && !collection
+        ? state.room
+          ? m.lobby()
+          : m.start()
+        : m.board();
+  const canAct =
+    state.connectionStatus === "connected" && !state.isSpectating && !isBootstrappingConnection;
+  useGameTitle(
+    currentPageTitle,
+    canAct && dealChoice.isDealChooser ? "deal" : canAct && turnState.isMyTurn ? "turn" : undefined,
+  );
   useGameSoundEvents(state);
   useEffect(() => {
     if (pendingDealChoice) void loadBoard().catch(() => {});
@@ -265,19 +280,11 @@ export function ProtectedHome() {
     return discardCard(cardIndex, card);
   }
 
-  if (isBootstrappingConnection) {
-    return (
-      <>
-        <title>{pageTitle(m.loading())}</title>
-        <GameRouteLoadingScreen />
-      </>
-    );
-  }
+  if (isBootstrappingConnection) return <GameRouteLoadingScreen />;
 
   return (
     <ClientOnly fallback={<GameRouteLoadingScreen />}>
       <section className="mx-auto flex h-full min-h-0 w-full flex-1 flex-col gap-3 md:gap-4">
-        <title>{pageTitle(currentPageTitle)}</title>
         <EndGameProposalAlert />
         {state.isSpectating ? <SpectatorNotice onStopSpectating={stopSpectating} /> : null}
         {visibleRoundResults ? (
@@ -289,7 +296,9 @@ export function ProtectedHome() {
                 players={roundResultPlayers}
                 playerId={state.playerId}
                 dealChoice={dealChoice}
-                onStartNextRound={startNextRound}
+                onNextRoundReady={state.isSpectating ? undefined : setNextRoundReady}
+                connected={state.connectionStatus === "connected"}
+                rematchReadyPlayerIds={state.room?.rematch?.readyPlayerIds}
                 onBackToLobby={dismissCompletedGame}
                 rematchAction={rematchAction}
                 onChooseDealing={chooseDealing}
@@ -311,7 +320,7 @@ export function ProtectedHome() {
                 canJoinRoom,
                 canLeaveRoom,
                 canStartGame,
-                canSelectGameMode: isHost && pendingDealChoice == null,
+                canSelectGameMode: canSelectMode && !pendingMode,
               }}
               dealChoice={dealChoice}
               onRoomCodeChange={handleRoomCodeChange}
@@ -319,7 +328,10 @@ export function ProtectedHome() {
               onJoinRoom={joinRoom}
               gameMode={selectedMode}
               rematchAction={rematchAction}
-              onGameModeChange={setGameMode}
+              onGameModeChange={(mode) => {
+                setPendingMode(mode);
+                setGameMode(mode);
+              }}
               onStartGame={() => startGame(selectedMode)}
               onChooseDealing={chooseDealing}
               onLeaveRoom={handleLeaveRoom}
@@ -342,6 +354,7 @@ export function ProtectedHome() {
                 onDiscardCard={handleDiscardCard}
                 onDrawFromDeck={drawFromDeck}
                 onDrawFromDiscard={drawFromDiscard}
+                onSetHandOrder={boardIsSpectating ? undefined : setHandOrder}
                 onUpdateTurnDrafts={updateTurnDrafts}
                 onCollectionSettled={settleCollection}
                 onPlayTableAndDiscard={playTableAndDiscard}

@@ -1,4 +1,5 @@
 import Flag02Icon from "@hugeicons/core-free-icons/Flag02Icon";
+import SkullIcon from "@hugeicons/core-free-icons/SkullIcon";
 import RankingIcon from "@hugeicons/core-free-icons/RankingIcon";
 import ViewIcon from "@hugeicons/core-free-icons/ViewIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -44,7 +45,12 @@ type ScoreboardProps = { game: GameSnapshot; players: PlayerSnapshot[] };
 
 function ScoreboardTable({ game, players }: ScoreboardProps) {
   const rows = game.players
-    .toSorted((left, right) => left.totalPoints - right.totalPoints)
+    .toSorted(
+      (left, right) =>
+        left.totalPoints - right.totalPoints ||
+        (players.find((p) => p.playerId === left.playerId)?.seat ?? 0) -
+          (players.find((p) => p.playerId === right.playerId)?.seat ?? 0),
+    )
     .map((playerState, index) => ({
       rank: index + 1,
       playerState,
@@ -77,7 +83,7 @@ function ScoreboardTable({ game, players }: ScoreboardProps) {
                       getUserInitials(player?.name ?? m.unknown_player())
                     )}
                   </AvatarFallback>
-                  {player ? (
+                  {player && !playerState.forfeited && !player.forfeited ? (
                     <AvatarBadge
                       variant={player.connected ? "default" : "destructive"}
                       title={player.connected ? m.friend_online() : m.friend_offline()}
@@ -87,6 +93,13 @@ function ScoreboardTable({ game, players }: ScoreboardProps) {
                 <P size="sm" className="max-w-36 truncate font-bold" title={player?.name}>
                   {player?.name ?? m.unknown_player()}
                 </P>
+                {playerState.forfeited || player?.forfeited ? (
+                  <HugeiconsIcon
+                    icon={SkullIcon}
+                    className="size-4 shrink-0 text-destructive"
+                    aria-label={m.player_forfeited({ name: player?.name ?? m.unknown_player() })}
+                  />
+                ) : null}
               </div>
             </TableCell>
             <TableCell className="text-right">
@@ -133,6 +146,8 @@ function GameScoreboard(props: ScoreboardProps) {
 export function GameBoardPlayers({
   players,
   game,
+  readyPlayerIds,
+  dealerIndex,
   stagedCardCount,
   showTurnIndicator = true,
   onSendEmote,
@@ -144,6 +159,8 @@ export function GameBoardPlayers({
 }: {
   players: PlayerSnapshot[];
   game: GameSnapshot | null;
+  readyPlayerIds?: string[];
+  dealerIndex?: number;
   stagedCardCount?: number;
   showTurnIndicator?: boolean;
   onSendEmote: (emoji: string) => void;
@@ -176,6 +193,8 @@ export function GameBoardPlayers({
         presentation="board"
         players={players}
         game={game}
+        readyPlayerIds={readyPlayerIds}
+        dealerIndex={dealerIndex}
         stagedCardCount={stagedCardCount}
         showHostBadges={false}
         showTurnIndicator={showTurnIndicator}

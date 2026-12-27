@@ -1,4 +1,8 @@
 import { useEffect, useRef } from "react";
+import {
+  inferCompletedCompositionCollection,
+  recycledDeck,
+} from "#/components/game/card-transfer-state";
 import { type LobbyState } from "#/lib/game-lobby-state";
 import { type GameSound, playGameSound } from "#/lib/game-sounds";
 
@@ -40,6 +44,25 @@ export function gameSoundsForStateChange(
     return sounds;
   }
 
+  const before = previous.room;
+  const room = current.room;
+  const choosing = room?.pendingDealChoice?.chooserPlayerId === current.playerId;
+  if (choosing && before?.pendingDealChoice?.chooserPlayerId !== current.playerId)
+    sounds.push("deal-choice");
+
+  const offer = room?.rematch ?? room?.nextRound;
+  const priorOffer = before?.rematch ?? before?.nextRound;
+  if (
+    (room?.endProposal && room.endProposal.id !== before?.endProposal?.id) ||
+    (offer &&
+      (offer.gameId !== priorOffer?.gameId ||
+        offer.readyPlayerIds.length > (priorOffer?.readyPlayerIds.length ?? 0))) ||
+    (priorOffer && room?.pendingDealChoice?.fromVote && !choosing) ||
+    (before?.endProposal &&
+      (room?.conclusion?.kind === "mutual_end" || room?.conclusion?.kind === "technical_abort"))
+  )
+    sounds.push("vote");
+
   const previousPlayerIds = playerIds(previous);
   const currentPlayerIds = playerIds(current);
 
@@ -70,6 +93,14 @@ export function gameSoundsForStateChange(
   ) {
     sounds.push("card-draw");
   }
+
+  const recycled = recycledDeck(previous.game, current.game);
+  if (recycled) sounds.push("deck-recycle");
+  if (
+    inferCompletedCompositionCollection(previous.game, current.game) ||
+    (recycled && current.game.drawPileCount > previous.game.discardPile.length)
+  )
+    sounds.push("composition-sweep");
 
   if (previous.game.turn.number !== current.game.turn.number) {
     const previousSeat = previous.game.turn.playerIndex;

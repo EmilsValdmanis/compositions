@@ -67,21 +67,22 @@ function renderDraftTable(
 }
 
 describe("GameBoardTable empty state", () => {
-  it("uses the Empty component when the table has no compositions", () => {
-    const view = render(
-      <>
-        <TableFromSnapshots
-          tableCompositions={[]}
-          newCompositions={[]}
-          players={[]}
-          canCompose={false}
-          showDraftTotal={false}
-        />
-      </>,
+  it("leaves an empty table clear except for the opening reminder", () => {
+    const table = (openingTurn: boolean) => (
+      <TableFromSnapshots
+        tableCompositions={[]}
+        newCompositions={[]}
+        players={[]}
+        canCompose={false}
+        showDraftTotal={false}
+        openingTurn={openingTurn}
+      />
     );
 
-    expect(view.container.querySelector('[data-slot="empty"]')).toBeTruthy();
-    expect(view.getByText("No compositions on the table yet.")).toBeTruthy();
+    const view = render(table(false));
+    expect(view.container.querySelector('[data-slot="empty"]')).toBeNull();
+    view.rerender(table(true));
+    expect(view.getByText(m.opening_title())).toBeTruthy();
   });
 });
 

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import type { GameLobbyView } from "#/components/game/game-lobby-view";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { type GameSnapshot, type RoomSnapshot } from "@compositions/protocol";
 
@@ -63,7 +65,12 @@ await vi.mock("#/components/game/game-board-view", async () => {
 });
 
 await vi.mock("#/components/game/game-lobby-view", () => ({
-  GameLobbyView: () => <div data-testid="game-lobby" />,
+  GameLobbyView: (props: ComponentProps<typeof GameLobbyView>) => (
+    <div data-testid="game-lobby">
+      <button onClick={() => props.onGameModeChange?.("quick")}>Quick</button>
+      <button onClick={props.onStartGame}>Start</button>
+    </div>
+  ),
 }));
 
 await vi.mock("#/components/game/game-results-view", () => ({
@@ -169,8 +176,10 @@ function websocketValue(state: Record<string, unknown>) {
     joinRoom: action,
     leaveRoom: action,
     dismissError,
-    startGame: action,
-    startNextRound: action,
+    startGame: vi.fn(),
+    setGameMode: action,
+    setHandOrder: action,
+    setNextRoundReady: action,
     dismissCompletedGame: action,
     chooseDealing: action,
     sendEmote: action,
@@ -233,6 +242,38 @@ function gameWithCollectionFinished(previous: GameSnapshot, phase: number) {
 }
 
 describe("ProtectedHome completed composition handoff", () => {
+  it("starts in the mode just selected before the server echoes it back", () => {
+    const connection = websocketValue(lobbyState({ ...room("lobby"), gameMode: "full" }, null));
+    testRuntime.useGameWebSocket.mockReturnValue(connection);
+    const view = render(<ProtectedHome />);
+    fireEvent.click(view.getByText("Quick"));
+    fireEvent.click(view.getByText("Start"));
+    expect(connection.startGame).toHaveBeenCalledWith("quick");
+  });
+
+  it("marks the tab only for the player who must act", async () => {
+    const board = lobbyState(room("in_progress"), game());
+    testRuntime.useGameWebSocket.mockReturnValue(websocketValue(board));
+    const view = render(<ProtectedHome />);
+    await view.findByTestId("game-board");
+    expect(document.title).toBe("● Your turn - Compositions");
+    testRuntime.useGameWebSocket.mockReturnValue(websocketValue({ ...board, isSpectating: true }));
+    view.rerender(<ProtectedHome />);
+    expect(document.title).toBe("Board - Compositions");
+    const pending = {
+      ...room("lobby"),
+      pendingDealChoice: { dealerIndex: 1, chooserIndex: 0, chooserPlayerId: "player-1" },
+    };
+    testRuntime.useGameWebSocket.mockReturnValue(websocketValue(lobbyState(pending, null)));
+    view.rerender(<ProtectedHome />);
+    expect(document.title).toBe("● Choose how to deal - Compositions");
+    testRuntime.useGameWebSocket.mockReturnValue(
+      websocketValue({ ...lobbyState(pending, null), playerId: "player-2" }),
+    );
+    view.rerender(<ProtectedHome />);
+    expect(document.title).toBe("Lobby - Compositions");
+  });
+
   it("keeps the board until the final round snapshot and its collection settle", async () => {
     const boardGame = game();
     testRuntime.useGameWebSocket.mockReturnValue(
