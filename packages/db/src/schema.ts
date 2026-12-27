@@ -26,19 +26,24 @@ const time = () => timestamp({ withTimezone: true });
 const created = () => time().notNull().defaultNow();
 const timestamps = () => ({ createdAt: created(), updatedAt: created() });
 
+const userColumns = () => ({
+  id: id(),
+  name: text().notNull(),
+  email: text().notNull().unique(),
+  emailVerified: boolean().default(false).notNull(),
+  image: text(),
+  isAdmin: boolean().default(false).notNull(),
+  isAnonymous: boolean().default(false).notNull(),
+  ...timestamps(),
+});
+
+// Better Auth selects and returns every mapped column. Use this projection
+// until the next deployment drops onboarding_version from the database.
+export const authUserTable = () => pgTable("users", userColumns());
+
 export const user = pgTable(
   "users",
-  {
-    id: id(),
-    name: text().notNull(),
-    email: text().notNull().unique(),
-    emailVerified: boolean().default(false).notNull(),
-    image: text(),
-    isAdmin: boolean().default(false).notNull(),
-    isAnonymous: boolean().default(false).notNull(),
-    onboardingVersion: integer().default(0).notNull(),
-    ...timestamps(),
-  },
+  { ...userColumns(), onboardingVersion: integer().default(0).notNull() },
   (t) => [check("onboarding_nonnegative", sql`${t.onboardingVersion} >= 0`)],
 );
 
