@@ -8,6 +8,7 @@ import {
   measureKeyboardTargets,
   overlayPosition,
   type DragSource,
+  type DragStore,
 } from "./board-dnd";
 import {
   DISCARD_DROP_ID,
@@ -48,10 +49,13 @@ function sourceOf(target: EventTarget | null) {
   };
 }
 
-export function useCardDrag(boardRef: RefObject<HTMLElement | null>, actions: Actions) {
+export function useCardDrag(
+  boardRef: RefObject<HTMLElement | null>,
+  dragStore: DragStore,
+  actions: Actions,
+) {
   const instructions = useId();
   const layer = useRef<HTMLDivElement>(null);
-  const [over, setOver] = useState<string | null>(null);
   const [announcement, announce] = useState("");
   const latest = useRef(actions);
   useLayoutEffect(() => {
@@ -77,13 +81,21 @@ export function useCardDrag(boardRef: RefObject<HTMLElement | null>, actions: Ac
       const hover = (target: string | null) => {
         if (last === target) return;
         last = target;
-        setOver(target);
+        if (target && tableCompositionEdgeTargetFromDropId(target)) {
+          overlay.dataset.edgeActive = "true";
+        } else {
+          delete overlay.dataset.edgeActive;
+        }
+        dragStore.setState((current) =>
+          current && current.over !== target ? { ...current, over: target } : current,
+        );
         latest.current.hover(target);
       };
       const finish = (target: string | null, restoreFocus = true) => {
         cleanup?.();
         cleanup = undefined;
-        setOver(null);
+        delete overlay.dataset.edgeActive;
+        dragStore.setState(() => null);
         latest.current.finish(target);
         if (keyboard) {
           announce(target ? m.board_dropped() : m.board_cancelled());
@@ -276,10 +288,12 @@ export function useCardDrag(boardRef: RefObject<HTMLElement | null>, actions: Ac
     board.addEventListener("keydown", onKey);
     return () => {
       cleanup?.();
+      delete overlay.dataset.edgeActive;
+      dragStore.setState(() => null);
       board.removeEventListener("pointerdown", onPointer);
       board.removeEventListener("click", onClick, true);
       board.removeEventListener("keydown", onKey);
     };
-  }, [boardRef]);
-  return { layer, over, instructions, announcement };
+  }, [boardRef, dragStore]);
+  return { layer, instructions, announcement };
 }

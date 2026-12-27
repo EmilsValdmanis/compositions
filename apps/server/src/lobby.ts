@@ -10,7 +10,7 @@ import {
   respondFriend,
   type Database,
 } from "@compositions/db";
-import { gameOver, roundOver } from "@compositions/game";
+import { gameOver, inProgress, roundOver } from "@compositions/game";
 import {
   MAX_PLAYERS,
   ClientError,
@@ -23,6 +23,8 @@ import type { Limits } from "./limits";
 import { newRoom, trackTime, type Seat } from "./room";
 import { RoomConflict, Rooms, Serial } from "./rooms";
 import { join, transition, type RoomCommand } from "./transition";
+
+const asyncMoves = new Set<RoomCommand["type"]>(["draw", "play", "play_and_discard", "discard"]);
 
 function success(peer: Peer, cmd: Command, playerId: string) {
   send(peer, {
@@ -43,11 +45,15 @@ export class Lobby {
     private readonly limits: Limits,
     report: (error: unknown) => void,
   ) {
-    this.rooms = new Rooms(db, (previous, latest) => {
-      const current = latest && trackTime(latest, this.audience.online, Date.now());
-      if (current) this.rooms.updateLocal(current);
-      this.audience.resync(previous, current);
-    });
+    this.rooms = new Rooms(
+      db,
+      (previous, latest) => {
+        const current = latest && trackTime(latest, this.audience.online, Date.now());
+        if (current) this.rooms.updateLocal(current);
+        this.audience.resync(previous, current);
+      },
+      report,
+    );
     this.audience = new Audience(this.rooms, db, report);
   }
 
@@ -64,7 +70,7 @@ export class Lobby {
   }
 
   async drain() {
-    await Promise.all(this.notifications);
+    await Promise.all([this.rooms.drain(), ...this.notifications]);
   }
 
   // A guest has no way to sign back in after the last session expires.
@@ -234,18 +240,25 @@ export class Lobby {
         this.audience.announce(room);
         return;
       }
-      if (
-        cmd.type === "draft_update" &&
-        Bun.deepEquals(previous.match?.activity?.draftCompositions ?? [], cmd.data.compositions)
-      )
+      if (cmd.type === "draft_update") {
+        if (
+          Bun.deepEquals(previous.match?.activity?.draftCompositions ?? [], cmd.data.compositions)
+        )
+          return;
+        this.rooms.updateLocal(room);
+        this.audience.draft(room);
         return;
+      }
       const result = trackTime(room, this.audience.online, now);
       const phase = result.match?.game.phase;
       const checkpoint =
         cmd.type === "choose_dealing" ||
         cmd.type === "forfeit_game" ||
         (phase === roundOver && previous.match?.game.phase !== roundOver);
-      const next = await this.rooms.save(result, { report, checkpoint }, now);
+      const useAsync = !report && !checkpoint && phase === inProgress && asyncMoves.has(cmd.type);
+      const next = useAsync
+        ? await this.rooms.saveAsync(result)
+        : await this.rooms.save(result, { report, checkpoint }, now);
       if (cmd.type === "leave_room") {
         if (request) send(request.peer, { type: "left_room", data: {} });
         if (next.players.length) this.audience.announce(next);
@@ -255,7 +268,7 @@ export class Lobby {
         this.audience.announce(next);
         return;
       }
-      if (cmd.type !== "choose_dealing" && cmd.type !== "draft_update") {
+      if (cmd.type !== "choose_dealing") {
         const participants = new Set(this.audience.participants(result));
         if (request) participants.add(request.peer);
         for (const target of participants) success(target, cmd, seat.playerId);
@@ -267,7 +280,7 @@ export class Lobby {
           cmd.type === "vote_end_game")
       )
         this.audience.announce(result);
-      else this.audience.game(result, { draft: cmd.type === "draft_update" });
+      else this.audience.game(result);
       if (phase === gameOver) {
         this.audience.finish(room.code);
         this.audience.announce(next);

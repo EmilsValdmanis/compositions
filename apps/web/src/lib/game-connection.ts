@@ -47,7 +47,7 @@ type GameCommands = {
   sendEmote: (emoji: string) => void;
   drawFromDeck: () => void;
   drawFromDiscard: () => void;
-  updateTurnDrafts: (draft: TurnDraftUpdateRequest) => void;
+  updateTurnDrafts: (draft: TurnDraftUpdateRequest) => string | void;
   playTable: (play: TablePlayRequest) => Promise<ActionResult>;
   playTableAndDiscard: (
     play: TablePlayRequest,

@@ -1,6 +1,6 @@
 import { DISCARD_DROP_ID } from "#/components/game/board-drop-targets";
-import { use, type ReactNode } from "react";
-import { BoardDrag } from "./board-dnd";
+import type { ReactNode } from "react";
+import { useIsDropOver } from "./board-dnd";
 
 export function DiscardDropZone({
   disabled,
@@ -10,7 +10,7 @@ export function DiscardDropZone({
   children: ReactNode;
 }) {
   const id = disabled ? undefined : DISCARD_DROP_ID;
-  const isOver = use(BoardDrag)?.over === DISCARD_DROP_ID;
+  const isOver = useIsDropOver(id);
   return (
     <div
       data-drop-id={id}

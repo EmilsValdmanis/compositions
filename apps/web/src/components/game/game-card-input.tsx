@@ -1,7 +1,7 @@
 import { use, type ComponentProps } from "react";
 import { m } from "#/paraglide/messages.js";
 import { BoardSelection } from "./use-board-selection";
-import { BoardDrag, BoardDragHelp } from "./board-dnd";
+import { BoardDragHelp, useIsDragged } from "./board-dnd";
 import { cn } from "#/lib/utils";
 import { gameCardProps, type GameCardProps } from "./game-card";
 
@@ -64,7 +64,7 @@ function CardButton({
   disabled,
   ...props
 }: ComponentProps<"button"> & { dragId: string }) {
-  const drag = use(BoardDrag);
+  const isDragged = useIsDragged(dragId);
   return (
     <button
       {...props}
@@ -77,7 +77,7 @@ function CardButton({
       }}
       className={cn(
         className,
-        drag?.id === dragId && "opacity-0",
+        isDragged && "opacity-0",
         disabled
           ? "cursor-default"
           : "cursor-grab touch-pan-x active:scale-98 active:cursor-grabbing xl:touch-none",

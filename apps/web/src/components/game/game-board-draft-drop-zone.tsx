@@ -1,5 +1,5 @@
-import { use, type ReactNode } from "react";
-import { BoardDrag } from "./board-dnd";
+import type { ReactNode } from "react";
+import { useIsDropOver } from "./board-dnd";
 
 export function GameBoardDraftDropZone({
   id,
@@ -14,7 +14,7 @@ export function GameBoardDraftDropZone({
   invalid?: boolean;
   completedComposition?: boolean;
 }) {
-  const isOver = use(BoardDrag)?.over === id;
+  const isOver = useIsDropOver(id);
 
   return (
     <div

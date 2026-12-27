@@ -1181,4 +1181,140 @@ describe("GameWebSocketProvider", () => {
 
     expect(screen.getByTestId("last-error-code").textContent).toBe("not_your_turn");
   });
+
+  it("merges compact draft_update events without replacing unchanged room references", async () => {
+    const roomRefs: unknown[] = [];
+    const seenDrafts: unknown[] = [];
+
+    function Observer() {
+      const { state: room } = useGameWebSocket(({ room: current }) => current);
+      const { state: drafts } = useGameWebSocket(
+        ({ game }) => game?.turnActivity?.draftCompositions ?? [],
+      );
+      roomRefs.push(room);
+      seenDrafts.push(drafts);
+      return null;
+    }
+
+    render(
+      <GameWebSocketProvider>
+        <Harness />
+        <Observer />
+      </GameWebSocketProvider>,
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    });
+    await waitFor(() => expect(sockets).toHaveLength(1));
+    await act(async () => sockets[0]!.open());
+    await act(async () => {
+      sockets[0]!.message({
+        type: "connected",
+        data: { sessionId: "session-1", playerId: "player-1" },
+      });
+    });
+
+    const roomSnapshot = {
+      code: "ABCD22",
+      phase: "in_progress" as const,
+      hostPlayerId: "player-1",
+      players: [
+        {
+          playerId: "player-1",
+          name: "Avery",
+          connected: true,
+          seat: 0,
+          isHost: true,
+          canReconnect: true,
+        },
+        {
+          playerId: "player-2",
+          name: "Blair",
+          connected: true,
+          seat: 1,
+          isHost: false,
+          canReconnect: true,
+        },
+      ],
+    };
+    const baseGame = {
+      phase: 1,
+      round: 1,
+      dealerIndex: 0,
+      roundWinnerIndex: -1,
+      turn: {
+        number: 2,
+        playerIndex: 1,
+        playerId: "player-2",
+        hasDrawn: true,
+        mustUseDiscardDraw: false,
+      },
+      players: [
+        { playerId: "player-1", handCount: 12, totalPoints: 0, pointsGained: 0, hasOpened: false },
+        { playerId: "player-2", handCount: 13, totalPoints: 0, pointsGained: 0, hasOpened: false },
+      ],
+      hand: [{ rank: 4, suit: 0 }],
+      drawPileCount: 50,
+      discardPile: [],
+      activeCompositions: [],
+      turnActivity: {
+        playerId: "player-2",
+        round: 1,
+        turnNumber: 2,
+        drawSource: "deck" as const,
+        baselineCompositions: [],
+      },
+    };
+
+    await act(async () => {
+      sockets[0]!.message({
+        type: "game_state",
+        data: { room: roomSnapshot, game: baseGame },
+      });
+    });
+    const firstRoomRef = roomRefs.at(-1);
+
+    // A structurally identical room in a later game_state preserves the room reference.
+    await act(async () => {
+      sockets[0]!.message({
+        type: "game_state",
+        data: {
+          room: structuredClone(roomSnapshot),
+          game: { ...baseGame, drawPileCount: 49 },
+        },
+      });
+    });
+    expect(roomRefs.at(-1)).toBe(firstRoomRef);
+
+    // Compact draft_update updates draftCompositions without replacing room.
+    const draftCompositions = [{ id: "d1", cards: [{ rank: 7, suit: 2 }] }];
+    await act(async () => {
+      sockets[0]!.message({
+        type: "draft_update",
+        data: {
+          playerId: "player-2",
+          round: 1,
+          turnNumber: 2,
+          draftCompositions,
+        },
+      });
+    });
+    expect(seenDrafts.at(-1)).toEqual(draftCompositions);
+    expect(roomRefs.at(-1)).toBe(firstRoomRef);
+
+    // Mismatched turn draft_update is ignored.
+    await act(async () => {
+      sockets[0]!.message({
+        type: "draft_update",
+        data: {
+          playerId: "player-2",
+          round: 1,
+          turnNumber: 99,
+          draftCompositions: [],
+        },
+      });
+    });
+    expect(seenDrafts.at(-1)).toEqual(draftCompositions);
+  });
 });

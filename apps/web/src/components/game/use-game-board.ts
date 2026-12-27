@@ -29,6 +29,7 @@ import {
   setPersistedHandOrder,
   usePersistedHandOrder,
 } from "#/components/game/game-hand-order-store";
+import { useOptionalGameConnected } from "#/components/game-websocket-provider";
 import { playGameSound } from "#/lib/game-sounds";
 import { m } from "#/paraglide/messages.js";
 
@@ -45,7 +46,7 @@ export type GameBoardOptions = {
     cardIndex: number,
     card: CardSnapshot,
   ) => Promise<ActionResult> | void;
-  onUpdateTurnDrafts?: (update: TurnDraftUpdateRequest) => void;
+  onUpdateTurnDrafts?: (update: TurnDraftUpdateRequest) => string | void;
 };
 
 const emptyDrafts: DraftComposition[] = [];
@@ -79,21 +80,111 @@ function useBoardHand(rawHand: HandEntry[], scope: string | null, previewing: bo
   return { hand, orderHand, moveCard };
 }
 
+const DRAFT_SYNC_DEBOUNCE_MS = 120;
+
 function useDraftSync(
   scope: string | null,
+  hasDrawn: boolean,
+  previewing: boolean,
   views: ReturnType<typeof resolveDraftViews>["draftedCompositionsView"],
   onUpdate: GameBoardOptions["onUpdateTurnDrafts"],
 ) {
   // The server can echo an otherwise identical snapshot. Compare just the wire
   // payload so echoes and hand reordering never trigger another draft update.
-  const snapshots = scope && onUpdate ? views.map(buildDraftCompositionSnapshot) : null;
-  const signature = snapshots && JSON.stringify(snapshots);
-  const sync = useEffectEvent(() => {
-    if (snapshots) onUpdate?.({ compositions: snapshots });
+  const connected = useOptionalGameConnected();
+  const hasUpdate = Boolean(onUpdate);
+  const snapshots =
+    scope && hasUpdate && connected && !previewing
+      ? views.map(buildDraftCompositionSnapshot)
+      : null;
+  const signature = snapshots ? JSON.stringify(snapshots) : null;
+  const lastSent = useRef<{
+    scope: string | null;
+    signature: string | null;
+    startedFresh: boolean;
+  }>({
+    scope: null,
+    signature: null,
+    startedFresh: false,
   });
+  const suppressed = useRef<{ scope: string | null; active: boolean }>({
+    scope: null,
+    active: false,
+  });
+  const [syncVersion, setSyncVersion] = useState(0);
+  const timer = useRef<number | undefined>(undefined);
+
+  function cancelPending() {
+    if (timer.current !== undefined) {
+      window.clearTimeout(timer.current);
+      timer.current = undefined;
+    }
+  }
+
+  const sync = useEffectEvent(() => {
+    return snapshots ? onUpdate?.({ compositions: snapshots }) : "unavailable";
+  });
+
   useEffect(() => {
-    if (signature) sync();
-  }, [scope, signature]);
+    if (lastSent.current.scope !== scope) {
+      cancelPending();
+      // A turn observed before drawing starts with no server draft. A board
+      // mounted mid-turn (already drawn) may need a single clear if a prior
+      // draft survived navigation or reconnect.
+      lastSent.current = { scope, signature: null, startedFresh: !hasDrawn };
+      suppressed.current = { scope, active: false };
+    }
+    if (!connected) {
+      cancelPending();
+      // After a disconnect, the server may have missed the latest local draft
+      // or still hold a previous one. Force resynchronization once reconnected.
+      if (scope) lastSent.current = { scope, signature: null, startedFresh: false };
+      return;
+    }
+    if (!scope || !hasUpdate || previewing || signature === null) {
+      cancelPending();
+      return;
+    }
+    if (suppressed.current.scope === scope && suppressed.current.active) {
+      cancelPending();
+      return;
+    }
+    if (signature === lastSent.current.signature) {
+      cancelPending();
+      return;
+    }
+    if (
+      signature === "[]" &&
+      lastSent.current.signature === null &&
+      lastSent.current.startedFresh
+    ) {
+      cancelPending();
+      return;
+    }
+    cancelPending();
+    timer.current = window.setTimeout(() => {
+      timer.current = undefined;
+      if (suppressed.current.scope === scope && suppressed.current.active) return;
+      if (sync()) return;
+      lastSent.current = { ...lastSent.current, scope, signature };
+    }, DRAFT_SYNC_DEBOUNCE_MS);
+    return cancelPending;
+  }, [scope, hasDrawn, connected, previewing, signature, hasUpdate, syncVersion]);
+
+  useEffect(() => cancelPending, []);
+
+  return {
+    beginSubmit() {
+      cancelPending();
+      suppressed.current = { scope, active: true };
+    },
+    cancelSubmit() {
+      if (suppressed.current.scope === scope && suppressed.current.active) {
+        suppressed.current.active = false;
+        setSyncVersion((version) => version + 1);
+      }
+    },
+  };
 }
 
 export function useGameBoard(
@@ -184,7 +275,13 @@ export function useGameBoard(
   useEffect(() => {
     if (turn) toast.info(m.your_turn(), { id: `your-turn:${turn}`, duration: 1_600 });
   }, [turn]);
-  useDraftSync(scope, views, onUpdateTurnDrafts);
+  const draftSync = useDraftSync(
+    scope,
+    Boolean(game?.turn.hasDrawn),
+    previewing,
+    views,
+    onUpdateTurnDrafts,
+  );
 
   function commitDraft(next: DraftState) {
     setInvalidDraft(null);
@@ -228,6 +325,7 @@ export function useGameBoard(
     }
     // Crossing a draft on the way to the pile opens a preview gap. Remove
     // that occurrence before computing both the play and the discard index.
+    draftSync.beginSubmit();
     const current = latest.current.scope === scope ? latest.current.compositions : emptyDrafts;
     const remaining = removeHandKeyFromDrafts(current, key);
     if (remaining !== current) updateDraft(() => remaining);
@@ -238,14 +336,19 @@ export function useGameBoard(
         : resolveDraftViews(active, remaining, rawHand).draftedCompositionsView;
     if (play.length === 0) {
       try {
-        await onDiscardCard(entry.sourceIndex, entry.card);
+        const result = await onDiscardCard(entry.sourceIndex, entry.card);
+        if (result?.ok !== false) return;
       } catch {
         // The connection reports the rejected action to the player.
       }
+      draftSync.cancelSubmit();
       return;
     }
     const index = handIndexAfterSubmittedDrafts(rawHand, key, play);
-    if (index === null) return;
+    if (index === null) {
+      draftSync.cancelSubmit();
+      return;
+    }
     try {
       const result = await onPlayTableAndDiscard(
         buildTablePlayRequest(active, play),
@@ -256,6 +359,7 @@ export function useGameBoard(
     } catch {
       // Keep the draft available for correction on server or transport errors.
     }
+    draftSync.cancelSubmit();
     if (latest.current === submitted) {
       setInvalidDraft(submitted);
       playGameSound("invalid-action");

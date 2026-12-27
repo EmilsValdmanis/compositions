@@ -326,9 +326,14 @@ it("sends one update per changed draft to other players and restores it on resta
   await guest.client.next("room_state");
   await host.client.next("room_state");
   expect(guest.client.pending()).toEqual([]);
-  expect(host.client.pending()).toEqual(["game_state"]);
-  expect((await host.client.next("game_state")).room).toBeUndefined();
-  expect(await revision()).toBe(before + 2);
+  expect(host.client.pending()).toEqual(["draft_update"]);
+  expect(await host.client.next("draft_update")).toMatchObject({
+    playerId: guest.playerId,
+    round: 1,
+    turnNumber: 1,
+    draftCompositions: compositions,
+  });
+  await vi.waitFor(async () => expect(await revision()).toBe(before + 1));
   await server.stop();
   server = await serve(config, db, report);
   const returning = await open(host.cookie);
@@ -482,12 +487,8 @@ it("keeps spectators out of hands, shows public drafts, records an abort and end
     type: "draft_update",
     data: { compositions: [{ id: "draft", cards: [card] }] },
   });
-  const draft = await watcher.client.next(
-    "game_state",
-    (d) => !!d.game?.turnActivity?.draftCompositions?.length,
-  );
-  expect(draft.game?.turnActivity?.draftCompositions?.[0]?.cards).toEqual([card]);
-  expect(draft.game?.hand).toEqual([]);
+  const draft = await watcher.client.next("draft_update");
+  expect(draft.draftCompositions[0]?.cards).toEqual([card]);
   guest.client.send({ type: "report_issue", data: { description: "Stuck", requestAbort: true } });
   const proposal = await host.client.next("room_state", (d) => !!d.room.endProposal);
   host.client.send({

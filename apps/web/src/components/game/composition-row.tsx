@@ -246,8 +246,9 @@ export function CompositionRow({
   const additionsAtStart = descending ? appended.toReversed() : prepended;
   const additionsAtEnd = descending ? prepended.toReversed() : appended;
   const currentCards = draft ? cardsWithTableDraft(composition, draft) : composition.cards;
-  const complete =
-    (!draft && composition.complete) || isCompleteDraftComposition(currentCards, composition.type);
+  const complete = draft
+    ? isCompleteDraftComposition(currentCards, composition.type)
+    : composition.complete;
   // Only surface tap shortcuts on matching groups. Drag targets stay in
   // place so a player can still build a draft in any order.
   const selected = selection?.selected;

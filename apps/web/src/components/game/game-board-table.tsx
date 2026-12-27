@@ -1,4 +1,4 @@
-import { BoardDrag } from "./board-dnd";
+import { useIsNewCompositionDropActive } from "./board-dnd";
 import {
   draftCompositionDropId,
   NEW_COMPOSITION_DROP_ID,
@@ -450,9 +450,7 @@ export function GameBoardTable({
   const { newCompositions, activity: turnActivity } = table;
   const draftSectionRef = useRef<HTMLDivElement>(null);
   const previousNewCompositionCountRef = useRef(newCompositions.length);
-  const active = use(BoardDrag);
-  const isOverNewCompositionBoard = active?.over === NEW_COMPOSITION_DROP_ID;
-  const isDraggingHandCard = Boolean(active?.card);
+  const isOverNewCompositionBoard = useIsNewCompositionDropActive();
 
   useEffect(() => {
     const previousCount = previousNewCompositionCountRef.current;
@@ -475,7 +473,7 @@ export function GameBoardTable({
       data-over={isOverNewCompositionBoard || undefined}
       className="table-surface"
     >
-      {canCompose && isDraggingHandCard && isOverNewCompositionBoard ? (
+      {canCompose && isOverNewCompositionBoard ? (
         <div aria-hidden="true" className="table-guide" />
       ) : null}
       <TableScrollArea>

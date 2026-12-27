@@ -1,7 +1,7 @@
 import { vibrate } from "#/lib/haptics";
 import { useRef, useState, type RefObject } from "react";
 import { useCardDrag } from "./use-card-drag";
-import type { DragSource } from "./board-dnd";
+import { createDragStore, type DragSource } from "./board-dnd";
 import { type CardSnapshot } from "@compositions/protocol";
 import { type HandEntry, FACE_DOWN_CARD } from "#/components/game/card";
 import { DISCARD_DROP_ID, HAND_DROP_ID } from "#/components/game/board-drop-targets";
@@ -27,6 +27,7 @@ export function useGameBoardInput(
   boardRef: RefObject<HTMLElement | null>,
 ) {
   const { game, turnState, onDrawFromDeck, onDrawFromDiscard } = options;
+  const [dragStore] = useState(createDragStore);
   const [drag, setDrag] = useState<ActiveDrag | null>(null);
   const lastOver = useRef<string | null | undefined>(undefined);
   const didReorder = useRef(false);
@@ -48,11 +49,20 @@ export function useGameBoardInput(
       const card = source === "discard" ? game?.discardPile[0] : null;
       if (card === undefined) return;
       playGameSound("card-pickup");
+      dragStore.setState(() => ({
+        id: card ? "discard-draw" : "draw-pile",
+        over: null,
+      }));
       setDrag({ type: "draw", card, baselineHand: hand, baselineOrder });
       if (source === "deck") onDrawFromDeck();
       else onDrawFromDiscard();
     } else if (board.allEntryByKey.has(active.id)) {
       playGameSound("card-pickup");
+      dragStore.setState(() => ({
+        id: active.id,
+        card: board.allEntryByKey.get(active.id)?.card,
+        over: null,
+      }));
       setDrag({
         type: "hand",
         key: active.id,
@@ -98,6 +108,7 @@ export function useGameBoardInput(
   }
 
   function finishDrag(id: string | null) {
+    dragStore.setState(() => null);
     setDrag(null);
     if (!drag) return;
     if (drag.type === "draw") {
@@ -167,25 +178,18 @@ export function useGameBoardInput(
         ? board.allEntryByKey.get(drag.key)
         : undefined;
 
-  const input = useCardDrag(boardRef, {
+  const input = useCardDrag(boardRef, dragStore, {
     tapHand: selection.toggle,
     start: onDragStart,
     hover: onDragOver,
     finish: finishDrag,
   });
-  const active = drag
-    ? {
-        id: drag.type === "hand" ? drag.key : drag.card ? "discard-draw" : "draw-pile",
-        card: drag.type === "hand" ? board.allEntryByKey.get(drag.key)?.card : undefined,
-        over: input.over,
-      }
-    : null;
   return {
     board,
     selection,
     overlay: overlay && { card: overlay.card, faceDown: "faceDown" in overlay && overlay.faceDown },
     revealedHandKey: drawn?.key,
     input,
-    active,
+    dragStore,
   };
 }

@@ -474,7 +474,7 @@
   rotate: 3deg;
 }
 /* Give the active + more contrast directly under a finger. */
-.board-frame:has(.drop-marker[data-active]) ~ .drag-layer .card-in-flight {
+.drag-layer[data-edge-active] .card-in-flight {
   opacity: 0.48;
 }
 .card-in-flight .pearl-card {

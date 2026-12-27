@@ -1,3 +1,5 @@
+import { useContext, useEffect } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { type LobbyState } from "#/lib/game-lobby-state";
 import { useGameWebSocket } from "#/components/game-websocket-provider";
 import {
@@ -70,6 +72,13 @@ export function ConnectionRecoveryDialog({
 
 export function GlobalConnectionRecoveryDialog() {
   const { state } = useGameWebSocket(({ connectionStatus }) => ({ connectionStatus }));
+  const queryClient = useContext(QueryClientContext);
+
+  useEffect(() => {
+    if (state.connectionStatus === "expired") {
+      queryClient?.removeQueries({ queryKey: ["app-context"] });
+    }
+  }, [queryClient, state.connectionStatus]);
 
   return <ConnectionRecoveryDialog connectionStatus={state.connectionStatus} />;
 }

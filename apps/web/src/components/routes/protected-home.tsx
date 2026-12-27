@@ -97,7 +97,31 @@ export function ProtectedHome() {
     updateTurnDrafts,
     playTableAndDiscard,
     discardCard,
-  } = useGameWebSocket();
+  } = useGameWebSocket(
+    ({
+      connectionStatus,
+      sessionId,
+      playerId,
+      room,
+      game,
+      lastError,
+      lastErrorCode,
+      lastErrorId,
+      completedGame,
+      isSpectating,
+    }) => ({
+      connectionStatus,
+      sessionId,
+      playerId,
+      room,
+      game,
+      lastError,
+      lastErrorCode,
+      lastErrorId,
+      completedGame,
+      isSpectating,
+    }),
+  );
   const autoJoinAttemptedRoomCodeRef = useRef<string | null>(null);
   const [roomCode, setRoomCode] = useState(search.room ?? "");
   const [gameMode, setGameMode] = useState<GameMode>("full");
@@ -270,7 +294,6 @@ export function ProtectedHome() {
                 rematchAction={rematchAction}
                 onChooseDealing={chooseDealing}
                 onSendEmote={sendEmote}
-                social={state.social}
                 onSendFriendRequest={currentPlayer?.isGuest ? undefined : sendFriendRequest}
               />
             </Suspense>
@@ -301,7 +324,6 @@ export function ProtectedHome() {
               onChooseDealing={chooseDealing}
               onLeaveRoom={handleLeaveRoom}
               onSendEmote={sendEmote}
-              social={state.social}
               currentPlayerId={state.playerId}
               onSendFriendRequest={currentPlayer?.isGuest ? undefined : sendFriendRequest}
             />
@@ -324,7 +346,6 @@ export function ProtectedHome() {
                 onCollectionSettled={settleCollection}
                 onPlayTableAndDiscard={playTableAndDiscard}
                 onSendEmote={sendEmote}
-                social={state.social}
                 onSendFriendRequest={currentPlayer?.isGuest ? undefined : sendFriendRequest}
               />
             </Suspense>
