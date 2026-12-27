@@ -7,6 +7,7 @@ import UserAdd01Icon from "@hugeicons/core-free-icons/UserAdd01Icon";
 import UserIcon from "@hugeicons/core-free-icons/UserIcon";
 import UserMultipleIcon from "@hugeicons/core-free-icons/UserMultipleIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { inProgress } from "@compositions/game";
 import { Link } from "@tanstack/react-router";
 import { use } from "react";
 import { toast } from "#/components/ui/toast";
@@ -204,6 +205,13 @@ export function PlayerStrip({
         const isTurn = game?.turn.playerId === player.playerId;
         const handCount =
           gamePlayer && Math.max(0, gamePlayer.handCount - (isTurn ? stagedCardCount : 0));
+        // A preview can leave one card for the final discard. Wait for the settled hand.
+        const lastCard =
+          isBoard &&
+          game?.phase === inProgress &&
+          !player.forfeited &&
+          gamePlayer?.handCount === 1 &&
+          !(isTurn && game.turn.hasDrawn);
         const showActiveTurn = showTurnIndicator && isTurn && !player.forfeited;
         return (
           <Item
@@ -266,8 +274,13 @@ export function PlayerStrip({
               {handCount !== undefined ? (
                 <Badge
                   variant={isBoard ? "ghost" : showActiveTurn ? "default" : "outline"}
-                  aria-label={m.cards_count({ count: handCount })}
+                  aria-label={
+                    lastCard
+                      ? m.player_cards_left({ name: player.name, count: 1 })
+                      : m.cards_count({ count: handCount })
+                  }
                   data-card-motion-player={player.playerId}
+                  data-last-card={lastCard || undefined}
                 >
                   <AnimatedNumber value={handCount} />
                   <HugeiconsIcon icon={Cards02Icon} aria-hidden="true" />

@@ -43,7 +43,7 @@ export function GameBoardHand({
 }: GameBoardHandProps) {
   const count = availableHandEntries.length;
   return (
-    <div data-onboarding-target="hand" className="hand-zone">
+    <div className="hand-zone">
       {hasGame ? (
         <GameBoardDraftDropZone id={HAND_DROP_ID} className="hand-drop">
           {availableHandEntries.length ? (
@@ -52,7 +52,6 @@ export function GameBoardHand({
               className="hand-scroll no-scrollbar touch-pan-x overflow-x-auto overflow-y-hidden overscroll-none"
             >
               <div
-                data-onboarding-target="hand-cards"
                 className="hand-fan mx-auto w-max"
                 style={{ "--columns": count } as CSSProperties}
               >

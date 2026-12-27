@@ -2,7 +2,6 @@ import { useState } from "react";
 import BookOpen01Icon from "@hugeicons/core-free-icons/BookOpen01Icon";
 import Logout02FreeIcons from "@hugeicons/core-free-icons/Logout02Icon";
 import Motion01Icon from "@hugeicons/core-free-icons/Motion01Icon";
-import PlayCircleIcon from "@hugeicons/core-free-icons/PlayCircleIcon";
 import UserIcon from "@hugeicons/core-free-icons/UserIcon";
 import VibrateIcon from "@hugeicons/core-free-icons/VibrateIcon";
 import VibrateOffIcon from "@hugeicons/core-free-icons/VibrateOffIcon";
@@ -13,7 +12,6 @@ import { Link, getRouteApi, useRouter } from "@tanstack/react-router";
 import { usePreference } from "@ui-sdk/react/preferences";
 import { toast } from "#/components/ui/toast";
 import { GameRulesDialog } from "#/components/game/game-rules-dialog";
-import { useGameOnboarding } from "#/components/game/game-onboarding-provider";
 import { useGameCommands } from "#/components/game-websocket-provider";
 import { LanguageSubmenu } from "#/components/language-switcher";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
@@ -53,7 +51,6 @@ export function UserDropdown({ presentation = "button" }: { presentation?: "butt
   const { session } = rootRouteApi.useRouteContext();
   const { isMobile, setOpenMobile } = useSidebar();
   const router = useRouter();
-  const { startTutorial } = useGameOnboarding();
   const { connect, stop } = useGameCommands();
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -148,15 +145,6 @@ export function UserDropdown({ presentation = "button" }: { presentation?: "butt
             <DropdownMenuItem onSelect={() => setRulesOpen(true)}>
               <HugeiconsIcon icon={BookOpen01Icon} />
               {m.rules()}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onSelect={() => {
-                setOpenMobile(false);
-                startTutorial();
-              }}
-            >
-              <HugeiconsIcon icon={PlayCircleIcon} />
-              {m.tutorial()}
             </DropdownMenuItem>
             <DropdownMenuCheckboxItem
               checked={soundsEnabled}

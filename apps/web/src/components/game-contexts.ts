@@ -6,4 +6,3 @@ import type { createGameConnection } from "#/lib/game-connection";
 export const GameWebSocketContext = createContext<ReturnType<typeof createGameConnection> | null>(
   null,
 );
-export const GameOnboardingContext = createContext<{ startTutorial: () => void } | null>(null);

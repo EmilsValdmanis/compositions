@@ -112,6 +112,33 @@ describe("gameSoundsForStateChange", () => {
     ).toEqual(["card-discard"]);
   });
 
+  it("chimes once when a discard leaves one card and still announces the next turn", () => {
+    const player = {
+      playerId: "player-2",
+      handCount: 2,
+      totalPoints: 0,
+      pointsGained: 0,
+      hasOpened: true,
+    };
+    const previous = makeState({
+      game: makeGame({
+        players: [player],
+        turn: { ...makeGame().turn, playerId: player.playerId, hasDrawn: true },
+      }),
+    });
+    const current = makeState({
+      game: makeGame({
+        players: [{ ...player, handCount: 1 }],
+        turn: { ...makeGame().turn, number: 2, playerIndex: 1 },
+      }),
+    });
+    expect(gameSoundsForStateChange(previous, current)).toEqual(["last-card", "turn-start"]);
+    expect(gameSoundsForStateChange(current, current)).toEqual([]);
+    expect(
+      gameSoundsForStateChange(previous, { ...current, room: makeRoom({ phase: "game_over" }) }),
+    ).not.toContain("last-card");
+  });
+
   it("distinguishes committed compositions and joker reclaims", () => {
     const previous = makeState();
     const composition = {

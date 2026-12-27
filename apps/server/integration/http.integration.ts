@@ -65,7 +65,7 @@ it("starts a Google authorization flow with state and PKCE without following the
   expect((await request("/api/auth/sign-up/email", "", "POST")).status).toBe(404);
 });
 
-it("requires a verified Google email and preserves onboarding on subsequent sign-ins", async () => {
+it("requires a verified Google email and preserves identity on subsequent sign-ins", async () => {
   // Only the two external provider calls are test doubles. Exercise the real
   // callback, state cookie, account transaction and signed session end to end.
   const provider = (await auth.$context).socialProviders.find((p) => p.id === "google")!;
@@ -106,24 +106,20 @@ it("requires a verified Google email and preserves onboarding on subsequent sign
   expect(cookies(denied)).not.toContain("session_token=");
   emailVerified = true;
   const first = await loginWithGoogle();
-  expect(first.user.onboardingVersion).toBe(0);
-  expect((await request("/auth/onboarding/complete", first.cookie, "POST")).status).toBe(204);
   const second = await loginWithGoogle();
-  expect(second.user).toMatchObject({ id: first.user.id, onboardingVersion: 1 });
+  expect(second.user).toMatchObject({ id: first.user.id });
   emailVerified = false;
   expect((await callbackWithGoogle()).headers.get("location")).toContain("email_not_verified");
   expect(exchange).toHaveBeenCalledTimes(4);
   expect(profile).toHaveBeenCalledTimes(4);
 });
 
-it("requires a signed cookie, enforces origins, persists onboarding and revokes sessions on logout", async () => {
+it("requires a signed cookie, enforces origins and revokes sessions on logout", async () => {
   const { user, session, cookie } = await login("Ana");
   const read = async () =>
     authSessionSchema.parse(await (await request("/auth/session", cookie)).json());
   expect((await read())?.user).toMatchObject({
     id: user.id,
-    onboardingVersion: 0,
-    requiredOnboardingVersion: 1,
     isAdmin: false,
   });
   expect(await (await request("/auth/session", cookie + "x")).json()).toBeNull();
@@ -131,8 +127,6 @@ it("requires a signed cookie, enforces origins, persists onboarding and revokes 
   const denied = await post("/auth/logout", "https://unrelated.test");
   expect(denied.status).toBe(403);
   expect(denied.headers.get("access-control-allow-origin")).toBeNull();
-  expect((await post("/auth/onboarding/complete")).status).toBe(204);
-  expect((await read())?.user.onboardingVersion).toBe(1);
   const logout = await post("/auth/logout");
   expect(logout.status).toBe(204);
   expect(logout.headers.getSetCookie().join(" ")).toContain("Max-Age=0");
@@ -316,7 +310,6 @@ it("issues a signed guest session, validates names and never overwrites an exist
   expect((await guest("Another", cookie)).headers.getSetCookie()).toHaveLength(0);
   const google = await login("Host");
   expect((await guest("Another", google.cookie)).headers.getSetCookie()).toHaveLength(0);
-  expect((await request("/auth/onboarding/complete", cookie, "POST")).status).toBe(204);
   expect((await request("/auth/logout", cookie, "POST")).status).toBe(204);
   expect(await (await request("/auth/session", cookie)).json()).toBeNull();
   for (let i = 0; i < 2; i++) expect((await guest("")).status).toBe(400);

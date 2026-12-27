@@ -31,7 +31,6 @@ export function GameBoardView(props: GameBoardViewProps) {
     spectatorCount,
     viewerMode,
     turnState,
-    guidance,
     onSendEmote,
     social,
     onSendFriendRequest,
@@ -49,7 +48,6 @@ export function GameBoardView(props: GameBoardViewProps) {
   const tableCount = table.compositions.length;
   const draftCount = table.newCompositions.length + table.stagedNewDrafts.length;
   const spread =
-    !guidance &&
     tableCount > 0 &&
     tableCount <= 2 &&
     !hasDrafts &&
@@ -68,12 +66,11 @@ export function GameBoardView(props: GameBoardViewProps) {
           <div ref={boardRef} className="board-frame">
             <div
               className="board-grid"
-              data-opening={(!tableCount && !draftCount && !guidance) || undefined}
+              data-opening={(!tableCount && !draftCount) || undefined}
               data-spread={spread || undefined}
               data-busy={tableCount + draftCount > 3 || undefined}
               data-staging={draftCount > 0 || undefined}
               data-spectating={isSpectating || undefined}
-              data-guided={guidance?.stage}
             >
               <div className="board-players">
                 <GameBoardPlayers
@@ -101,7 +98,6 @@ export function GameBoardView(props: GameBoardViewProps) {
                   openingTurn={turnState.isMyTurn && table.showTotal}
                   invalidCompositionIds={board.validation?.invalidCompositionIds}
                   invalidEntryKeys={board.validation?.invalidEntryKeys}
-                  showNewCompositionDropCue={guidance?.stage === "compose"}
                 />
               </div>
 

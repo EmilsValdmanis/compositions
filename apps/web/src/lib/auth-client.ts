@@ -12,14 +12,14 @@ async function authURL(path: string) {
   return url;
 }
 
-async function postAuth(path: string, action: string) {
-  const response = await fetch(await authURL(path), {
+async function signOut() {
+  const response = await fetch(await authURL("/auth/logout"), {
     method: "POST",
     credentials: "include",
   });
 
   if (!response.ok) {
-    throw new Error(`failed to ${action}: ${response.status}`);
+    throw new Error(`failed to sign out: ${response.status}`);
   }
 }
 
@@ -54,7 +54,6 @@ async function signInAsGuest(name: string, returnTo: string) {
 
 export const authClient = {
   signInAsGuest,
-  completeOnboarding: () => postAuth("/auth/onboarding/complete", "complete onboarding"),
-  signOut: () => postAuth("/auth/logout", "sign out"),
+  signOut,
   signInWithGoogle,
 };

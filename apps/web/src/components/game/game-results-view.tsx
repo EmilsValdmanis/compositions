@@ -3,6 +3,7 @@ import { DealSummary } from "#/components/game/deal-summary";
 import RankingIcon from "@hugeicons/core-free-icons/RankingIcon";
 import { Coast } from "#/components/coast";
 import { SeatPortrait } from "#/components/game/player-strip";
+import { SpecialWinCards, winningHand, type WinningHand } from "./special-win";
 import { keyedCards } from "#/components/game/card";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -262,12 +263,19 @@ function WinnerCrown({ large = false }: { large?: boolean }) {
 
 function GameWinnerTakeover({
   winner,
+  special,
+  isGameOver,
   onComplete,
 }: {
   winner: PlayerSnapshot;
+  special: WinningHand | null;
+  isGameOver: boolean;
   onComplete: () => void;
 }) {
   const shouldReduceMotion = useShouldReduceMotion();
+  const announcement = isGameOver
+    ? m.wins_game({ name: winner.name })
+    : m.won_round({ name: winner.name });
   const completeTakeover = useEffectEvent(onComplete);
 
   useEffect(() => {
@@ -290,20 +298,25 @@ function GameWinnerTakeover({
       transition={{ duration: shouldReduceMotion ? 0.15 : 0.38 }}
       role="status"
       aria-live="assertive"
-      aria-label={m.wins_game({ name: winner.name })}
+      aria-label={special ? announcement + " · " + special.title : announcement}
     >
       <Coast />
       <motion.div
-        className="champion relative z-10 flex min-w-0 flex-col items-center"
+        className={cn(
+          "champion relative z-10 flex min-w-0 flex-col items-center",
+          special && "pt-8",
+        )}
         initial={{ y: shouldReduceMotion ? 0 : 28, scale: shouldReduceMotion ? 1 : 0.82 }}
         animate={{ y: 0, scale: 1 }}
         transition={{ delay: 0.12, type: "spring", stiffness: 240, damping: 20 }}
       >
-        <Caption className="mb-10 rounded-full bg-card px-5 py-2 font-extrabold tracking-winner text-brand uppercase shadow-tide">
-          {m.match_champion()}
-        </Caption>
+        {!special && (
+          <Caption className="mb-10 rounded-full bg-card px-5 py-2 font-extrabold tracking-winner text-brand uppercase shadow-tide">
+            {m.match_champion()}
+          </Caption>
+        )}
         <div className="relative mb-7">
-          <Avatar className="size-28 md:size-36">
+          <Avatar className={special ? "size-24 md:size-28" : "size-28 md:size-36"}>
             {winner.imageUrl ? <AvatarImage src={winner.imageUrl} alt={winner.name} /> : null}
             <AvatarFallback>
               <SeatPortrait player={winner} />
@@ -311,33 +324,36 @@ function GameWinnerTakeover({
           </Avatar>
           <WinnerCrown large />
         </div>
+        {special ? <SpecialWinCards hand={special} /> : null}
         <motion.h1
           className="max-w-full font-heading text-4xl/none font-extrabold tracking-tight text-balance wrap-anywhere md:text-7xl/none"
           initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: shouldReduceMotion ? 0 : 0.42, duration: 0.45 }}
         >
-          {winner.name}
+          {special?.title ?? winner.name}
         </motion.h1>
-        <P className="mt-4 font-bold">{m.wins_game({ name: winner.name })}</P>
+        <P className="mt-4 max-w-full font-bold wrap-anywhere">{announcement}</P>
         <Button type="button" size="hero" className="pointer-events-auto mt-9" onClick={onComplete}>
-          {m.final_scores()}
+          {isGameOver ? m.final_scores() : m.round_results()}
         </Button>
       </motion.div>
     </motion.div>
   );
 }
 
-function LeftoverHandPopover({
-  handCount,
+function ResultHandPopover({
+  special,
   hand,
   playerName,
 }: {
-  handCount: number;
+  special: WinningHand | null;
   hand: GameSnapshot["hand"];
   playerName: string;
 }) {
-  const title = m.leftover_hand({ name: playerName });
+  const title = special
+    ? m.winning_hand({ name: playerName })
+    : m.leftover_hand({ name: playerName });
   return (
     <Popover openOnHover delay={180}>
       <PopoverTrigger
@@ -352,7 +368,7 @@ function LeftoverHandPopover({
         }
       >
         <P size="sm" className="font-medium tabular-nums">
-          <AnimatedNumber value={handCount} />
+          <AnimatedNumber value={hand.length} />
         </P>
         <HugeiconsIcon icon={Cards01Icon} data-icon="inline-end" />
       </PopoverTrigger>
@@ -364,9 +380,17 @@ function LeftoverHandPopover({
       >
         <PopoverTitle className="wrap-anywhere">{title}</PopoverTitle>
         <div className="flex flex-wrap justify-center gap-1.5 pb-1">
-          {keyedCards(hand).map(({ card, key }) => (
-            <GameCard key={key} card={card} size="compact" />
-          ))}
+          {special
+            ? special.groups.map((group, index) => (
+                <div className="flex -space-x-4" key={index}>
+                  {group.map((card, i) => (
+                    <GameCard key={i} card={card} size="compact" />
+                  ))}
+                </div>
+              ))
+            : keyedCards(hand).map(({ card, key }) => (
+                <GameCard key={key} card={card} size="compact" />
+              ))}
         </div>
       </PopoverContent>
     </Popover>
@@ -517,11 +541,13 @@ function useResultScoreReveal({
 }
 
 function ResultsScoreTable({
+  special,
   rows,
   revealState,
   scorePlayerIds,
   shouldReduceMotion,
 }: {
+  special: WinningHand | null;
   rows: RankingRow[];
   revealState: ScoreRevealState;
   scorePlayerIds: Set<string>;
@@ -596,8 +622,8 @@ function ResultsScoreTable({
               </TableCell>
               <TableCell className="text-right">
                 {playerState.hand && playerState.hand.length !== 0 ? (
-                  <LeftoverHandPopover
-                    handCount={playerState.handCount}
+                  <ResultHandPopover
+                    special={isRoundWinner ? special : null}
                     hand={playerState.hand}
                     playerName={playerName}
                   />
@@ -637,6 +663,8 @@ export function GameResultsView({
   const isGameOver = room?.phase === "game_over";
   const isHost = room?.hostPlayerId === playerId;
   const conclusion = room?.conclusion;
+  const hand = game.players[game.roundWinnerIndex]?.hand;
+  const special = !conclusion && hand ? winningHand(hand) : null;
   const resultTitle =
     conclusion?.kind === "technical_abort"
       ? m.game_aborted()
@@ -664,10 +692,12 @@ export function GameResultsView({
           ? m.final()
           : m.complete();
   const celebratedRoundRef = useRef<string | null>(null);
-  const isWinner = winner?.playerId === playerId;
+  const celebrateRound = winner?.playerId === playerId && !isGameOver && !special;
   const shouldReduceMotion = useShouldReduceMotion();
   const winnerTakeoverKey =
-    isGameOver && winner ? `${room?.code ?? "game"}:${game.round}:${winner.playerId}` : null;
+    (isGameOver || special) && winner
+      ? `${room?.code ?? "game"}:${game.round}:${winner.playerId}`
+      : null;
   const [dismissedWinnerTakeoverKey, setDismissedWinnerTakeoverKey] = useState<string | null>(null);
   const winnerTakeover = Boolean(
     winnerTakeoverKey && winnerTakeoverKey !== dismissedWinnerTakeoverKey,
@@ -688,17 +718,18 @@ export function GameResultsView({
   };
 
   useEffect(() => {
-    if (isGameOver || !isWinner || celebratedRoundRef.current === scoreRevealKey) return;
+    if (!celebrateRound || celebratedRoundRef.current === scoreRevealKey) return;
 
     celebratedRoundRef.current = scoreRevealKey;
     void fireCelebrationConfetti({ delayMs: 250 });
-  }, [isGameOver, isWinner, scoreRevealKey]);
+  }, [celebrateRound, scoreRevealKey]);
 
   const mobile = useIsMobile();
-  const nextDeal = !isGameOver && dealChoice.pendingDealChoice;
+  const nextDeal = !isGameOver && !winnerTakeover && dealChoice.pendingDealChoice;
   const waitingForDeal = nextDeal && !dealChoice.isDealChooser;
   const scoreTable = (
     <ResultsScoreTable
+      special={special}
       rows={visibleRows}
       revealState={revealState}
       scorePlayerIds={scorePlayerIds}
@@ -723,7 +754,7 @@ export function GameResultsView({
           <div className="result-heading">
             {winner ? <img src="/tide/trophy.svg" alt="" width={54} height={54} /> : null}
             <div className="min-w-0 flex-1">
-              <CardTitle>{resultTitle}</CardTitle>
+              <CardTitle>{special?.title ?? resultTitle}</CardTitle>
               <CardDescription>{resultDescription}</CardDescription>
             </div>
             <Badge variant={isGameOver ? "default" : "secondary"}>{resultBadge}</Badge>
@@ -807,6 +838,8 @@ export function GameResultsView({
           <GameWinnerTakeover
             key={winnerTakeoverKey ?? winner.playerId}
             winner={winner}
+            special={special}
+            isGameOver={isGameOver}
             onComplete={completeWinnerTakeover}
           />
         ) : null}

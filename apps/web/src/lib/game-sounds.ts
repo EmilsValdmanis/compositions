@@ -6,6 +6,7 @@ export type GameSound =
   | "card-place"
   | "card-draw"
   | "card-discard"
+  | "last-card"
   | "composition-create"
   | "joker-reclaim"
   | "turn-start"
@@ -34,6 +35,7 @@ const sounds: Record<GameSound, Cue> = {
   "card-pickup": ["tap", 1.14, 0.42],
   "card-place": ["flick", 1.04, 0.36],
   "card-draw": ["slide", 1.38, 0.22],
+  "last-card": ["glass", 1.52, 0.32],
   "card-discard": ["flick", 0.8, 0.47],
   "composition-create": ["glass", 1.17, 0.29],
   "joker-reclaim": ["splash", 1.4, 0.42],

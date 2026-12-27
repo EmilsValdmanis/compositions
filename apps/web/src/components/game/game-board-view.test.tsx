@@ -185,18 +185,16 @@ describe("GameBoardView drag sensors", () => {
       id: "your-turn:player-1:1:1",
       duration: 1_600,
     });
-    const handCards = view.container.querySelector('[data-onboarding-target="hand-cards"]');
+    const handCards = view.container.querySelector(".hand-fan");
     expect(handCards?.className).toContain("w-max");
     expect(handCards?.className).toContain("mx-auto");
     expect(handCards?.parentElement?.className).toContain("overflow-x-auto");
   });
 });
 
-describe("GameBoardView guided interaction callbacks", () => {
+describe("GameBoardView deck draws", () => {
   it("places the drawn card under a stationary pointer when the server responds mid-drag", async () => {
     const onDrawFromDeck = vi.fn();
-    const onDrawDragStateChange = vi.fn();
-    const onDrawSettled = vi.fn();
     const initialGame = makeGame([{ rank: 5, suit: 3 }], {
       turn: {
         number: 1,
@@ -208,7 +206,7 @@ describe("GameBoardView guided interaction callbacks", () => {
     });
     const boardProps: ComponentProps<typeof GameBoardView> = {
       game: initialGame,
-      roomCode: "GUIDED-DRAW",
+      roomCode: "DRAW",
       playerId: "player-1",
       players,
       turnState: {
@@ -222,21 +220,13 @@ describe("GameBoardView guided interaction callbacks", () => {
       onDrawFromDiscard: vi.fn(),
       onPlayTableAndDiscard: vi.fn(),
       onSendEmote: vi.fn(),
-      guidance: {
-        stage: "draw",
-        onDrawDragStateChange,
-        onDrawSettled,
-        onDraftStateChange: vi.fn(),
-      },
     };
 
     const view = render(<GameBoardView {...boardProps} />);
-    expect(onDrawDragStateChange).not.toHaveBeenCalled();
 
     await act(async () => {
       dragStart("draw-pile");
     });
-    expect(onDrawDragStateChange).toHaveBeenLastCalledWith(true);
     await act(async () => dragOver("draw-pile", "5-3-1"));
 
     view.rerender(
@@ -258,13 +248,9 @@ describe("GameBoardView guided interaction callbacks", () => {
 
     expect(onDrawFromDeck).toHaveBeenCalledTimes(1);
     expect(handOrder()).toEqual(["7-3-1", "5-3-1"]);
-    expect(onDrawSettled).toHaveBeenCalledTimes(1);
-    expect(onDrawDragStateChange).toHaveBeenLastCalledWith(false);
   });
 
   it("does not strand a committed draw when the drag is canceled", async () => {
-    const onDrawSettled = vi.fn();
-    const onDrawDragStateChange = vi.fn();
     const initialGame = makeGame([{ rank: 5, suit: 3 }], {
       turn: {
         number: 1,
@@ -276,7 +262,7 @@ describe("GameBoardView guided interaction callbacks", () => {
     });
     const boardProps: ComponentProps<typeof GameBoardView> = {
       game: initialGame,
-      roomCode: "GUIDED-DRAW-CANCEL",
+      roomCode: "DRAW-CANCEL",
       playerId: "player-1",
       players,
       turnState: {
@@ -290,12 +276,6 @@ describe("GameBoardView guided interaction callbacks", () => {
       onDrawFromDiscard: vi.fn(),
       onPlayTableAndDiscard: vi.fn(),
       onSendEmote: vi.fn(),
-      guidance: {
-        stage: "draw",
-        onDrawDragStateChange,
-        onDrawSettled,
-        onDraftStateChange: vi.fn(),
-      },
     };
 
     const view = render(<GameBoardView {...boardProps} />);
@@ -317,69 +297,7 @@ describe("GameBoardView guided interaction callbacks", () => {
 
     await act(async () => fireEvent.pointerCancel(document, pointer));
 
-    expect(onDrawSettled).toHaveBeenCalledOnce();
-    expect(onDrawDragStateChange).toHaveBeenLastCalledWith(false);
-  });
-
-  it("reports when a staged composition becomes valid", async () => {
-    const onDraftStateChange = vi.fn();
-
-    render(
-      <GameBoardView
-        game={makeGame([
-          { rank: 5, suit: 3 },
-          { rank: 6, suit: 3 },
-          { rank: 7, suit: 3 },
-          { rank: 12, suit: 0 },
-        ])}
-        roomCode="GUIDED-COMPOSITION"
-        playerId="player-1"
-        players={players}
-        turnState={{
-          canDrawDeck: false,
-          canDrawDiscard: false,
-          canDiscard: true,
-          isMyTurn: true,
-        }}
-        onDiscardCard={vi.fn()}
-        onDrawFromDeck={vi.fn()}
-        onDrawFromDiscard={vi.fn()}
-        onPlayTableAndDiscard={vi.fn()}
-        onSendEmote={vi.fn()}
-        guidance={{
-          stage: "compose",
-          onDrawDragStateChange: vi.fn(),
-          onDrawSettled: vi.fn(),
-          onDraftStateChange,
-        }}
-      />,
-    );
-
-    await act(async () => dragStart("5-3-1"));
-    await act(async () => dragEnd("5-3-1", "new-composition-drop-zone"));
-    await act(async () => dragStart("6-3-1"));
-    await act(async () => dragEnd("6-3-1", "5-3-1"));
-    await act(async () => dragStart("7-3-1"));
-    await act(async () => dragEnd("7-3-1", "6-3-1"));
-
-    await waitFor(() =>
-      expect(onDraftStateChange).toHaveBeenCalledWith(
-        expect.objectContaining({
-          hasDraftedCompositions: true,
-          canSubmitTablePlay: true,
-          isDraggingCard: false,
-        }),
-      ),
-    );
-    const finalDraftState = onDraftStateChange.mock.calls.at(-1)?.[0];
-    expect(finalDraftState?.draftCompositions).toHaveLength(1);
-    expect(finalDraftState?.draftCompositions[0]?.cards).toEqual(
-      expect.arrayContaining([
-        { rank: 5, suit: 3 },
-        { rank: 6, suit: 3 },
-        { rank: 7, suit: 3 },
-      ]),
-    );
+    expect(handOrder()).toEqual(["5-3-1", "7-3-1"]);
   });
 });
 
@@ -626,7 +544,7 @@ describe("GameBoardView hand ordering", () => {
   });
 
   it("opens a sortable composition gap as a hand card first enters it", async () => {
-    const onDraftStateChange = vi.fn();
+    const onUpdateTurnDrafts = vi.fn();
 
     render(
       <GameBoardView
@@ -649,12 +567,7 @@ describe("GameBoardView hand ordering", () => {
         onDrawFromDiscard={vi.fn()}
         onPlayTableAndDiscard={vi.fn()}
         onSendEmote={vi.fn()}
-        guidance={{
-          stage: "compose",
-          onDrawDragStateChange: vi.fn(),
-          onDrawSettled: vi.fn(),
-          onDraftStateChange,
-        }}
+        onUpdateTurnDrafts={onUpdateTurnDrafts}
       />,
     );
 
@@ -663,12 +576,12 @@ describe("GameBoardView hand ordering", () => {
     await act(async () => dragStart("6-3-1"));
     await act(async () => dragEnd("6-3-1", "5-3-1"));
 
-    onDraftStateChange.mockClear();
+    onUpdateTurnDrafts.mockClear();
 
     await act(async () => dragStart("7-3-1"));
     await act(async () => dragOver("7-3-1", "5-3-1"));
 
-    expect(onDraftStateChange).toHaveBeenCalledTimes(1);
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(1);
     const draft = document.querySelector('[data-drop-id^="draft-composition-"]');
     expect(
       Array.from(
@@ -680,11 +593,11 @@ describe("GameBoardView hand ordering", () => {
     await act(async () => dragOver("7-3-1", "6-3-1"));
     await act(async () => dragOver("7-3-1", "5-3-1"));
 
-    expect(onDraftStateChange).toHaveBeenCalledTimes(1);
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(1);
   });
 
   it("defers composition reordering until drop so alternating collisions cannot update-loop", async () => {
-    const onDraftStateChange = vi.fn();
+    const onUpdateTurnDrafts = vi.fn();
 
     render(
       <GameBoardView
@@ -707,12 +620,7 @@ describe("GameBoardView hand ordering", () => {
         onDrawFromDiscard={vi.fn()}
         onPlayTableAndDiscard={vi.fn()}
         onSendEmote={vi.fn()}
-        guidance={{
-          stage: "compose",
-          onDrawDragStateChange: vi.fn(),
-          onDrawSettled: vi.fn(),
-          onDraftStateChange,
-        }}
+        onUpdateTurnDrafts={onUpdateTurnDrafts}
       />,
     );
 
@@ -723,18 +631,18 @@ describe("GameBoardView hand ordering", () => {
     await act(async () => dragStart("7-3-1"));
     await act(async () => dragEnd("7-3-1", "6-3-1"));
 
-    onDraftStateChange.mockClear();
+    onUpdateTurnDrafts.mockClear();
     await act(async () => dragStart("5-3-1"));
     await act(async () => dragOver("5-3-1", "7-3-1"));
     await act(async () => dragOver("5-3-1", "6-3-1"));
     await act(async () => dragOver("5-3-1", "7-3-1"));
 
-    expect(onDraftStateChange).not.toHaveBeenCalled();
+    expect(onUpdateTurnDrafts).not.toHaveBeenCalled();
 
     await act(async () => dragEnd("5-3-1", "7-3-1"));
 
-    expect(onDraftStateChange).toHaveBeenCalledTimes(1);
-    expect(onDraftStateChange.mock.calls[0]?.[0].draftCompositions[0]?.cards).toEqual([
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(1);
+    expect(onUpdateTurnDrafts.mock.calls[0]?.[0].compositions[0]?.cards).toEqual([
       { rank: 5, suit: 3 },
       { rank: 7, suit: 3 },
       { rank: 6, suit: 3 },
@@ -1454,35 +1362,6 @@ describe("GameBoardView tap controls", () => {
     );
     expect(props.onDiscardCard).not.toHaveBeenCalled();
     expect(handOrder()).toEqual(["12-1-1"]);
-  });
-
-  it("lets a learner finish a partial run with taps and keeps the last card for discarding", () => {
-    const run = [
-      { rank: 5, suit: 3 },
-      { rank: 6, suit: 3 },
-      { rank: 7, suit: 3 },
-    ];
-    const props = options(makeGame([...run, { rank: 12, suit: 0 }]));
-    const guidance = {
-      stage: "compose" as const,
-      targetRun: run,
-      onDrawSettled: vi.fn(),
-      onDrawDragStateChange: vi.fn(),
-      onDraftStateChange: vi.fn(),
-    };
-    const view = render(<GameBoardView {...props} guidance={guidance} />);
-    fireEvent.click(view.getByLabelText("Q of Hearts"));
-    expect(view.getByLabelText("Q of Hearts").getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(view.getByLabelText("5 of Spades"));
-    fireEvent.click(view.getByRole("button", { name: "Drop the run here" }));
-    fireEvent.click(view.getByLabelText("6 of Spades"));
-    fireEvent.click(view.getByLabelText("7 of Spades"));
-    fireEvent.click(view.getByRole("button", { name: "Add to draft 1" }));
-    expect(guidance.onDraftStateChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        draftCompositions: [expect.objectContaining({ cards: run })],
-      }),
-    );
   });
 
   it("discards the selected occurrence even after sorting identical cards", async () => {

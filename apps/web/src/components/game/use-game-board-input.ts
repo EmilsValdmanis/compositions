@@ -26,7 +26,7 @@ export function useGameBoardInput(
   options: GameBoardOptions,
   boardRef: RefObject<HTMLElement | null>,
 ) {
-  const { game, turnState, guidance, onDrawFromDeck, onDrawFromDiscard } = options;
+  const { game, turnState, onDrawFromDeck, onDrawFromDiscard } = options;
   const [drag, setDrag] = useState<ActiveDrag | null>(null);
   const lastOver = useRef<string | null | undefined>(undefined);
   const didReorder = useRef(false);
@@ -48,7 +48,6 @@ export function useGameBoardInput(
       const card = source === "discard" ? game?.discardPile[0] : null;
       if (card === undefined) return;
       playGameSound("card-pickup");
-      guidance?.onDrawDragStateChange(true);
       setDrag({ type: "draw", card, baselineHand: hand, baselineOrder });
       if (source === "deck") onDrawFromDeck();
       else onDrawFromDiscard();
@@ -92,8 +91,7 @@ export function useGameBoardInput(
     // Open one gap when entering a draft. Wait for release to reorder cards
     // within it so overlapping targets cannot repeatedly swap their positions.
     const target = draftTarget(id, staged);
-    if (target?.type !== "draft" || staged.get(key)?.id === target.id || !selection.canStage(key))
-      return;
+    if (target?.type !== "draft" || staged.get(key)?.id === target.id) return;
     if (!draftCompositions.some((draft) => draft.id === target.id && draft.tableIndex === null))
       return;
     updateDraft((current) => insertHandKeyIntoDraft(current, key, target.id, target.overKey), true);
@@ -104,8 +102,6 @@ export function useGameBoardInput(
     if (!drag) return;
     if (drag.type === "draw") {
       // The draw is committed at pickup, even when its placement is canceled.
-      guidance?.onDrawDragStateChange(false);
-      guidance?.onDrawSettled();
       if (!drawn || !id || id === DISCARD_DROP_ID) board.orderHand(drag.baselineOrder);
       // The pointer can reach the hand before the card arrives. If no preview
       // ran for this draw, apply its final position once on release.
@@ -138,16 +134,7 @@ export function useGameBoardInput(
       if (overCard && key !== id && !alreadyReturned && !didReorder.current) moveCard(key, id);
       return;
     }
-    const requestedTarget = draftTarget(id, staged);
-    if (guidance?.targetRun && (!selection.canStage(key) || requestedTarget?.type === "table")) {
-      updateDraft(() => baselineDrafts);
-      return;
-    }
-    const practiceDraft = guidance?.targetRun && board.table.newCompositions[0];
-    const target =
-      requestedTarget?.type === "new" && practiceDraft
-        ? { type: "draft" as const, id: practiceDraft.id }
-        : requestedTarget;
+    const target = draftTarget(id, staged);
     if (!target || !board.allEntryByKey.has(key)) return;
     playGameSound("card-place");
     const newId = board.newDraftId();

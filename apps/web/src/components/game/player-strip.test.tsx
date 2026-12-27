@@ -107,6 +107,48 @@ describe("PlayerStrip", () => {
     expect(screen.queryByLabelText("Avery’s turn")).toBeNull();
   });
 
+  it("only highlights a settled last card on an active board", () => {
+    const players = [
+      {
+        playerId: "a",
+        name: "Avery",
+        seat: 0,
+        connected: true,
+        isHost: false,
+        canReconnect: false,
+      },
+    ];
+    const game = {
+      phase: 1,
+      turn: { playerId: "a", hasDrawn: true },
+      players: [{ playerId: "a", handCount: 3 }],
+    } as GameSnapshot;
+    const view = render(
+      <PlayerStrip presentation="board" players={players} game={game} stagedCardCount={2} />,
+    );
+    const preview = screen.getByLabelText("1 card");
+    const icon = preview.querySelector("svg");
+    const count = preview.querySelector("number-flow-react");
+    expect(icon).toBeTruthy();
+    expect(count).toBeTruthy();
+    expect(view.container.querySelector("[data-last-card]")).toBeNull();
+
+    const settled = {
+      ...game,
+      turn: { ...game.turn, playerId: "b", hasDrawn: false },
+      players: [{ ...game.players[0]!, handCount: 1 }],
+    };
+    view.rerender(<PlayerStrip presentation="board" players={players} game={settled} />);
+    const badge = screen.getByLabelText("Avery has 1 card left");
+    expect(badge.hasAttribute("data-last-card")).toBe(true);
+    expect(badge.querySelector("svg")).toBe(icon);
+    expect(badge.querySelector("number-flow-react")).toBe(count);
+    view.rerender(
+      <PlayerStrip presentation="board" players={players} game={{ ...settled, phase: 2 }} />,
+    );
+    expect(view.container.querySelector("[data-last-card]")).toBeNull();
+  });
+
   it("anchors card transfers to the player's card-count badge", () => {
     const players: PlayerSnapshot[] = [
       {

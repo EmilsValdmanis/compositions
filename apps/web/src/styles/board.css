@@ -1,5 +1,4 @@
-/* Game layout follows the actual play area. A sidebar, spectator banner or
-   tutorial coach can change that area without changing the viewport. */
+/* Game layout follows the actual play area. A sidebar or spectator banner can change that area without changing the viewport. */
 .board-frame {
   container: board / size;
   flex: 1;
@@ -221,6 +220,12 @@
   color: inherit;
   height: auto;
   background: transparent;
+}
+[data-presentation="board"] [data-last-card] {
+  color: #b23317;
+  @variant dark {
+    color: #ffad86;
+  }
 }
 [data-presentation="board"] [data-slot="avatar"] {
   width: 2.375rem;
@@ -672,18 +677,18 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
 }
 
 /* Staged groups share a line with the table whenever there is room.
-   Keep the real DOM sections for card ordering, scrolling and the coach. */
-.board-grid[data-staging]:where(:not([data-guided])) {
+   Keep the real DOM sections for card ordering and scrolling. */
+.board-grid[data-staging] {
   grid-template-rows: auto auto minmax(0, 1fr) auto;
 }
-.board-grid[data-staging]:not([data-guided]) .table-groups {
+.board-grid[data-staging] .table-groups {
   flex-flow: row wrap;
   align-items: center;
   justify-content: safe center;
   gap: 0.375rem clamp(0.375rem, 1.3cqw, 1.5rem);
   padding-block: 0.25rem;
 }
-.board-grid[data-staging]:not([data-guided]) :is(.table-main, .table-sets, .draft-sets) {
+.board-grid[data-staging] :is(.table-main, .table-sets, .draft-sets) {
   display: contents;
 }
 .board-grid[data-staging] .table-draft {
@@ -745,7 +750,7 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
   }
 }
 @container board (height < 32rem) and (width >= 30rem) {
-  .board-grid[data-staging]:not([data-guided]) {
+  .board-frame .board-grid[data-staging] {
     --table-card-width: clamp(1.75rem,10cqh,3.125rem);
   }
   .board-grid[data-staging] .table-draft {
@@ -753,8 +758,7 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
   }
 }
 
-.table-draft,
-.draft-cue {
+.table-draft {
   width: fit-content;
   flex: none;
   padding: 0.5rem 0.75rem 0.75rem;
@@ -776,16 +780,6 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
   align-items: center;
   gap: 0.4rem;
   margin-bottom: 0.45rem;
-}
-.draft-cue {
-  display: grid;
-  place-items: center;
-  gap: 0.25rem;
-  text-align: center;
-  font-size: 0.825rem;
-  font-weight: 750;
-  color: white;
-  min-height: 4.5rem;
 }
 .drop-marker {
   display: grid;
@@ -1037,7 +1031,7 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
     --surface-gap: .25rem;
     --table-card-width: clamp(1.875rem, min(12cqw, 7.5cqh), 3rem);
   }
-  .board-grid[data-staging]:not([data-guided]) .table-groups {
+  .board-grid[data-staging] .table-groups {
     row-gap: 0.1875rem;
     padding-block: 0.125rem;
   }
@@ -1051,12 +1045,9 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
   .table-groups {
     padding-block: 0.375rem;
   }
-  .board-grid[data-guided] .board-players {
-    display: none;
-  }
 }
 @container board (height < 32rem) and (width < 30rem) {
-  .board-grid:not([data-busy], [data-guided], [data-staging]) {
+  .board-grid:not([data-busy], [data-staging]) {
     --hand-card-width: clamp(2.75rem, min(13.5cqw, 10.75cqh), 4rem);
     --table-card-width: clamp(1.875rem, 8cqh, 2.75rem);
     --pile-card-width: clamp(2.5rem, 10cqh, 3.125rem);
@@ -1175,24 +1166,18 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
 /* A short split-screen or a tall vote banner can leave less room
    than one row of cards. Allow that play area to scroll as a last resort. */
 @container board (height < 16rem) or ((width < 30rem) and (height < 25rem)) {
-  .board-grid:not([data-guided]) {
+  .board-frame .board-grid {
     grid-template-rows: auto auto minmax(5.5rem, 1fr) auto;
     overflow-y: auto;
     overscroll-behavior: none;
   }
-  .board-grid:not([data-guided]) .table-scroll {
+  .board-grid .table-scroll {
     overscroll-behavior-y: auto;
   }
 }
 @container board (width >= 30rem) and (height < 16rem) {
-  .board-grid:not([data-guided]) {
+  .board-frame .board-grid {
     grid-template-rows: auto minmax(5.5rem, 1fr) auto;
-  }
-}
-@media (max-height: 42.5rem) {
-  .practice-game > header,
-  .practice-game .board-players {
-    display: none;
   }
 }
 html {

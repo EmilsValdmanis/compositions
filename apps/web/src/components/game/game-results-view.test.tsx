@@ -115,6 +115,85 @@ describe("GameResultsView score reveal", () => {
     vi.useRealTimers();
   });
 
+  it("fans all twelve cards for a same-suit round win, then lets the host continue", async () => {
+    const hand = Array.from({ length: 12 }, (_, i) => ({ rank: i + 1, suit: 0 }));
+    const view = render(
+      <GameResultsView
+        room={room}
+        game={{
+          ...game,
+          players: [{ ...game.players[0]!, hand, handCount: 12 }, game.players[1]!],
+        }}
+        players={players}
+        playerId="winner"
+        dealChoice={{ pendingDealChoice: null, dealChooserName: null, isDealChooser: false }}
+        onChooseDealing={vi.fn()}
+        onSendEmote={vi.fn()}
+      />,
+    );
+    const celebration = view.getByRole("status", { name: "Avery won the round · All one suit" });
+    expect(celebration.querySelector('[data-slot="avatar"] img')?.getAttribute("alt")).toBe(
+      "Avery",
+    );
+    const fan = celebration.querySelectorAll<HTMLElement>(".winning-fan [data-game-card]");
+    expect(
+      Array.from(fan, (card) => ({
+        rank: Number(card.dataset.cardRank),
+        suit: Number(card.dataset.cardSuit),
+      })),
+    ).toEqual(hand);
+    expect(fireCelebrationConfettiMock).not.toHaveBeenCalled();
+    expect(fireStreamingCelebrationConfettiMock).toHaveBeenCalledOnce();
+    fireEvent.click(view.getByRole("button", { name: "Round results" }));
+    await act(async () => vi.runAllTimers());
+    expect(view.container.querySelector(".result-screen")?.hasAttribute("inert")).toBe(false);
+    fireEvent.click(view.getByRole("button", { name: "Avery’s winning hand" }));
+    expect(
+      view
+        .getByRole("dialog", { name: "Avery’s winning hand" })
+        .querySelectorAll("[data-game-card]"),
+    ).toHaveLength(12);
+    expect(view.getByRole("button", { name: "Start next round" })).toBeTruthy();
+  });
+
+  it("groups a winning hand into pairs, including wilds, and excludes forfeits", () => {
+    const half = Array.from({ length: 6 }, (_, i) => ({ rank: i + 1, suit: i % 2 }));
+    const hand = [...half, { isJoker: true as const }, ...half.slice(1).reverse()];
+    const props = {
+      room: { ...room, phase: "game_over" as const },
+      game: {
+        ...game,
+        phase: 3,
+        players: [{ ...game.players[0]!, hand, handCount: 12 }, game.players[1]!],
+      },
+      players,
+      playerId: "flying",
+      dealChoice: { pendingDealChoice: null, dealChooserName: null, isDealChooser: false },
+      onChooseDealing: vi.fn(),
+      onSendEmote: vi.fn(),
+    };
+    const view = render(<GameResultsView {...props} />);
+    const celebration = view.getByRole("status", { name: "Avery wins the game · Six pairs" });
+    expect(celebration.querySelector('[data-slot="avatar"] img')?.getAttribute("alt")).toBe(
+      "Avery",
+    );
+    const pairs = celebration.querySelectorAll(".winning-pairs .winning-group");
+    expect(pairs).toHaveLength(6);
+    expect(pairs[0]?.querySelector("[data-card-joker]")).toBeTruthy();
+    for (const pair of Array.from(pairs).slice(1)) {
+      const cards = pair.querySelectorAll("[data-game-card]");
+      expect(cards).toHaveLength(2);
+      expect(cards[0]?.getAttribute("aria-label")).toBe(cards[1]?.getAttribute("aria-label"));
+    }
+    view.rerender(
+      <GameResultsView
+        {...props}
+        room={{ ...props.room, conclusion: { kind: "forfeit", winnerPlayerId: "winner" } }}
+      />,
+    );
+    expect(view.container.querySelector(".winning-pairs")).toBeNull();
+  });
+
   it("opens remaining cards outside the animated, right-aligned score cell", async () => {
     const hand = [
       { rank: 5, suit: 3 },

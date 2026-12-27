@@ -50,4 +50,4 @@ High Tide uses a dithered coast, pearl card faces and ink outlines. The interact
 - The terminal statistics queue survives room reset and restart. It serializes overlapping players' rating updates and can retry independently when the database is unavailable.
 - WebSocket backoff, authentication revalidation and timeouts cover separate connection failure modes.
 - A discarded card requires a legal play using that card. The engine retains its search and the frontend preserves the distinction between explicit and inferred joker reclaims.
-- Reduced motion, missing animation geometry, duplicate cards, inactive seats, and onboarding each represent supported inputs or product behavior.
+- Reduced motion, missing animation geometry, duplicate cards, and inactive seats each represent supported inputs or product behavior.
