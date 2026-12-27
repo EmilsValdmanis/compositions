@@ -73,4 +73,28 @@ it("validates server payloads before state updates", () => {
     type: "error",
     data: { code: "unknown_message_type" },
   });
+  expect(
+    parseGameEvent(
+      JSON.stringify({
+        type: "draft_update",
+        data: {
+          playerId: "p2",
+          round: 1,
+          turnNumber: 3,
+          draftCompositions: [{ id: "d1", cards: [{ rank: 5, suit: 1 }] }],
+        },
+      }),
+    ),
+  ).toEqual({
+    type: "draft_update",
+    data: {
+      playerId: "p2",
+      round: 1,
+      turnNumber: 3,
+      draftCompositions: [{ id: "d1", cards: [{ rank: 5, suit: 1 }] }],
+    },
+  });
+  expect(
+    parseGameEvent(JSON.stringify({ type: "draft_update", data: { playerId: "p2" } })),
+  ).toBeNull();
 });

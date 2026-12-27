@@ -5,6 +5,7 @@ import {
   type GameSnapshot,
   type RoomSnapshot,
   type SocialState,
+  type TurnActivitySnapshot,
 } from "@compositions/protocol";
 import { gameErrorMessage } from "#/lib/game-error-messages";
 
@@ -65,6 +66,36 @@ export function withError(
   };
 }
 
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (typeof a !== "object" || a === null || typeof b !== "object" || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, i) => sameValue(item, b[i]))
+    );
+  }
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  if (aKeys.length !== bKeys.length) return false;
+  for (const key of aKeys) {
+    if (
+      !Object.hasOwn(b, key) ||
+      !sameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])
+    )
+      return false;
+  }
+  return true;
+}
+
+function stabilizeRoom(current: RoomSnapshot | null, incoming: RoomSnapshot | null | undefined) {
+  if (incoming === undefined) return current;
+  if (incoming === null) return null;
+  return current && sameValue(current, incoming) ? current : incoming;
+}
+
 export function clearError(current: LobbyState, partial?: Partial<LobbyState>): LobbyState {
   if (!partial && current.lastError === null && current.lastErrorCode === null) return current;
   return {
@@ -91,7 +122,7 @@ export function reduceIncomingMessage(current: LobbyState, event: GameEvent): Lo
       });
     }
     case "room_state": {
-      const room = data?.room ?? null;
+      const room = stabilizeRoom(current.room, data?.room ?? null);
       const completedGame =
         room?.phase === "game_over" && current.game
           ? { room, game: current.game }
@@ -104,18 +135,49 @@ export function reduceIncomingMessage(current: LobbyState, event: GameEvent): Lo
         completedGame: room?.pendingDealChoice ? null : completedGame,
       });
     }
-    case "game_state":
+    case "game_state": {
+      const room = stabilizeRoom(current.room, data?.room);
       return clearError(current, {
-        room: data?.room ?? current.room,
+        room,
         game: data?.game ?? null,
         isSpectating: data?.spectating === true,
         completedGame:
-          data?.room?.phase === "game_over" && data?.game
-            ? { room: data.room, game: data.game }
-            : data?.room?.phase === "in_progress" || data?.room?.phase === "round_over"
+          room?.phase === "game_over" && data?.game
+            ? { room, game: data.game }
+            : room?.phase === "in_progress" || room?.phase === "round_over"
               ? null
               : current.completedGame,
       });
+    }
+    case "draft_update": {
+      const game = current.game;
+      if (
+        !game ||
+        game.round !== data.round ||
+        game.turn.number !== data.turnNumber ||
+        game.turn.playerId !== data.playerId ||
+        data.playerId === current.playerId
+      )
+        return current;
+      const previous = game.turnActivity;
+      const sameTurn =
+        previous &&
+        previous.playerId === data.playerId &&
+        previous.round === data.round &&
+        previous.turnNumber === data.turnNumber;
+      const turnActivity: TurnActivitySnapshot = sameTurn
+        ? { ...previous, draftCompositions: data.draftCompositions }
+        : {
+            playerId: data.playerId,
+            round: data.round,
+            turnNumber: data.turnNumber,
+            baselineCompositions: game.activeCompositions,
+            draftCompositions: data.draftCompositions,
+          };
+      return clearError(current, {
+        game: { ...game, turnActivity },
+      });
+    }
     case "spectating_ended":
       if (!current.isSpectating) return current;
       return clearError(current, {

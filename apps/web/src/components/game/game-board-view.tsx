@@ -37,7 +37,7 @@ export function GameBoardView(props: GameBoardViewProps) {
     onCollectionSettled,
   } = props;
   const boardRef = useRef<HTMLDivElement>(null);
-  const { board, selection, input, active, overlay, revealedHandKey } = useGameBoardInput(
+  const { board, selection, input, dragStore, overlay, revealedHandKey } = useGameBoardInput(
     props,
     boardRef,
   );
@@ -54,7 +54,7 @@ export function GameBoardView(props: GameBoardViewProps) {
     !table.activity?.draftCompositions?.length &&
     table.compositions.every((row) => row.snapshot.cards.length <= 6);
   return (
-    <BoardDrag value={active}>
+    <BoardDrag value={dragStore}>
       <span className="sr-only" id={input.instructions}>
         {m.board_keyboard()}
       </span>

@@ -2,15 +2,17 @@ import { useEffect, useRef } from "react";
 import { type LobbyState } from "#/lib/game-lobby-state";
 import { type GameSound, playGameSound } from "#/lib/game-sounds";
 
-function playerIds(state: LobbyState) {
+type SoundEventState = Pick<LobbyState, "room" | "game" | "playerId" | "lastError" | "lastErrorId">;
+
+function playerIds(state: SoundEventState) {
   return new Set(state.room?.players.map((player) => player.playerId) ?? []);
 }
 
-function compositionActivitySignature(state: LobbyState) {
+function compositionActivitySignature(state: SoundEventState) {
   return JSON.stringify(state.game?.turnActivity?.compositionActivities ?? []);
 }
 
-function hasJokerReclaimActivity(state: LobbyState) {
+function hasJokerReclaimActivity(state: SoundEventState) {
   return (state.game?.turnActivity?.compositionActivities ?? []).some(
     (composition) =>
       composition.kind === "joker_reclaim" ||
@@ -20,7 +22,10 @@ function hasJokerReclaimActivity(state: LobbyState) {
   );
 }
 
-export function gameSoundsForStateChange(previous: LobbyState, current: LobbyState): GameSound[] {
+export function gameSoundsForStateChange(
+  previous: SoundEventState,
+  current: SoundEventState,
+): GameSound[] {
   const sounds: GameSound[] = [];
 
   if (current.lastError && current.lastErrorId !== previous.lastErrorId) {
@@ -103,7 +108,7 @@ export function gameSoundsForStateChange(previous: LobbyState, current: LobbySta
   return sounds;
 }
 
-export function useGameSoundEvents(state: LobbyState) {
+export function useGameSoundEvents(state: SoundEventState) {
   const previousStateRef = useRef(state);
 
   useEffect(() => {

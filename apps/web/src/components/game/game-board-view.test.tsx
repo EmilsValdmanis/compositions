@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 import "#/test/popovers";
+import { createStore } from "@tanstack/store";
+import { GameWebSocketContext } from "#/components/game-contexts";
+import { initialLobbyState, type LobbyState } from "#/lib/game-lobby-state";
 import { type ComponentProps } from "react";
 import {
   type ActionResult,
@@ -23,6 +26,7 @@ await vi.doMock("#/components/ui/toast", () => ({
   },
 }));
 
+const gameCardModule = await import("#/components/game/game-card");
 const { GameBoardView } = await import("#/components/game/game-board-view");
 
 beforeEach(() => {
@@ -411,13 +415,16 @@ describe("GameBoardView draft returns", () => {
   });
 });
 
+const flushDraftSync = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 140)));
+
 describe("GameBoardView draft synchronization", () => {
-  it("syncs only changed previews and clears them for the next turn", async () => {
+  it("debounces settled previews, skips mid-drag broadcasts, and clears drafts cleanly", async () => {
     const game = makeGame([
       { rank: 5, suit: 1 },
       { rank: 6, suit: 1 },
       { rank: 7, suit: 1 },
     ]);
+    const beforeDraw = { ...game, turn: { ...game.turn, hasDrawn: false } };
     const onUpdateTurnDrafts = vi.fn();
     const props = {
       roomCode: "SYNC",
@@ -431,24 +438,49 @@ describe("GameBoardView draft synchronization", () => {
       onDiscardCard: vi.fn(),
       onUpdateTurnDrafts,
     };
-    const view = render(<GameBoardView {...props} game={game} />);
-    expect(onUpdateTurnDrafts).toHaveBeenCalledExactlyOnceWith({ compositions: [] });
+    // Fresh turn observed before drawing sends no redundant empty draft update.
+    const view = render(
+      <GameBoardView
+        {...props}
+        game={beforeDraw}
+        turnState={{ canDrawDeck: true, canDrawDiscard: true, canDiscard: false, isMyTurn: true }}
+      />,
+    );
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).not.toHaveBeenCalled();
+
+    view.rerender(<GameBoardView {...props} game={game} />);
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).not.toHaveBeenCalled();
+
     await act(async () => dragStart("5-1-1"));
     await act(async () => dragEnd("5-1-1", "new-composition-drop-zone"));
-    expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({
+    expect(onUpdateTurnDrafts).not.toHaveBeenCalled();
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).toHaveBeenCalledExactlyOnceWith({
       compositions: [expect.objectContaining({ cards: [game.hand[0]] })],
     });
+
     view.rerender(<GameBoardView {...props} game={structuredClone(game)} />);
-    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(2);
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(1);
+
+    // Mid-drag hover previews stay local and do not send draft updates.
     await act(async () => dragStart("6-1-1"));
     await act(async () => dragOver("6-1-1", "5-1-1"));
-    expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({
-      compositions: [expect.objectContaining({ cards: [game.hand[1], game.hand[0]] })],
-    });
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(1);
+
     await act(async () => fireEvent.pointerCancel(document, pointer));
-    expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({
-      compositions: [expect.objectContaining({ cards: [game.hand[0]] })],
-    });
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(1);
+
+    // Clearing a previously published draft sends an empty update once settled.
+    await chooseHandAction(view, "Reset");
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(2);
+    expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({ compositions: [] });
+
     view.rerender(
       <GameBoardView
         {...props}
@@ -456,15 +488,250 @@ describe("GameBoardView draft synchronization", () => {
         turnState={{ ...props.turnState, isMyTurn: false, canDiscard: false }}
       />,
     );
-    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(4);
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(2);
+
     view.rerender(
-      <GameBoardView {...props} game={{ ...game, turn: { ...game.turn, number: 3 } }} />,
+      <GameBoardView
+        {...props}
+        game={{ ...game, turn: { ...game.turn, number: 3, hasDrawn: false } }}
+        turnState={{ canDrawDeck: true, canDrawDiscard: true, canDiscard: false, isMyTurn: true }}
+      />,
     );
-    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(5);
-    expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({ compositions: [] });
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(2);
     fireEvent.click(view.getByRole("button", { name: "Open Avery’s menu" }));
     expect(await view.findByRole("menuitem", { name: "Sort by rank" })).toBeTruthy();
     expect(view.queryByRole("menuitem", { name: "Reset" })).toBeNull();
+  });
+
+  it("clears any stale server draft when remounting mid-turn after drawing", async () => {
+    const onUpdateTurnDrafts = vi.fn();
+    render(
+      <GameBoardView
+        roomCode="REMOUNT"
+        playerId="player-1"
+        players={players}
+        game={makeGame([
+          { rank: 5, suit: 1 },
+          { rank: 6, suit: 1 },
+        ])}
+        turnState={{ canDrawDeck: false, canDrawDiscard: false, canDiscard: true, isMyTurn: true }}
+        onDrawFromDeck={vi.fn()}
+        onDrawFromDiscard={vi.fn()}
+        onPlayTableAndDiscard={vi.fn()}
+        onSendEmote={vi.fn()}
+        onDiscardCard={vi.fn()}
+        onUpdateTurnDrafts={onUpdateTurnDrafts}
+      />,
+    );
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).toHaveBeenCalledExactlyOnceWith({ compositions: [] });
+  });
+
+  it("cancels a pending draft update on immediate submit and resumes syncing if rejected", async () => {
+    const run = [
+      { rank: 5, suit: 3 },
+      { rank: 6, suit: 3 },
+      { rank: 7, suit: 3 },
+    ];
+    const extra = { rank: 9, suit: 1 };
+    const queen = { rank: 12, suit: 0 };
+    const onUpdateTurnDrafts = vi.fn();
+    let rejectSubmit!: (error: Error) => void;
+    const onPlayTableAndDiscard = vi.fn(
+      () =>
+        new Promise<ActionResult>((_, reject) => {
+          rejectSubmit = reject;
+        }),
+    );
+    const view = render(
+      <GameBoardView
+        roomCode="CANCEL"
+        playerId="player-1"
+        players={players}
+        game={makeGame([...run, extra, queen])}
+        turnState={{ canDrawDeck: false, canDrawDiscard: false, canDiscard: true, isMyTurn: true }}
+        onDrawFromDeck={vi.fn()}
+        onDrawFromDiscard={vi.fn()}
+        onPlayTableAndDiscard={onPlayTableAndDiscard}
+        onSendEmote={vi.fn()}
+        onDiscardCard={vi.fn()}
+        onUpdateTurnDrafts={onUpdateTurnDrafts}
+      />,
+    );
+    for (const rank of [5, 6, 7]) fireEvent.click(view.getByLabelText(`${rank} of Spades`));
+    fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+    // Discard before the 120ms debounce window elapses.
+    fireEvent.click(view.getByLabelText("Q of Hearts"));
+    fireEvent.click(view.getByRole("button", { name: "Discard Q of Hearts" }));
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).not.toHaveBeenCalled();
+    expect(onPlayTableAndDiscard).toHaveBeenCalledOnce();
+
+    // After the server rejects the submission, pending draft sync resumes automatically.
+    await act(async () => {
+      rejectSubmit(new Error("initial_points"));
+      await Promise.resolve();
+    });
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({
+      compositions: [expect.objectContaining({ cards: run })],
+    });
+  });
+
+  it("does not re-render hand or pile cards when hovering across table and discard drop targets", async () => {
+    const game = makeGame(
+      [
+        { rank: 1, suit: 0 },
+        { rank: 2, suit: 0 },
+        { rank: 3, suit: 0 },
+      ],
+      {
+        activeCompositions: [
+          {
+            type: "set",
+            cards: [
+              { rank: 9, suit: 0 },
+              { rank: 9, suit: 1 },
+              { rank: 9, suit: 2 },
+            ],
+            points: 27,
+            complete: false,
+          },
+          {
+            type: "run",
+            cards: [
+              { rank: 5, suit: 3 },
+              { rank: 6, suit: 3 },
+              { rank: 7, suit: 3 },
+            ],
+            points: 18,
+            complete: false,
+          },
+        ],
+      },
+    );
+    render(
+      <GameBoardView
+        roomCode="HOVER"
+        playerId="player-1"
+        players={players}
+        game={game}
+        turnState={{
+          canDrawDeck: false,
+          canDrawDiscard: false,
+          canDiscard: true,
+          isMyTurn: true,
+        }}
+        onDrawFromDeck={vi.fn()}
+        onDrawFromDiscard={vi.fn()}
+        onPlayTableAndDiscard={vi.fn()}
+        onSendEmote={vi.fn()}
+        onDiscardCard={vi.fn()}
+        onUpdateTurnDrafts={vi.fn()}
+      />,
+    );
+    await act(async () => dragStart("1-0-1"));
+    using cardRenderSpy = vi.spyOn(gameCardModule, "gameCardProps");
+    for (const target of [
+      "table-composition-0",
+      "table-composition-edge-0-end",
+      "table-composition-1",
+      "table-composition-edge-1-start",
+      "new-composition-drop-zone",
+      "discard-pile",
+    ]) {
+      await act(async () => dragOver("1-0-1", target));
+    }
+    const renderedSizes = cardRenderSpy.mock.calls.map(([props]) => props.size);
+    expect(renderedSizes).not.toContain("hand");
+    expect(renderedSizes).not.toContain("pile");
+
+    await act(async () => dragOver("1-0-1", "table-composition-edge-0-end"));
+    expect(document.querySelector(".drag-layer")?.getAttribute("data-edge-active")).toBe("true");
+    await act(async () => fireEvent.pointerCancel(document, pointer));
+    expect(document.querySelector(".drag-layer")?.getAttribute("data-edge-active")).toBeNull();
+  });
+
+  it("resynchronizes staged drafts and empty clears after a WebSocket reconnect", async () => {
+    const store = createStore<LobbyState>({
+      ...initialLobbyState(),
+      connectionStatus: "connected",
+      sessionId: "sess-1",
+      playerId: "player-1",
+    });
+    const connection = { store, commands: {} as never };
+    const run = [
+      { rank: 5, suit: 3 },
+      { rank: 6, suit: 3 },
+      { rank: 7, suit: 3 },
+    ];
+    const game = makeGame([...run, { rank: 12, suit: 0 }]);
+    const beforeDraw = { ...game, turn: { ...game.turn, hasDrawn: false } };
+    const onUpdateTurnDrafts = vi.fn(() =>
+      store.get().connectionStatus === "connected" ? undefined : "connection_unavailable",
+    );
+    const props = {
+      roomCode: "RECON",
+      playerId: "player-1",
+      players,
+      turnState: { canDrawDeck: false, canDrawDiscard: false, canDiscard: true, isMyTurn: true },
+      onDrawFromDeck: vi.fn(),
+      onDrawFromDiscard: vi.fn(),
+      onPlayTableAndDiscard: vi.fn(),
+      onSendEmote: vi.fn(),
+      onDiscardCard: vi.fn(),
+      onUpdateTurnDrafts,
+    };
+    const view = render(
+      <GameWebSocketContext value={connection}>
+        <GameBoardView
+          {...props}
+          game={beforeDraw}
+          turnState={{ canDrawDeck: true, canDrawDiscard: true, canDiscard: false, isMyTurn: true }}
+        />
+      </GameWebSocketContext>,
+    );
+    view.rerender(
+      <GameWebSocketContext value={connection}>
+        <GameBoardView {...props} game={game} />
+      </GameWebSocketContext>,
+    );
+
+    for (const rank of [5, 6, 7]) fireEvent.click(view.getByLabelText(`${rank} of Spades`));
+    fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+
+    // Disconnect before the 120ms debounce fires.
+    act(() => {
+      store.setState((s) => ({ ...s, connectionStatus: "disconnected" }));
+    });
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).not.toHaveBeenCalled();
+
+    // Reconnecting resynchronizes the pending staged draft.
+    act(() => {
+      store.setState((s) => ({ ...s, connectionStatus: "connected" }));
+    });
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).toHaveBeenCalledExactlyOnceWith({
+      compositions: [expect.objectContaining({ cards: run })],
+    });
+
+    // Clearing a draft while disconnected resynchronizes an empty clear after reconnect.
+    act(() => {
+      store.setState((s) => ({ ...s, connectionStatus: "disconnected" }));
+    });
+    await chooseHandAction(view, "Reset");
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      store.setState((s) => ({ ...s, connectionStatus: "connected" }));
+    });
+    await flushDraftSync();
+    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(2);
+    expect(onUpdateTurnDrafts).toHaveBeenLastCalledWith({ compositions: [] });
   });
 });
 
@@ -575,13 +842,15 @@ describe("GameBoardView hand ordering", () => {
     await act(async () => dragEnd("5-3-1", "new-composition-drop-zone"));
     await act(async () => dragStart("6-3-1"));
     await act(async () => dragEnd("6-3-1", "5-3-1"));
+    await flushDraftSync();
 
     onUpdateTurnDrafts.mockClear();
 
     await act(async () => dragStart("7-3-1"));
     await act(async () => dragOver("7-3-1", "5-3-1"));
 
-    expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(1);
+    // Mid-drag hover opens the local DOM gap without sending a draft update.
+    expect(onUpdateTurnDrafts).not.toHaveBeenCalled();
     const draft = document.querySelector('[data-drop-id^="draft-composition-"]');
     expect(
       Array.from(
@@ -592,7 +861,10 @@ describe("GameBoardView hand ordering", () => {
 
     await act(async () => dragOver("7-3-1", "6-3-1"));
     await act(async () => dragOver("7-3-1", "5-3-1"));
+    expect(onUpdateTurnDrafts).not.toHaveBeenCalled();
 
+    await act(async () => dragEnd("7-3-1", "5-3-1"));
+    await flushDraftSync();
     expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(1);
   });
 
@@ -630,6 +902,7 @@ describe("GameBoardView hand ordering", () => {
     await act(async () => dragEnd("6-3-1", "5-3-1"));
     await act(async () => dragStart("7-3-1"));
     await act(async () => dragEnd("7-3-1", "6-3-1"));
+    await flushDraftSync();
 
     onUpdateTurnDrafts.mockClear();
     await act(async () => dragStart("5-3-1"));
@@ -640,6 +913,7 @@ describe("GameBoardView hand ordering", () => {
     expect(onUpdateTurnDrafts).not.toHaveBeenCalled();
 
     await act(async () => dragEnd("5-3-1", "7-3-1"));
+    await flushDraftSync();
 
     expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(1);
     expect(onUpdateTurnDrafts.mock.calls[0]?.[0].compositions[0]?.cards).toEqual([
@@ -1265,13 +1539,20 @@ describe("GameBoardView tap controls", () => {
     const view = render(<GameBoardView {...props} />);
     for (const rank of ranks) fireEvent.click(view.getByLabelText(`${rank} of Spades`));
     fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+    await flushDraftSync();
     await act(async () => dragStart("joker-1"));
     await act(async () => dragOver("joker-1", `${edge}-3-1`));
     const preview = {
       compositions: [expect.objectContaining({ cards: [{ isJoker: true }, ...cards] })],
     };
-    expect(props.onUpdateTurnDrafts).toHaveBeenLastCalledWith(preview);
+    // Local preview updates immediately without sending a mid-drag draft update.
+    expect(
+      Array.from(view.container.querySelectorAll(".table-draft [data-drag-id]"), (el) =>
+        el.getAttribute("data-drag-id"),
+      ),
+    ).toContain("joker-1");
     await act(async () => dragEnd("joker-1", `${edge}-3-1`));
+    await flushDraftSync();
     expect(props.onUpdateTurnDrafts).toHaveBeenLastCalledWith(preview);
   });
 
@@ -1290,6 +1571,7 @@ describe("GameBoardView tap controls", () => {
     await act(async () => dragStart("joker-1"));
     await act(async () => dragEnd("joker-1", "7-3-1"));
     expect(order()).toEqual(["joker-1", "7-3-1", "6-3-1", "5-3-1"]);
+    await flushDraftSync();
     expect(props.onUpdateTurnDrafts).toHaveBeenLastCalledWith({
       compositions: [
         expect.objectContaining({ cards: [{ isJoker: true }, cards[0], cards[2], cards[1]] }),
@@ -1297,7 +1579,7 @@ describe("GameBoardView tap controls", () => {
     });
   });
 
-  it("only sends staged cards, then submits a single play and discard", () => {
+  it("only sends staged cards, then submits a single play and discard", async () => {
     const run = [
       { rank: 5, suit: 3 },
       { rank: 6, suit: 3 },
@@ -1307,8 +1589,10 @@ describe("GameBoardView tap controls", () => {
     const props = options(makeGame([...run, { rank: 8, suit: 2 }, queen]));
     const view = render(<GameBoardView {...props} />);
     for (const rank of [5, 6, 7]) fireEvent.click(view.getByLabelText(`${rank} of Spades`));
+    await flushDraftSync();
     expect(props.onUpdateTurnDrafts).toHaveBeenCalledExactlyOnceWith({ compositions: [] });
     fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+    await flushDraftSync();
     expect(props.onUpdateTurnDrafts).toHaveBeenLastCalledWith({
       compositions: [expect.objectContaining({ cards: run })],
     });

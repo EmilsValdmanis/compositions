@@ -12,6 +12,7 @@ import { Link } from "@tanstack/react-router";
 import { use } from "react";
 import { toast } from "#/components/ui/toast";
 import { type GameSnapshot, type PlayerSnapshot, type SocialState } from "@compositions/protocol";
+import { useOptionalGameSelector } from "#/components/game-websocket-provider";
 import { PlayerEmoteBubble } from "#/components/game/player-emotes";
 import { BoardSelection } from "#/components/game/use-board-selection";
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
@@ -64,14 +65,32 @@ function PlayerAvatar({
   social?: SocialState;
   onSendFriendRequest?: (userId: string) => Promise<unknown>;
 }) {
+  const subscribedSocial = useOptionalGameSelector(({ social: current }) => {
+    if (social || !player.userId) {
+      return { isSelf: false, isFriend: false, requestSent: false, requestReceived: false };
+    }
+    return {
+      isSelf: current.userId === player.userId,
+      isFriend: current.friends.some((friend) => friend.id === player.userId),
+      requestSent: current.outgoingFriendRequestUserIds.includes(player.userId),
+      requestReceived: current.incomingFriendRequests.some(
+        (request) => request.user.id === player.userId,
+      ),
+    };
+  });
   const isSelf =
     player.playerId === currentPlayerId ||
-    Boolean(player.userId && player.userId === social?.userId);
+    (social ? Boolean(player.userId && player.userId === social.userId) : subscribedSocial.isSelf);
   const hand = isSelf ? use(BoardSelection)?.handMenu : null;
-  const isFriend = social?.friends.some((friend) => friend.id === player.userId) ?? false;
-  const requestSent = social?.outgoingFriendRequestUserIds.includes(player.userId ?? "") ?? false;
-  const requestReceived =
-    social?.incomingFriendRequests.some((request) => request.user.id === player.userId) ?? false;
+  const isFriend = social
+    ? social.friends.some((friend) => friend.id === player.userId)
+    : subscribedSocial.isFriend;
+  const requestSent = social
+    ? social.outgoingFriendRequestUserIds.includes(player.userId ?? "")
+    : subscribedSocial.requestSent;
+  const requestReceived = social
+    ? social.incomingFriendRequests.some((request) => request.user.id === player.userId)
+    : subscribedSocial.requestReceived;
 
   async function addFriend() {
     if (!player.userId || !onSendFriendRequest) return;

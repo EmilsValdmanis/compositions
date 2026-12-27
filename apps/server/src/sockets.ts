@@ -2,12 +2,23 @@ import type { Server, ServerWebSocket, WebSocketHandler } from "bun";
 import { and, eq, gt, inArray } from "drizzle-orm";
 import type { Auth } from "@compositions/auth";
 import { schema, type Database } from "@compositions/db";
-import { ClientError, parseCommand, type GameEvent } from "@compositions/protocol";
+import { ClientError, parseCommand, type Command, type GameEvent } from "@compositions/protocol";
 import type { Peer } from "./audience";
 import { Bucket, type Limits } from "./limits";
 import type { Lobby } from "./lobby";
 
-type Login = { id: string; expiresAt: number; peer: Peer };
+type Login = { id: string; expiresAt: number; verifiedAt: number; peer: Peer };
+const gameplayCommands = new Set<Command["type"]>([
+  "draw",
+  "play",
+  "play_and_discard",
+  "discard",
+  "draft_update",
+  "send_emote",
+]);
+// Heartbeats revalidate all connected sessions every 25s. If verification is
+// overdue, fall back to a fresh database check before accepting gameplay frames.
+const maxUnverifiedMs = 45_000;
 export type Connection = {
   ip: string;
   cookie: string;
@@ -62,8 +73,10 @@ export class Sockets {
     data.cookie = "";
   }
 
-  private async active({ id, expiresAt, peer }: Login) {
-    if (Date.now() >= expiresAt) return false;
+  private async active(login: Login) {
+    const { id, expiresAt, peer } = login;
+    const startedAt = Date.now();
+    if (startedAt >= expiresAt) return false;
     const { session } = schema;
     const [row] = await this.db
       .select({ id: session.id })
@@ -71,7 +84,9 @@ export class Sockets {
       .where(
         and(eq(session.id, id), eq(session.userId, peer.userId), gt(session.expiresAt, new Date())),
       );
-    return !!row;
+    if (!row || Date.now() >= expiresAt) return false;
+    login.verifiedAt = Math.max(login.verifiedAt, startedAt);
+    return true;
   }
 
   private async connect(ws: Socket) {
@@ -91,7 +106,12 @@ export class Sockets {
         if (ws.readyState === 1) ws.sendText(text);
       },
     };
-    data.login = { id: session.id, expiresAt: session.expiresAt.getTime(), peer };
+    data.login = {
+      id: session.id,
+      expiresAt: session.expiresAt.getTime(),
+      verifiedAt: 0,
+      peer,
+    };
     // Register before rechecking so a logout racing the handshake either
     // closes this socket or invalidates the session below.
     if (!(await this.active(data.login))) throw new ClientError("auth_required");
@@ -126,7 +146,11 @@ export class Sockets {
       }
       if (cmd.type === "connect") throw new ClientError("already_connected");
       validating = true;
-      if (!(await this.active(login))) throw new ClientError("auth_required");
+      const now = Date.now();
+      const needsDbCheck =
+        !gameplayCommands.has(cmd.type) || now - login.verifiedAt > maxUnverifiedMs;
+      if (now >= login.expiresAt || (needsDbCheck && !(await this.active(login))))
+        throw new ClientError("auth_required");
       validating = false;
       if (ws.readyState === 1) await this.lobby.handle(login.peer, cmd);
     } catch (error) {
@@ -196,6 +220,7 @@ export class Sockets {
     if (!connected.length) return;
     const { session } = schema;
     const active = new Set<string>();
+    const startedAt = Date.now();
     try {
       const ids = [...new Set(connected.map((ws) => ws.data.login!.id))];
       const rows = await this.db
@@ -209,10 +234,14 @@ export class Sockets {
       for (const ws of connected) ws.close(1008, "internal_error");
       return;
     }
+    const now = Date.now();
     for (const ws of connected) {
       const login = ws.data.login!;
-      if (!active.has(login.id) || login.expiresAt <= Date.now()) ws.close(1008, "auth_required");
-      else if (ws.readyState === 1) ws.ping();
+      if (!active.has(login.id) || login.expiresAt <= now) ws.close(1008, "auth_required");
+      else {
+        login.verifiedAt = Math.max(login.verifiedAt, startedAt);
+        if (ws.readyState === 1) ws.ping();
+      }
     }
   }
 

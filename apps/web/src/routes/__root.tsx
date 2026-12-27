@@ -1,7 +1,7 @@
 import { createRootRouteWithContext } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { getCookie, getRequestUrl } from "@tanstack/react-start/server";
-import type { QueryClient } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import {
   GlobalErrorComponent,
@@ -24,11 +24,20 @@ const getAppContext = createServerFn({ method: "GET" })
     };
   });
 
+export const appContextQueryKey = ["app-context"] as const;
+
+export const appContextQueryOptions = queryOptions({
+  queryKey: appContextQueryKey,
+  queryFn: () => getAppContext(),
+  staleTime: 60_000,
+  gcTime: 5 * 60_000,
+});
+
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient;
 }>()({
-  beforeLoad: async () => {
-    return getAppContext();
+  beforeLoad: async ({ context }) => {
+    return context.queryClient.fetchQuery(appContextQueryOptions);
   },
   head: ({ match }) => {
     return {

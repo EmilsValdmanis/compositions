@@ -1,4 +1,5 @@
 import { SQL } from "bun";
+import { DrizzleQueryError } from "drizzle-orm";
 
 const retryDelays = [250, 500, 1000, 2000, 2000];
 const transientErrors = new Set([
@@ -11,7 +12,9 @@ const transientErrors = new Set([
 ]);
 
 export function isDatabaseUnavailable(error: unknown) {
-  return error instanceof SQL.PostgresError && transientErrors.has(error.errno ?? error.code);
+  let current = error;
+  while (current instanceof DrizzleQueryError) current = current.cause;
+  return current instanceof SQL.PostgresError && transientErrors.has(current.errno ?? current.code);
 }
 
 // A failed Bun pool connection can open all 12 sockets. Use a single connection

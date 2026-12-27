@@ -116,25 +116,44 @@ export class Audience {
     return snapshot;
   }
 
+  // Serialize a live draft preview once for all other players and spectators.
+  draft(room: Room) {
+    const activity = room.match?.activity;
+    if (!activity) return;
+    const recipients: Peer[] = [];
+    for (const seat of remaining(room)) {
+      if (seat.playerId === activity.playerId) continue;
+      const peer = this.players.get(seat.userId)?.peer;
+      if (peer) recipients.push(peer);
+    }
+    const watching = this.spectators.get(room.code);
+    if (watching?.size) recipients.push(...watching);
+    if (!recipients.length) return;
+    broadcast(recipients, {
+      type: "draft_update",
+      data: {
+        playerId: activity.playerId,
+        round: activity.round,
+        turnNumber: activity.turnNumber,
+        draftCompositions: activity.draftCompositions ?? [],
+      },
+    });
+  }
+
   // Build each private hand separately. The spectator payload has no
   // viewer id and can be serialized once for the entire audience.
-  game(room: Room, { target, draft }: { target?: Peer; draft?: boolean } = {}) {
+  game(room: Room, { target }: { target?: Peer } = {}) {
     const { match, code } = room;
     if (!match) {
       this.announce(room);
       return;
     }
     // On reconnect and spectate, only the other peers need a separate room
-    // update. A draft changes neither the room nor the author's own view.
-    // Keep the terminal room notification as a fallback if a client disconnects
-    // before receiving the final game snapshot.
-    const snapshot = draft
-      ? undefined
-      : target || match.game.phase === gameOver
-        ? this.announce(room, target)
-        : this.snapshot(room);
+    // update. Keep the terminal room notification as a fallback if a client
+    // disconnects before receiving the final game snapshot.
+    const snapshot =
+      target || match.game.phase === gameOver ? this.announce(room, target) : this.snapshot(room);
     for (const seat of remaining(room)) {
-      if (draft && seat.playerId === match.activity?.playerId) continue;
       const peer = this.players.get(seat.userId)?.peer;
       if (peer && (!target || peer === target))
         send(peer, {

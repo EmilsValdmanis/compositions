@@ -1,7 +1,8 @@
 import { SQL } from "bun";
 import { expect, it, spyOn } from "bun:test";
+import { DrizzleQueryError } from "drizzle-orm";
 import { connect } from "./client";
-import { createReadiness } from "./readiness";
+import { createReadiness, isDatabaseUnavailable } from "./readiness";
 
 const url = "postgres://localhost/test";
 const starting = new SQL.PostgresError("starting", {
@@ -80,4 +81,19 @@ it("counts time spent opening connections against the retry window", async () =>
   expect(check).toHaveBeenCalledTimes(1);
   expect(sleep).toHaveBeenCalledTimes(1);
   expect(now).toHaveBeenCalledTimes(3);
+});
+
+it("classifies both direct and Drizzle-wrapped transient database errors", () => {
+  const transient = new SQL.PostgresError("offline", {
+    code: "ERR_POSTGRES_CONNECTION_REFUSED",
+  });
+  const permanent = new SQL.PostgresError("invalid password", {
+    code: "ERR_POSTGRES_SERVER_ERROR",
+    errno: "28P01",
+  });
+  expect(isDatabaseUnavailable(transient)).toBe(true);
+  expect(isDatabaseUnavailable(new DrizzleQueryError("select 1", [], transient))).toBe(true);
+  expect(isDatabaseUnavailable(permanent)).toBe(false);
+  expect(isDatabaseUnavailable(new DrizzleQueryError("select 1", [], permanent))).toBe(false);
+  expect(isDatabaseUnavailable(new Error("other"))).toBe(false);
 });

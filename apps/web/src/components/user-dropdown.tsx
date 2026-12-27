@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import BookOpen01Icon from "@hugeicons/core-free-icons/BookOpen01Icon";
 import Logout02FreeIcons from "@hugeicons/core-free-icons/Logout02Icon";
 import Motion01Icon from "@hugeicons/core-free-icons/Motion01Icon";
@@ -51,6 +52,7 @@ export function UserDropdown({ presentation = "button" }: { presentation?: "butt
   const { session } = rootRouteApi.useRouteContext();
   const { isMobile, setOpenMobile } = useSidebar();
   const router = useRouter();
+  const queryClient = useContext(QueryClientContext);
   const { connect, stop } = useGameCommands();
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -73,6 +75,7 @@ export function UserDropdown({ presentation = "button" }: { presentation?: "butt
       toast.error(m.error_sign_out());
       return;
     }
+    queryClient?.clear();
     await router.invalidate();
   };
 

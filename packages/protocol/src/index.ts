@@ -142,6 +142,15 @@ const events = z.discriminatedUnion("type", [
     "game_state",
     z.object({ room: room.optional(), game: game.nullable(), spectating: z.boolean().optional() }),
   ),
+  event(
+    "draft_update",
+    z.object({
+      playerId: z.string(),
+      round: index,
+      turnNumber: index,
+      draftCompositions: draft.array().max(17),
+    }),
+  ),
   event("action_result", actionResult),
   event("social_state", socialState.partial()),
   event(
