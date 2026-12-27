@@ -148,6 +148,7 @@ export const dealChoice = z.object({
   dealerIndex: index,
   chooserIndex: index,
   chooserPlayerId: z.string(),
+  fromVote: z.boolean().optional(),
 });
 export type PendingDealChoiceSnapshot = z.infer<typeof dealChoice>;
 export const rematch = z.object({
@@ -157,6 +158,12 @@ export const rematch = z.object({
   readyPlayerIds: z.string().array().max(MAX_PLAYERS),
 });
 export type RematchSnapshot = z.infer<typeof rematch>;
+export const nextRoundOffer = z.object({
+  gameId: z.uuid(),
+  round: index,
+  readyPlayerIds: rematch.shape.readyPlayerIds,
+});
+export const handOrder = z.string().max(12).array().max(13);
 
 export const room = z.object({
   code: z.string(),
@@ -166,6 +173,7 @@ export const room = z.object({
   dealerIndex: index.optional(),
   pendingDealChoice: dealChoice.optional(),
   rematch: rematch.optional(),
+  nextRound: nextRoundOffer.optional(),
   endProposal: endProposal.optional(),
   conclusion: conclusion.optional(),
   spectatorCount: index.optional(),

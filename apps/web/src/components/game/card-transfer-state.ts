@@ -41,6 +41,21 @@ function sameTurn(previous: GameSnapshot, current: GameSnapshot) {
   );
 }
 
+// Only the new discard stays face up. A forfeit also grows the deck, but
+// never consumes the old pile and leaves the forfeiting seat inactive.
+export function recycledDeck(previous: GameSnapshot, current: GameSnapshot) {
+  return (
+    previous.round === current.round &&
+    previous.turn.hasDrawn &&
+    current.turn.number === previous.turn.number + 1 &&
+    previous.drawPileCount === 0 &&
+    current.drawPileCount > 0 &&
+    current.drawPileCount >= previous.discardPile.length &&
+    current.discardPile.length === 1 &&
+    !current.players[previous.turn.playerIndex]?.forfeited
+  );
+}
+
 export function inferCompletedCompositionCollection(
   previous: GameSnapshot,
   current: GameSnapshot,
@@ -49,7 +64,7 @@ export function inferCompletedCompositionCollection(
   const discardCard = current.discardPile[0];
   const actorPlayerId = previous.turn.playerId;
 
-  if (!actorPlayerId || !discardCard || addedCardCount <= 1) {
+  if (!actorPlayerId || previous.round !== current.round || !discardCard || addedCardCount <= 1) {
     return null;
   }
 
@@ -79,7 +94,8 @@ export function inferTappedTransfer(
     // Completed groups have their own collection sequence.
     if (
       sameTurn(previous, current) ||
-      current.discardPile.length !== previous.discardPile.length + 1 ||
+      (current.discardPile.length !== previous.discardPile.length + 1 &&
+        !recycledDeck(previous, current)) ||
       !top ||
       !cardsEqual(top, action.card)
     )
@@ -153,9 +169,10 @@ export function inferCardTransfer(
   if (
     previousActorId &&
     previousActorId !== viewerPlayerId &&
+    previous.round === current.round &&
     !sameTurn(previous, current) &&
     placedDiscard &&
-    current.discardPile.length > previous.discardPile.length
+    (current.discardPile.length > previous.discardPile.length || recycledDeck(previous, current))
   ) {
     return {
       actorPlayerId: previousActorId,

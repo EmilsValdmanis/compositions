@@ -58,6 +58,7 @@ type GameCardDecoration = {
 
 export type GameCardProps = {
   card: DisplayCard;
+  screenReaderLabel?: string;
   size?: "hand" | "default" | "compact" | "pile";
   className?: string;
   faceDown?: boolean;
@@ -67,6 +68,7 @@ export type GameCardProps = {
 
 export function gameCardProps({
   card,
+  screenReaderLabel,
   size = "default",
   className,
   faceDown,
@@ -83,7 +85,8 @@ export function gameCardProps({
     "data-card-back": faceDown || undefined,
     "data-highlight": decoration?.highlight,
     title: accessibleName,
-    "aria-label": accessibleName,
+    role: screenReaderLabel ? "img" : undefined,
+    "aria-label": screenReaderLabel ?? accessibleName,
     "aria-invalid": invalid || undefined,
     className: cn(
       "pearl-card relative isolate grid shrink-0 place-items-center select-none",

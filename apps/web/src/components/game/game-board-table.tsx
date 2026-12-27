@@ -99,6 +99,7 @@ function TableCompositionsSection({
   invalidEntryKeys: Set<string>;
 }) {
   if (tableCompositions.length === 0) {
+    if (!openingTurn) return null;
     return (
       <div className="table-empty">
         <Empty>
@@ -106,7 +107,7 @@ function TableCompositionsSection({
             <EmptyMedia variant="icon">
               <HugeiconsIcon icon={Cards01Icon} />
             </EmptyMedia>
-            <EmptyTitle>{openingTurn ? m.opening_title() : m.no_compositions()}</EmptyTitle>
+            <EmptyTitle>{m.opening_title()}</EmptyTitle>
           </EmptyHeader>
         </Empty>
       </div>
@@ -138,7 +139,7 @@ function TableCompositionsSection({
 function DraftTotal({ points, opening }: { points: number | null; opening: boolean }) {
   return (
     <div className="flex min-h-5 shrink-0 items-center justify-center" role="status">
-      <Badge variant="outline">
+      <Badge variant="outline" data-draft-total="">
         {!opening && m.draft_total()}{" "}
         {points === null ? (
           <span title={m.complete_drafts_points()}>?</span>
@@ -431,14 +432,16 @@ function TableScrollArea({ children }: { children: ReactNode }) {
 
 export function GameBoardTable({
   table,
+  readyToDiscard,
   players,
   canCompose,
   viewerPlayerId,
   openingTurn = false,
-  invalidCompositionIds = new Set<string>(),
+  invalidCompositionIds,
   invalidEntryKeys = new Set<string>(),
 }: {
   table: ReturnType<typeof boardTableState>;
+  readyToDiscard?: boolean;
   players: PlayerSnapshot[];
   canCompose: boolean;
   viewerPlayerId?: string;
@@ -472,6 +475,15 @@ export function GameBoardTable({
       data-drop-id={canCompose ? NEW_COMPOSITION_DROP_ID : undefined}
       data-over={isOverNewCompositionBoard || undefined}
       className="table-surface"
+      data-opening-state={
+        openingTurn && table.total != null
+          ? readyToDiscard
+            ? "ready"
+            : invalidCompositionIds && table.total < minimumOpeningPoints
+              ? "short"
+              : undefined
+          : undefined
+      }
     >
       {canCompose && isOverNewCompositionBoard ? (
         <div aria-hidden="true" className="table-guide" />
@@ -498,7 +510,7 @@ export function GameBoardTable({
           animateStagedDrafts={Boolean(
             turnActivity?.playerId && turnActivity.playerId !== viewerPlayerId,
           )}
-          invalidCompositionIds={invalidCompositionIds}
+          invalidCompositionIds={invalidCompositionIds ?? new Set<string>()}
         />
       </TableScrollArea>
     </div>

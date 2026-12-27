@@ -1,5 +1,7 @@
 import { useIsMobile } from "#/hooks/use-mobile";
 import { DealSummary } from "#/components/game/deal-summary";
+import { ReadyButton } from "./ready-button";
+import { handPoints } from "@compositions/game";
 import RankingIcon from "@hugeicons/core-free-icons/RankingIcon";
 import { Coast } from "#/components/coast";
 import { SeatPortrait } from "#/components/game/player-strip";
@@ -56,7 +58,9 @@ type GameResultsViewProps = {
   players: PlayerSnapshot[];
   playerId: string;
   dealChoice: DealChoiceState;
-  onStartNextRound?: () => void;
+  onNextRoundReady?: (gameId: string, round: number, ready: boolean) => Promise<unknown>;
+  connected?: boolean;
+  rematchReadyPlayerIds?: string[];
   rematchAction?: ReactNode;
   onBackToLobby?: () => void;
   onChooseDealing: (choice: DealingChoiceRequest) => void;
@@ -378,7 +382,16 @@ function ResultHandPopover({
         side="top"
         className="w-[min(22rem,calc(100vw-2rem))] text-left whitespace-normal"
       >
-        <PopoverTitle className="wrap-anywhere">{title}</PopoverTitle>
+        <div className="flex items-center justify-between gap-2">
+          <PopoverTitle className="wrap-anywhere">{title}</PopoverTitle>
+          {!special ? (
+            <Badge variant="secondary" className="shrink-0">
+              {hand.length === 1 && hand[0]?.rank === 1
+                ? m.lone_ace()
+                : m.hand_total({ points: handPoints(hand) })}
+            </Badge>
+          ) : null}
+        </div>
         <div className="flex flex-wrap justify-center gap-1.5 pb-1">
           {special
             ? special.groups.map((group, index) => (
@@ -644,7 +657,9 @@ export function GameResultsView({
   players,
   playerId,
   dealChoice,
-  onStartNextRound,
+  onNextRoundReady,
+  connected = true,
+  rematchReadyPlayerIds,
   onBackToLobby,
   rematchAction,
   onChooseDealing,
@@ -661,7 +676,7 @@ export function GameResultsView({
             (room?.conclusion?.winnerPlayerId ?? game.players[game.roundWinnerIndex]?.playerId),
         );
   const isGameOver = room?.phase === "game_over";
-  const isHost = room?.hostPlayerId === playerId;
+  const nextRound = room?.nextRound;
   const conclusion = room?.conclusion;
   const hand = game.players[game.roundWinnerIndex]?.hand;
   const special = !conclusion && hand ? winningHand(hand) : null;
@@ -743,6 +758,8 @@ export function GameResultsView({
           players={players}
           game={game}
           showTurnIndicator={false}
+          readyPlayerIds={isGameOver ? rematchReadyPlayerIds : nextRound?.readyPlayerIds}
+          dealerIndex={dealChoice.pendingDealChoice?.dealerIndex}
           onSendEmote={onSendEmote}
           currentPlayerId={playerId}
           social={social}
@@ -791,16 +808,19 @@ export function GameResultsView({
               {m.back_to_lobby()}
             </Button>
           </CardFooter>
-        ) : !dealChoice.pendingDealChoice ? (
-          <CardFooter className="shrink-0 flex-wrap justify-end">
-            {!isHost ? (
-              <P size="sm" className="mr-3 text-muted-foreground">
-                {m.waiting_for_host()}
-              </P>
-            ) : null}
-            <Button type="button" size="lg" onClick={onStartNextRound} disabled={!isHost}>
-              {m.start_next_round()}
-            </Button>
+        ) : !dealChoice.pendingDealChoice &&
+          nextRound &&
+          onNextRoundReady &&
+          players.some((player) => player.playerId === playerId && !player.forfeited) ? (
+          <CardFooter className="shrink-0">
+            <ReadyButton
+              key={nextRound.round}
+              offer={nextRound}
+              playerId={playerId}
+              total={players.filter((player) => !player.forfeited).length}
+              connected={connected}
+              onReady={(gameId, ready) => onNextRoundReady(gameId, nextRound.round, ready)}
+            />
           </CardFooter>
         ) : null}
       </Card>

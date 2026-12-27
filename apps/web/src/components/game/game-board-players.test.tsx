@@ -53,14 +53,16 @@ describe("GameBoardPlayers", () => {
     ];
     const game = {
       turn: { playerId: "player-1" },
+      dealerIndex: 0,
       players: [
         { playerId: "player-1", handCount: 6, totalPoints: 42 },
         { playerId: "player-2", handCount: 9, totalPoints: 18 },
       ],
     } as GameSnapshot;
 
-    render(<GameBoardPlayers players={players} game={game} onSendEmote={() => {}} />);
+    const view = render(<GameBoardPlayers players={players} game={game} onSendEmote={() => {}} />);
 
+    expect(screen.getByLabelText("Dealer: Avery")).toBeTruthy();
     expect(screen.getByText("Avery")).toBeTruthy();
     expect(screen.getByText("Blair")).toBeTruthy();
     expect(screen.queryByText("Blair Morgan")).toBeNull();
@@ -85,6 +87,18 @@ describe("GameBoardPlayers", () => {
       "/tide/seat-1.svg",
     );
     expect(table.querySelectorAll('[data-slot="avatar-badge"]')).toHaveLength(2);
+    const tied = [{ ...game.players[1]!, totalPoints: 42, forfeited: true }, game.players[0]!];
+    view.rerender(
+      <GameBoardPlayers
+        players={players}
+        game={{ ...game, players: tied }}
+        readyPlayerIds={["player-1"]}
+        onSendEmote={() => {}}
+      />,
+    );
+    expect(screen.getByLabelText("Avery is ready")).toBeTruthy();
+    expect(within(table).getAllByRole("row")[1]?.textContent).toContain("Avery");
+    expect(within(table).getByLabelText("Blair Morgan forfeited")).toBeTruthy();
     expect(
       screen
         .getByRole("heading", { name: "Results" })

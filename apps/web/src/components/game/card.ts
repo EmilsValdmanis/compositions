@@ -1,3 +1,4 @@
+import { keyedCards } from "@compositions/game";
 import { type CardSnapshot } from "@compositions/protocol";
 
 export type DisplayCard = CardSnapshot | { rank?: never; suit?: never; isJoker?: never };
@@ -25,16 +26,7 @@ export function rankLabel(rank: number | undefined) {
 
 export { cardsEqual } from "@compositions/game";
 
-export function keyedCards(cards: CardSnapshot[]) {
-  const occurrences = new Map<string, number>();
-
-  return cards.map((card, index) => {
-    const identity = card.isJoker ? "joker" : `${card.rank ?? "?"}-${card.suit ?? "?"}`;
-    const occurrence = (occurrences.get(identity) ?? 0) + 1;
-    occurrences.set(identity, occurrence);
-    return { card, index, key: `${identity}-${occurrence}` };
-  });
-}
+export { keyedCards };
 
 export type HandEntry = {
   key: string;

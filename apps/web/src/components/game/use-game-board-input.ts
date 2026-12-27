@@ -1,4 +1,6 @@
 import { vibrate } from "#/lib/haptics";
+import { useHotkeys } from "@tanstack/react-hotkeys";
+import { inProgress } from "@compositions/game";
 import { useRef, useState, type RefObject } from "react";
 import { useCardDrag } from "./use-card-drag";
 import { createDragStore, type DragSource } from "./board-dnd";
@@ -34,6 +36,34 @@ export function useGameBoardInput(
   const board = useGameBoard(options, drag !== null);
   const { hand, staged, draftCompositions, moveCard, updateDraft } = board;
   const selection = useBoardSelection(options, board, boardRef);
+  const menu = selection.handMenu;
+  const canUseHand = () =>
+    game?.phase === inProgress &&
+    !!game.hand.length &&
+    !drag &&
+    !document.querySelector(
+      '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+    );
+  useHotkeys(
+    [
+      {
+        hotkey: "Escape",
+        callback: selection.clear,
+        options: { enabled: () => !!menu?.clear && canUseHand() },
+      },
+      {
+        hotkey: "S",
+        callback: () => menu?.sort(),
+        options: { enabled: canUseHand, requireReset: true },
+      },
+      {
+        hotkey: { default: "R", alternates: ["Mod+Z"] },
+        callback: () => menu?.reset?.(),
+        options: { enabled: () => !!menu?.reset && canUseHand() },
+      },
+    ],
+    { ignoreInputs: true, ignoreDefaultPrevented: true },
+  );
   const handKeys = new Set(board.sortableIds);
   const drawn = drag?.type === "draw" ? findNewHandEntry(drag.baselineHand, hand) : null;
 

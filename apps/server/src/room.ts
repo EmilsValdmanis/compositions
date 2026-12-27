@@ -1,10 +1,19 @@
 import { z } from "zod";
-import { activeSeat, gameOver, gameStateSchema, snapshot } from "@compositions/game";
+import {
+  activeSeat,
+  applyHandEntryOrder,
+  gameOver,
+  gameStateSchema,
+  keyedCards,
+  roundOver,
+  snapshot,
+} from "@compositions/game";
 import {
   MAX_PLAYERS,
   conclusion,
   dealChoice,
   endProposal,
+  handOrder,
   mode,
   player,
   rematch,
@@ -31,11 +40,14 @@ const match = z.object({
   activeSince: z.int().optional(),
   game: gameStateSchema,
   activity: turnActivity.optional(),
+  readyPlayerIds: z.uuid().array().max(MAX_PLAYERS).optional(),
+  handOrders: z.record(z.uuid(), handOrder).optional(),
 });
 const roomSchema = z.object({
   code: z.string().regex(/^[A-HJ-NP-Z2-9]{6}$/),
   players: seatSchema.array().min(1).max(MAX_PLAYERS),
   hostPlayerId: z.uuid(),
+  lobbyMode: mode.optional(),
   pending: dealChoice.extend({ gameMode: mode }).optional(),
   match: match.optional(),
   rematch: rematch.optional(),
@@ -61,11 +73,19 @@ export function remaining(room: Room) {
 export function restoredRoom(code: string, state: unknown) {
   const room = roomSchema.parse(state);
   const { match, players, pending, rematch } = room;
+  const ready = match?.readyPlayerIds;
+  const active = remaining(room);
   if (
     code !== room.code ||
     new Set(players.map((p) => p.userId)).size !== players.length ||
     new Set(players.map((p) => p.playerId)).size !== players.length ||
-    !remaining(room).some((p) => p.playerId === room.hostPlayerId) ||
+    !active.some((p) => p.playerId === room.hostPlayerId) ||
+    (ready &&
+      (pending ||
+        match.game.phase !== roundOver ||
+        ready.length >= active.length ||
+        new Set(ready).size !== ready.length ||
+        ready.some((id) => !active.some((p) => p.playerId === id)))) ||
     (players.some((player) => player.isGuest) &&
       (pending?.gameMode === "full" ||
         rematch?.gameMode === "full" ||
@@ -146,9 +166,14 @@ export function publicRoom(
     gameMode:
       pending?.gameMode ??
       game?.gameMode ??
-      room.rematch?.gameMode ??
-      (room.players.some((p) => p.isGuest) ? "quick" : "full"),
+      (room.players.some((p) => p.isGuest)
+        ? "quick"
+        : (room.lobbyMode ?? room.rematch?.gameMode ?? "full")),
     rematch: room.rematch,
+    nextRound:
+      match && match.game.phase === roundOver && !pending
+        ? { gameId: match.id, round: match.game.round, readyPlayerIds: match.readyPlayerIds ?? [] }
+        : undefined,
     hostPlayerId,
     dealerIndex: game?.dealerIndex,
     spectatorCount,
@@ -156,6 +181,7 @@ export function publicRoom(
       dealerIndex: pending.dealerIndex,
       chooserIndex: pending.chooserIndex,
       chooserPlayerId: pending.chooserPlayerId,
+      fromVote: pending.fromVote,
     },
     endProposal:
       proposal && Date.parse(proposal.expiresAt) > now ? endProposal.parse(proposal) : undefined,
@@ -186,6 +212,14 @@ export function publicRoom(
 
 export function gameView(match: Match, viewerId?: string): GameSnapshot {
   const view = snapshot(match.game, viewerId);
+  // Only revealed hands have a player.hand. Live moves keep their original indices.
+  if (match.handOrders) {
+    for (const player of view.players) {
+      const order = match.handOrders[player.playerId];
+      if (player.hand && order)
+        player.hand = applyHandEntryOrder(keyedCards(player.hand), order).map(({ card }) => card);
+    }
+  }
   if (match.activity && match.activity.playerId !== viewerId) view.turnActivity = match.activity;
   return view;
 }

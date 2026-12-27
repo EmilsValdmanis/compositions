@@ -60,6 +60,7 @@ const players: PlayerSnapshot[] = [
 const room: RoomSnapshot = {
   code: "ROOM",
   phase: "round_over",
+  nextRound: { gameId: crypto.randomUUID(), round: 4, readyPlayerIds: ["flying"] },
   hostPlayerId: "winner",
   players,
 };
@@ -115,7 +116,7 @@ describe("GameResultsView score reveal", () => {
     vi.useRealTimers();
   });
 
-  it("fans all twelve cards for a same-suit round win, then lets the host continue", async () => {
+  it("fans all twelve cards for a same-suit round win, then lets the winner vote", async () => {
     const hand = Array.from({ length: 12 }, (_, i) => ({ rank: i + 1, suit: 0 }));
     const view = render(
       <GameResultsView
@@ -126,6 +127,7 @@ describe("GameResultsView score reveal", () => {
         }}
         players={players}
         playerId="winner"
+        onNextRoundReady={vi.fn()}
         dealChoice={{ pendingDealChoice: null, dealChooserName: null, isDealChooser: false }}
         onChooseDealing={vi.fn()}
         onSendEmote={vi.fn()}
@@ -153,7 +155,7 @@ describe("GameResultsView score reveal", () => {
         .getByRole("dialog", { name: "Avery’s winning hand" })
         .querySelectorAll("[data-game-card]"),
     ).toHaveLength(12);
-    expect(view.getByRole("button", { name: "Start next round" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Ready for next round" })).toBeTruthy();
   });
 
   it("groups a winning hand into pairs, including wilds, and excludes forfeits", () => {
@@ -220,6 +222,7 @@ describe("GameResultsView score reveal", () => {
     expect(panel.closest("td")).toBeNull();
     expect(panel.classList.contains("text-left")).toBe(true);
     expect(panel.querySelectorAll("[data-game-card]")).toHaveLength(2);
+    expect(panel.textContent).toContain("11 pts");
   });
 
   it("renders previous, over-100, and adjusted score states in order", async () => {
@@ -443,13 +446,15 @@ describe("GameResultsView score reveal", () => {
     expect(flyingScore?.dataset.scorePhase).toBe("counting");
   });
 
-  it("does not show the lobby action after a completed round", () => {
+  it("lets a non-host cancel readiness for this round without returning to the lobby", async () => {
+    const vote = vi.fn(async () => {});
     const view = render(
       <GameResultsView
         room={room}
         game={game}
         players={players}
-        playerId="winner"
+        playerId="flying"
+        onNextRoundReady={vote}
         dealChoice={{
           pendingDealChoice: null,
           dealChooserName: null,
@@ -462,7 +467,10 @@ describe("GameResultsView score reveal", () => {
     );
 
     expect(view.queryByRole("button", { name: "Back to lobby" })).toBeNull();
-    expect(view.getByRole("button", { name: "Start next round" })).not.toBeNull();
+    const button = view.getByRole("button", { name: "Cancel vote" });
+    expect(button.textContent).toContain("1/2");
+    await act(async () => fireEvent.click(button));
+    expect(vote).toHaveBeenCalledWith(room.nextRound!.gameId, 4, false);
   });
 
   it("does not replay settled scores when the deck-cut choice appears", async () => {

@@ -16,12 +16,19 @@ const watchedTable: GameSnapshot["activeCompositions"] = [
   {
     type: "run",
     cards: [{ rank: 6, suit: 1 }, { rank: 7, suit: 1 }, { isJoker: true }, { rank: 9, suit: 1 }],
+    jokerRepresentations: { 2: [{ rank: 8, suit: 1 }] },
     points: 30,
     complete: false,
   },
   {
     type: "set",
     cards: [{ rank: 13, suit: 3 }, { rank: 13, suit: 2 }, { isJoker: true }],
+    jokerRepresentations: {
+      2: [
+        { rank: 13, suit: 0 },
+        { rank: 13, suit: 1 },
+      ],
+    },
     points: 30,
     complete: false,
   },

@@ -234,26 +234,32 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.rematch-action {
+.ready-action {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 0.55rem;
   text-align: center;
   text-wrap: balance;
 }
-.rematch-action button {
+.ready-action button {
   padding-inline: 0.875rem;
+  white-space: normal;
+  line-height: 1.1;
 }
-[data-results] [data-slot="card-footer"]:has(.rematch-action) {
+[data-results] [data-slot="card-footer"]:has(.ready-action) {
   align-items: flex-start;
   justify-content: space-between;
 }
-[data-results] .rematch-action {
+[data-results] .ready-action {
   flex: 1;
   max-width: 20rem;
 }
+[data-results] .ready-action:only-child {
+  margin-inline: auto;
+}
 @container score-sheet (width < 32rem) {
-  [data-results] .rematch-action {
+  [data-results] .ready-action {
     flex-basis: 100%;
     max-width: none;
   }
@@ -288,7 +294,7 @@
     font-size: 1rem;
     line-height: 1.15;
   }
-  [data-results] .rematch-action [role="status"] {
+  [data-results] .ready-action [role="status"] {
     /* Keep the count and mode in the button's accessible description. */
     @apply sr-only;
   }
@@ -504,29 +510,28 @@
 }
 /* A replay includes its own mode description and readiness count. */
 @media (width < 45rem) and (height < 46rem) {
-  .lobby-layout:has(.rematch-action) {
+  .lobby-layout:has(.ready-action) {
     gap: 0.875rem;
   }
-  .lobby-layout:has(.rematch-action) [data-slot="card"] {
+  .lobby-layout:has(.ready-action) [data-slot="card"] {
     --card-spacing: 0.75rem;
   }
-  [data-lobby]:has(.rematch-action) [data-slot="card-content"] > .grid {
+  [data-lobby]:has(.ready-action) [data-slot="card-content"] > .grid {
     row-gap: 0.75rem;
   }
-  [data-lobby]:has(.rematch-action)
-    :is([data-slot="field-legend"], [data-slot="field-description"]) {
+  [data-lobby]:has(.ready-action) :is([data-slot="field-legend"], [data-slot="field-description"]) {
     @apply sr-only;
   }
 }
 @media (width < 45rem) and (height < 40rem) {
-  [data-lobby]:has(.rematch-action) [data-slot="card-content"] > .grid {
+  [data-lobby]:has(.ready-action) [data-slot="card-content"] > .grid {
     row-gap: 0.5rem;
   }
-  [data-lobby] .rematch-action,
+  [data-lobby] .ready-action,
   [data-lobby] .room-actions {
     gap: 0.5rem;
   }
-  [data-lobby] :is(.rematch-action, .room-actions) button {
+  [data-lobby] :is(.ready-action, .room-actions) button {
     height: 2.75rem;
   }
 }

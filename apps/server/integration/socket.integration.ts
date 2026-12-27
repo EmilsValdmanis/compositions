@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, spyOn, vi } from "bun:test";
 import { eq } from "drizzle-orm";
 import { connect, gameHistory, requestFriend, respondFriend, schema } from "@compositions/db";
+import { keyedCards } from "@compositions/game";
+import type { CardSnapshot } from "@compositions/protocol";
 import { Audience } from "../src/audience";
 import { newRoom } from "../src/room";
 import { Rooms } from "../src/rooms";
@@ -38,6 +40,28 @@ async function player(name: string) {
   const seat = await client.connect();
   await client.next("social_state");
   return { ...identity, ...seat, client };
+}
+
+async function readyForRound(
+  seats: Awaited<ReturnType<typeof player>>[],
+  gameId: string,
+  round: number,
+) {
+  for (const [index, seat] of seats.entries()) {
+    seat.client.send({ type: "set_next_round_ready", data: { gameId, round, ready: true } });
+    await seat.client.next(
+      "action_result",
+      (d) => d.action === "set_next_round_ready" && d.playerId === seat.playerId,
+    );
+    if (index < seats.length - 1) {
+      const { room } = await seats[0]!.client.next(
+        "room_state",
+        (d) => d.room.nextRound?.readyPlayerIds.length === index + 1,
+      );
+      expect(room.pendingDealChoice).toBeUndefined();
+      expect(room.nextRound?.readyPlayerIds).toContain(seat.playerId);
+    }
+  }
 }
 
 async function start() {
@@ -161,27 +185,43 @@ it("plays a four-player match through two tapped deals, scoring, Elo and lobby r
     await seat.client.next("room_state");
   }
   await winner.client.next("room_state", (d) => d.room.players.length === 4);
+  host.client.send({ type: "set_game_mode", data: { gameMode: "quick" } });
+  await winner.client.next("room_state", (d) => d.room.gameMode === "quick");
+  host.client.send({ type: "set_game_mode", data: { gameMode: "full" } });
+  let gameId = "";
   for (const round of [1, 2]) {
     const chooser = round === 1 ? fourth : host;
-    host.client.send(
-      round === 1
-        ? { type: "start_game", data: { dealerIndex: 0, gameMode: "full" } }
-        : { type: "start_next_round", data: {} },
-    );
+    if (round === 1) {
+      host.client.send({ type: "start_game", data: { dealerIndex: 0, gameMode: "full" } });
+    } else {
+      await readyForRound(seats, gameId, round - 1);
+    }
     const pending = await chooser.client.next(
       "room_state",
       (d) => d.room.pendingDealChoice?.chooserPlayerId === chooser.playerId,
     );
     expect(pending.room.pendingDealChoice?.dealerIndex).toBe(round - 1);
+    expect(pending.room.gameMode).toBe("full");
     // The ordered deck and cut leave seat 1 two runs, 9-K and A-7.
     chooser.client.send({
       type: "choose_dealing",
       data: { dealType: "tap", cutSize: 8, order: [1, 0, 2, 3] },
     });
+    let hostHand: CardSnapshot[] = [];
     for (const seat of seats) {
       const { game } = await seat.client.next("game_state", (d) => d.game?.round === round);
       expect(game?.turn.playerIndex).toBe(round);
       expect(game?.hand).toHaveLength(12);
+      if (seat === host) hostHand = game!.hand;
+    }
+    if (round === 1) {
+      const order = keyedCards(hostHand)
+        .map((entry) => entry.key)
+        .reverse();
+      host.client.send({ type: "set_hand_order", data: { round, order } });
+      // An emote on the same connection confirms the private update was processed.
+      host.client.send({ type: "send_emote", data: { emoji: "👋" } });
+      await winner.client.next("room_state", (d) => !!d.room.players[0]?.activeEmote);
     }
     for (const seat of round === 1 ? [winner] : [third, fourth, host, winner]) {
       seat.client.send({ type: "draw", data: { source: "deck" } });
@@ -210,10 +250,12 @@ it("plays a four-player match through two tapped deals, scoring, Elo and lobby r
       );
     }
     for (const seat of seats) {
-      const { game } = await seat.client.next(
+      const { game, room: results } = await seat.client.next(
         "game_state",
         (d) => d.game?.phase === (round === 1 ? 2 : 3),
       );
+      if (round === 1) gameId = results!.nextRound!.gameId;
+      expect(game?.players[0]?.hand).toEqual(round === 1 ? hostHand.toReversed() : hostHand);
       expect(game?.roundWinnerIndex).toBe(1);
       expect(game?.players.map((p) => p.totalPoints)).toEqual(
         round === 1 ? [87, 0, 88, 88] : [174, 0, 176, 210],
@@ -255,13 +297,14 @@ it("fills eight seats, scores a ranked match and starts a unanimous rematch", as
 
   // With the ordered test deck, the first packet is twelve cards of one suit.
   const winner = seats[7]!;
+  let gameId = "";
   for (const round of [1, 2]) {
     const chooser = round === 1 ? winner : host;
-    host.client.send(
-      round === 1
-        ? { type: "start_game", data: { dealerIndex: 0, gameMode: "full" } }
-        : { type: "start_next_round", data: {} },
-    );
+    if (round === 1) {
+      host.client.send({ type: "start_game", data: { dealerIndex: 0, gameMode: "full" } });
+    } else {
+      await readyForRound(seats, gameId, round - 1);
+    }
     await chooser.client.next(
       "room_state",
       (d) => d.room.pendingDealChoice?.chooserPlayerId === chooser.playerId,
@@ -270,7 +313,11 @@ it("fills eight seats, scores a ranked match and starts a unanimous rematch", as
       type: "choose_dealing",
       data: { dealType: "tap", cutSize: 0, order: [7, 6, 5, 4, 3, 2, 1, 0] },
     });
-    const { game } = await host.client.next("game_state", (d) => d.game?.round === round);
+    const { game, room: results } = await host.client.next(
+      "game_state",
+      (d) => d.game?.round === round,
+    );
+    if (round === 1) gameId = results!.nextRound!.gameId;
     expect(game).toMatchObject({
       phase: round === 1 ? 2 : 3,
       roundWinnerIndex: 7,
@@ -278,7 +325,7 @@ it("fills eight seats, scores a ranked match and starts a unanimous rematch", as
     });
   }
   const reset = await host.client.next("room_state", (d) => !!d.room.rematch);
-  const gameId = reset.room.rematch!.gameId;
+  expect(reset.room.rematch!.gameId).toBe(gameId);
   const history = await gameHistory(db, winner.user.id, "full", { page: 1, pageSize: 5 });
   expect(history?.games[0]).toMatchObject({ id: gameId, playerCount: 8, ranked: true, won: true });
   const ratings = await db

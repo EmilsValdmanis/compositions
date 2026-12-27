@@ -29,6 +29,39 @@ export function cardsEqual(a: Card, b: Card) {
   return a.isJoker ? !!b.isJoker : !b.isJoker && a.rank === b.rank && a.suit === b.suit;
 }
 
+// Display order distinguishes duplicate cards without changing their dealt indices.
+export function keyedCards(cards: Card[]) {
+  const occurrences = new Map<string, number>();
+
+  return cards.map((card, index) => {
+    const identity = card.isJoker ? "joker" : `${card.rank ?? "?"}-${card.suit ?? "?"}`;
+    const occurrence = (occurrences.get(identity) ?? 0) + 1;
+    occurrences.set(identity, occurrence);
+    return { card, index, key: `${identity}-${occurrence}` };
+  });
+}
+
+export function applyHandEntryOrder<T extends { key: string }>(
+  entries: T[],
+  orderedKeys: string[],
+) {
+  if (orderedKeys.length === 0) {
+    return entries;
+  }
+
+  const remaining = new Map(entries.map((entry) => [entry.key, entry]));
+  const ordered: T[] = [];
+  for (const key of orderedKeys) {
+    const entry = remaining.get(key);
+    if (entry) {
+      ordered.push(entry);
+      remaining.delete(key);
+    }
+  }
+  ordered.push(...remaining.values());
+  return ordered;
+}
+
 export function rankPointValue(rank: number, aceLow = false) {
   if (rank === 1) return aceLow ? 1 : 10;
   return rank >= 2 && rank <= 13 ? Math.min(rank, 10) : 0;

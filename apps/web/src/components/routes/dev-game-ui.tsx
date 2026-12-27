@@ -1,7 +1,14 @@
-import { RematchButton } from "#/components/game/rematch-button";
+import { ReadyButton } from "#/components/game/ready-button";
+import {
+  draftCompositionPointTotal,
+  handPoints,
+  minimumOpeningPoints,
+  newDeck,
+} from "@compositions/game";
 import { cardsEqual } from "#/components/game/card";
 import { useEffect, useRef, useState } from "react";
 import { initialLobbyState } from "#/lib/game-lobby-state";
+import { useGameTitle } from "#/lib/page-title";
 import { useGameSoundEvents } from "#/lib/game-sound-events";
 import { mockScenarios } from "#/dev/mock-game-scenarios";
 import { SpectatorNotice } from "#/components/game/spectator-notice";
@@ -28,6 +35,7 @@ import {
 import { m } from "#/paraglide/messages.js";
 
 const scenarios = mockScenarios;
+const previewGameId = "0b853fbb-32ac-4c9e-b88a-c71640a898e9";
 type DevViewMode = "start" | "board" | "deal" | "results" | "cards";
 type DevResultsMode = "round" | "game";
 
@@ -142,22 +150,10 @@ const leftoverHandsByPlayerId: Record<string, CardSnapshot[]> = {
     { rank: 5, suit: 2 },
     { rank: 6, suit: 0 },
   ],
-  "player-devon": [
-    { rank: 1, suit: 0 },
-    { rank: 2, suit: 1 },
-    { rank: 3, suit: 2 },
-    { rank: 4, suit: 3 },
-    { rank: 5, suit: 0 },
-    { rank: 6, suit: 1 },
-    { rank: 7, suit: 2 },
-    { rank: 8, suit: 0 },
-    { rank: 9, suit: 3 },
-    { rank: 10, suit: 0 },
-    { rank: 11, suit: 1 },
-  ],
+  "player-devon": [{ rank: 1, suit: 0 }],
 };
 
-function revealLeftoverHands(game: GameSnapshot): GameSnapshot {
+function revealLeftoverHands(game: GameSnapshot, final: boolean): GameSnapshot {
   return {
     ...game,
     players: game.players.map((player) => {
@@ -167,8 +163,20 @@ function revealLeftoverHands(game: GameSnapshot): GameSnapshot {
         return player;
       }
 
+      const pointsGained = handPoints(hand);
+      // The round preview shows Casey flying back to Blair's score. In the
+      // final standings all three opponents have crossed 100.
+      const totalPoints =
+        final && hand.length
+          ? 100 + pointsGained
+          : player.playerId === "player-blair"
+            ? player.totalPoints + pointsGained
+            : player.totalPoints;
       return {
         ...player,
+        pointsGained,
+        totalPoints,
+        unadjustedTotalPoints: final ? undefined : player.unadjustedTotalPoints,
         hand: cloneCards(hand),
         handCount: hand.length,
       };
@@ -243,7 +251,8 @@ function discardFromHand(game: GameSnapshot, cardIndex: number, expectedCard: Ca
   return {
     ...game,
     hand: nextHand,
-    discardPile: nextDiscardPile,
+    drawPileCount: game.drawPileCount || nextDiscardPile.length - 1,
+    discardPile: game.drawPileCount ? nextDiscardPile : nextDiscardPile.slice(0, 1),
     activeCompositions: remainingCompositions,
     turn: {
       ...game.turn,
@@ -325,6 +334,8 @@ function applyTablePlay(game: GameSnapshot, play: TablePlayRequest) {
 type DevPreview =
   | DevViewMode
   | "lobby"
+  | "member"
+  | "recycle"
   | "opening"
   | "draw"
   | "busy"
@@ -334,11 +345,16 @@ type DevPreview =
 
 function previewGame(game: GameSnapshot, preview?: DevPreview) {
   const snapshot = cloneGame(game);
-  if (preview === "board" || preview === "draw" || preview === "opening") {
+  if (preview === "board" || preview === "draw" || preview === "opening" || preview === "recycle") {
     snapshot.activeCompositions = snapshot.activeCompositions.slice(2, 4);
-    snapshot.hand = snapshot.hand.slice(0, preview === "board" ? 13 : 12);
-    snapshot.turn.hasDrawn = preview === "board";
+    snapshot.turn.hasDrawn = preview === "board" || preview === "recycle";
+    snapshot.hand = snapshot.hand.slice(0, snapshot.turn.hasDrawn ? 13 : 12);
     snapshot.turnActivity = undefined;
+  }
+  if (preview === "recycle") {
+    snapshot.drawPileCount = 0;
+    snapshot.discardPile = newDeck().slice(5, 41);
+    snapshot.players[2] = { ...snapshot.players[2]!, forfeited: true, handCount: 0 };
   }
   if (preview === "opening") {
     snapshot.round = 1;
@@ -361,7 +377,7 @@ export function DevGameUi({ preview }: { preview?: DevPreview } = {}) {
   const [gameMode, setGameMode] = useState<GameMode>("full");
   const [gameOverride, setGameOverride] = useState<GameSnapshot | null>(null);
   const [viewMode, setViewMode] = useState<DevViewMode>(
-    preview === "lobby"
+    preview === "lobby" || preview === "member"
       ? "start"
       : preview === "winner"
         ? "results"
@@ -377,7 +393,7 @@ export function DevGameUi({ preview }: { preview?: DevPreview } = {}) {
   const [boardReplayKey, setBoardReplayKey] = useState(0);
   const [rematchReady, setRematchReady] = useState(false);
   const [lobbyRoom, setLobbyRoom] = useState<RoomSnapshot | null>(() =>
-    preview === "lobby" && scenario
+    (preview === "lobby" || preview === "member") && scenario
       ? {
           ...cloneRoom(scenario.room),
           phase: "lobby",
@@ -411,6 +427,9 @@ export function DevGameUi({ preview }: { preview?: DevPreview } = {}) {
     ) ?? [];
   if (preview === "lobby" && players[1])
     players[1] = { ...players[1], userId: undefined, isGuest: true };
+  if (preview === "recycle" && players[2])
+    players[2] = { ...players[2], forfeited: true, connected: false };
+  if (viewMode === "results" && players[3]) players[3] = { ...players[3], connected: true };
   const room = scenario ? cloneRoom(scenario.room) : null;
   const rawGame = gameOverride
     ? cloneGame(gameOverride)
@@ -426,21 +445,51 @@ export function DevGameUi({ preview }: { preview?: DevPreview } = {}) {
   const game = rawGame;
   const resultsGame = rawGame
     ? {
-        ...revealLeftoverHands(rawGame),
-        roundWinnerIndex: resultsMode === "game" ? 0 : rawGame.roundWinnerIndex,
+        ...revealLeftoverHands(rawGame, resultsMode === "game"),
+        phase: resultsMode === "game" ? 3 : 2,
+        roundWinnerIndex: 0,
       }
     : null;
 
-  const resolvedPerspectiveId = scenario?.controlledPlayerId ?? "";
+  const resolvedPerspectiveId =
+    (preview === "member" ? players[1]?.playerId : scenario?.controlledPlayerId) ?? "";
+  const readyPlayerIds = players
+    .filter(
+      (p) =>
+        p.seat === 1 ||
+        (resultsMode === "round" && (p.seat === 2 || (!preview && p.seat === 3))) ||
+        (rematchReady && p.playerId === resolvedPerspectiveId),
+    )
+    .map((p) => p.playerId);
+  const rematch = {
+    gameId: previewGameId,
+    gameMode: "full" as const,
+    dealerIndex: 1,
+    readyPlayerIds,
+  };
 
   const resultsRoom: RoomSnapshot | null = room
     ? {
         ...room,
         phase: resultsMode === "game" ? "game_over" : "round_over",
+        nextRound:
+          resultsMode === "round" && resultsGame && !dealingNextRound
+            ? { gameId: previewGameId, round: resultsGame.round, readyPlayerIds }
+            : undefined,
         pendingDealChoice: undefined,
       }
     : null;
 
+  useGameTitle(
+    m.dev_ui(),
+    viewMode === "deal" || (viewMode === "results" && dealingNextRound)
+      ? "deal"
+      : viewMode === "board" &&
+          preview !== "spectate" &&
+          game?.turn.playerId === resolvedPerspectiveId
+        ? "turn"
+        : undefined,
+  );
   useGameSoundEvents({
     ...initialLobbyState(),
     playerId: resolvedPerspectiveId,
@@ -472,15 +521,8 @@ export function DevGameUi({ preview }: { preview?: DevPreview } = {}) {
 
   const rematchAction =
     preview === "winner" ? (
-      <RematchButton
-        offer={{
-          gameId: "0b853fbb-32ac-4c9e-b88a-c71640a898e9",
-          gameMode: "full",
-          dealerIndex: 1,
-          readyPlayerIds: players
-            .filter((p) => p.seat === 1 || (rematchReady && p.playerId === resolvedPerspectiveId))
-            .map((p) => p.playerId),
-        }}
+      <ReadyButton
+        offer={rematch}
         playerId={resolvedPerspectiveId}
         connected
         total={players.length}
@@ -503,6 +545,14 @@ export function DevGameUi({ preview }: { preview?: DevPreview } = {}) {
     cardIndex: number,
     card: CardSnapshot,
   ) {
+    if (
+      !game?.players[game.turn.playerIndex]?.hasOpened &&
+      play.compositions.reduce(
+        (total, group) => total + (draftCompositionPointTotal(group.cards) ?? 0),
+        0,
+      ) < minimumOpeningPoints
+    )
+      return { action: "play_and_discard", playerId: resolvedPerspectiveId, ok: false };
     updateGame((current) => discardFromHand(applyTablePlay(current, play), cardIndex, card));
 
     return {
@@ -514,7 +564,7 @@ export function DevGameUi({ preview }: { preview?: DevPreview } = {}) {
 
   function handleChooseDealing() {
     setDealingNextRound(false);
-    setGameOverride(null);
+    setGameOverride(previewGame(scenario!.game, "opening"));
     setViewMode("board");
   }
 
@@ -618,7 +668,7 @@ export function DevGameUi({ preview }: { preview?: DevPreview } = {}) {
         ) : viewMode === "start" ? (
           <div className="flex min-h-0 flex-1 overflow-auto">
             <GameLobbyView
-              room={lobbyRoom}
+              room={lobbyRoom && rematchAction ? { ...lobbyRoom, rematch } : lobbyRoom}
               rematchAction={lobbyRoom && rematchAction}
               game={null}
               completedGame={null}
@@ -683,8 +733,13 @@ export function DevGameUi({ preview }: { preview?: DevPreview } = {}) {
                 dealChooserName: dealingNextRound ? (players[0]?.name ?? null) : null,
                 isDealChooser: dealingNextRound,
               }}
-              onStartNextRound={() => setDealingNextRound(true)}
+              onNextRoundReady={async (_, __, ready) => {
+                if (ready && readyPlayerIds.length === players.length - 1)
+                  setDealingNextRound(true);
+                else setRematchReady(ready);
+              }}
               rematchAction={rematchAction}
+              rematchReadyPlayerIds={rematchAction ? readyPlayerIds : undefined}
               onBackToLobby={() => {
                 enterLobbyRoom(room.code);
                 setViewMode("start");

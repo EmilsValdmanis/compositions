@@ -4,6 +4,7 @@ import {
   joker,
   gameOver,
   inProgress,
+  keyedCards,
   newDeck,
   roundOver,
   startGame,
@@ -101,13 +102,69 @@ it("invalidates old deal positions when a player leaves and transfers the host",
   expect(act(next, b, start).pending?.chooserPlayerId).toBe(c.playerId);
   expect(pending.pending).toBeDefined();
 });
-it("rotates the next round over forfeited seats", () => {
+it("publishes the host's selected lobby mode and respects guest and deal restrictions", () => {
+  const room = lobby(b);
+  const quick = { type: "set_game_mode", data: { gameMode: "quick" } } as const;
+  expect(() => act(room, b, quick)).toThrow("host_only_start");
+  const updated = act(room, a, quick);
+  expect(publicRoom(restoredRoom(room.code, updated), online, 0).gameMode).toBe("quick");
+  expect(() => act(updated, a, start)).toThrow("room_changed");
+  expect(
+    act(updated, a, { ...start, data: { dealerIndex: 0, gameMode: "quick" } }).pending?.gameMode,
+  ).toBe("quick");
+  expect(() => act(act(room, a, start), a, quick)).toThrow("game_already_started");
+  expect(() =>
+    act(join(room, { ...c, isGuest: true }), a, {
+      type: "set_game_mode",
+      data: { gameMode: "full" },
+    }),
+  ).toThrow("guest_quick_only");
+});
+it("requires every active seat for the next round, then rotates over forfeited seats", () => {
   const room = started("full", c, d);
+  const data = { gameId: room.match!.id, round: 1, ready: true };
+  const ready = { type: "set_next_round_ready", data } as const;
+  expect(() => act(room, a, ready)).toThrow("cannot_start_next_round");
   room.match!.game.phase = roundOver;
-  const next = act(room, b, withdraw);
-  const pending = act(next, a, { type: "start_next_round", data: {} });
+  const next = act(act(room, a, ready), b, withdraw);
+  expect(publicRoom(next, online, 0).nextRound?.readyPlayerIds).toEqual([]);
+  expect(() => act(next, b, ready)).toThrow("player_inactive");
+  expect(() => act(next, d, { ...ready, data: { ...data, round: 2 } })).toThrow(
+    "cannot_start_next_round",
+  );
+  const one = act(act(next, c, ready), c, ready);
+  expect(publicRoom(restoredRoom(room.code, one), online, 0).nextRound?.readyPlayerIds).toEqual([
+    c.playerId,
+  ]);
+  expect(act(one, c, { ...ready, data: { ...data, ready: false } }).match?.readyPlayerIds).toEqual(
+    [],
+  );
+  const two = act(one, a, ready);
+  expect(two.pending).toBeUndefined();
+  expect(() => transition(two, d, ready, (id) => id !== a.userId)).toThrow("players_disconnected");
+  const pending = act(two, d, ready);
+  expect(publicRoom(pending, online, 0).nextRound).toBeUndefined();
+  expect(() => act(pending, d, ready)).toThrow("cannot_start_next_round");
   expect(pending.pending).toMatchObject({ dealerIndex: 2, chooserIndex: 0 });
   expect(act(pending, a, choose).match?.game.round).toBe(2);
+});
+it("orders revealed cards only, with no way to change the dealt hand or scores", () => {
+  const room = started();
+  const hand = room.match!.game.players[0]!.hand;
+  const order = keyedCards(hand)
+    .map((entry) => entry.key)
+    .reverse();
+  const sorted = act(room, a, { type: "set_hand_order", data: { round: 1, order } });
+  expect(gameView(sorted.match!, a.playerId).hand).toEqual(hand);
+  expect(gameView(sorted.match!, b.playerId).players[0]?.hand).toBeUndefined();
+  expect(gameView(sorted.match!).players[0]?.hand).toBeUndefined();
+  const proposed = act(sorted, a, propose);
+  const ended = act(proposed, b, vote(proposed, true));
+  expect(gameView(ended.match!, b.playerId).players[0]?.hand).toEqual(hand.toReversed());
+  expect(ended.match!.game.players[0]!.hand).toEqual(hand);
+  const reset = act(sorted, a, { type: "set_hand_order", data: { round: 1, order: [] } });
+  reset.match!.game.phase = roundOver;
+  expect(gameView(reset.match!).players[0]?.hand).toEqual(hand);
 });
 it("preserves private hands, shows other players' drafts and clears activity on discard", () => {
   const room = started();
@@ -259,7 +316,9 @@ it("authorizes a replay only for the same seats and game, with a rotating dealer
   ).toThrow("rematch_expired");
   expect(join(offered, c).rematch).toBeUndefined();
   expect(act(offered, b, leave).rematch).toBeUndefined();
-  expect(act(offered, a, start).rematch).toBeUndefined();
+  const manual = act(offered, a, start);
+  expect(manual.rematch).toBeUndefined();
+  expect(publicRoom(manual, online, 0).pendingDealChoice?.fromVote).toBe(false);
   const next = act(offered, a, ready);
   expect(next.rematch).toBeUndefined();
   expect(next.pending).toMatchObject({ dealerIndex: 1, chooserIndex: 0, gameMode: "quick" });
@@ -304,6 +363,7 @@ it("keeps ranked rematches ranked and skips the forfeited next dealer", () => {
     chooserPlayerId: a.playerId,
     dealerIndex: 1,
     gameMode: "full",
+    fromVote: true,
   });
   const replay = act(next, a, choose);
   expect(replay.match?.id).not.toBe(original.match!.id);

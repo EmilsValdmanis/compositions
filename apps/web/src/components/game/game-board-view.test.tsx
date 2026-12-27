@@ -1441,6 +1441,41 @@ describe("GameBoardView tap controls", () => {
     expect(props.onPlayTableAndDiscard).not.toHaveBeenCalled();
   });
 
+  it("keeps hand shortcuts local to the board and syncs settled sort order", () => {
+    const props = options(
+      makeGame([
+        { rank: 4, suit: 1 },
+        { rank: 5, suit: 1 },
+        { rank: 6, suit: 1 },
+      ]),
+    );
+    const sync = vi.fn();
+    const view = render(<GameBoardView {...props} roomCode="HOTKEY" onSetHandOrder={sync} />);
+    const press = (key: string, ctrlKey = false) => {
+      fireEvent.keyDown(document.body, { key, ctrlKey });
+      fireEvent.keyUp(document.body, { key, ctrlKey });
+    };
+    const card = view.getByLabelText("4 of Diamonds");
+    fireEvent.click(card);
+    press("Escape");
+    expect(card.getAttribute("aria-pressed")).toBe("false");
+    press("s");
+    expect(handOrder()).toEqual(["6-1-1", "5-1-1", "4-1-1"]);
+    expect(sync).toHaveBeenCalledWith(1, handOrder());
+    for (const key of ["r", "z"]) {
+      fireEvent.click(view.getByLabelText("4 of Diamonds"));
+      fireEvent.click(view.getByLabelText("5 of Diamonds"));
+      fireEvent.click(view.getByRole("button", { name: "Start a new composition on the table" }));
+      const field = document.body.appendChild(document.createElement("textarea"));
+      fireEvent.keyDown(field, { key, ctrlKey: key === "z" });
+      fireEvent.keyUp(field, { key, ctrlKey: key === "z" });
+      field.remove();
+      expect(handOrder()).toHaveLength(1);
+      press(key, key === "z");
+      expect(handOrder()).toHaveLength(3);
+    }
+  });
+
   it("tracks the opening target and only suggests a discard after a complete play", () => {
     const game = makeGame([
       { rank: 4, suit: 1 },
@@ -1463,9 +1498,13 @@ describe("GameBoardView tap controls", () => {
     play(["4 of Diamonds", "5 of Diamonds", "6 of Diamonds"]);
     expect(view.getByLabelText("4 cards")).toBeTruthy();
     expect(view.getByText("Need 25 pts")).toBeTruthy();
+    expect(view.container.querySelector("[data-opening-state]")).toBeNull();
     play(["10 of Hearts", "10 of Diamonds", "10 of Spades"]);
     expect(view.getByLabelText("1 card")).toBeTruthy();
     expect(view.getByText("Choose a discard")).toBeTruthy();
+    expect(
+      view.container.querySelector('[data-opening-state="ready"] [data-draft-total]'),
+    ).toBeTruthy();
     fireEvent.click(view.getByLabelText("10 of Spades"));
     expect(view.getByLabelText("2 cards")).toBeTruthy();
     expect(view.getByText("Need 5 pts")).toBeTruthy();

@@ -34,6 +34,29 @@ const { CompositionRow } = await import("#/components/game/composition-row");
 
 afterEach(cleanup);
 
+it("announces table joker possibilities without changing the printed card or tooltip", () => {
+  const view = render(
+    <CompositionRow
+      index={0}
+      players={[]}
+      composition={{
+        type: "set",
+        cards: [{ rank: 7, suit: 0 }, { isJoker: true }, { rank: 7, suit: 1 }],
+        jokerRepresentations: {
+          1: [
+            { rank: 7, suit: 2 },
+            { rank: 7, suit: 3 },
+          ],
+        },
+        points: 21,
+        complete: false,
+      }}
+    />,
+  );
+  const joker = view.getByRole("img", { name: "Joker representing 7 of Clubs or 7 of Spades" });
+  expect(joker.title).toBe("Joker");
+});
+
 it("shows one player caption below a run with two adjacent additions", () => {
   const added = { kind: "addition", playerId: "p1" };
   const view = render(

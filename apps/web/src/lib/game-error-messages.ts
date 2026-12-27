@@ -64,8 +64,6 @@ export function gameErrorMessage(code: unknown) {
       return m.error_invalid_dealing_order();
     case "lobby_only_leave":
       return m.error_lobby_only_leave();
-    case "host_only_next_round":
-      return m.error_host_only_next_round();
     case "player_inactive":
       return m.error_player_inactive();
     case "end_request_active":

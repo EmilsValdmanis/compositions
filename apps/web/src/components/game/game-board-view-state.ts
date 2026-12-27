@@ -87,23 +87,7 @@ export function buildDraftCompositionSnapshot(
   };
 }
 
-export function applyHandEntryOrder(entries: HandEntry[], orderedKeys: string[]) {
-  if (orderedKeys.length === 0) {
-    return entries;
-  }
-
-  const remaining = new Map(entries.map((entry) => [entry.key, entry]));
-  const ordered: HandEntry[] = [];
-  for (const key of orderedKeys) {
-    const entry = remaining.get(key);
-    if (entry) {
-      ordered.push(entry);
-      remaining.delete(key);
-    }
-  }
-  ordered.push(...remaining.values());
-  return ordered;
-}
+export { applyHandEntryOrder } from "@compositions/game";
 
 export function handIndexAfterSubmittedDrafts(
   rawHandEntries: HandEntry[],

@@ -68,6 +68,80 @@ function makeState(overrides: Partial<LobbyState> = {}): LobbyState {
 }
 
 describe("gameSoundsForStateChange", () => {
+  it("signals a new vote once and gives the deal chooser a personal cue on unanimity", () => {
+    const rematch = {
+      gameId: crypto.randomUUID(),
+      gameMode: "full" as const,
+      dealerIndex: 1,
+      readyPlayerIds: [],
+    };
+    const host = makeRoom().players[0]!;
+    const lobby = makeRoom({
+      phase: "lobby",
+      players: [host, { ...host, playerId: "player-2", seat: 1, name: "Two", isHost: false }],
+    });
+    const start = makeState({ game: null, room: lobby });
+    const offered = { ...start, room: { ...lobby, rematch } };
+    const ready = {
+      ...start,
+      room: { ...lobby, rematch: { ...rematch, readyPlayerIds: [host.playerId] } },
+    };
+    const deal = { dealerIndex: 1, chooserIndex: 0, chooserPlayerId: "player-1" };
+    const pending = {
+      ...start,
+      room: { ...lobby, pendingDealChoice: { ...deal, fromVote: true } },
+    };
+    expect(gameSoundsForStateChange(start, offered)).toEqual(["vote"]);
+    expect(gameSoundsForStateChange(offered, offered)).toEqual([]);
+    expect(gameSoundsForStateChange(ready, pending)).toEqual(["deal-choice"]);
+    const other = { ...start, playerId: "player-2", room: { ...lobby, pendingDealChoice: deal } };
+    expect(gameSoundsForStateChange(ready, other)).toEqual([]);
+    expect(gameSoundsForStateChange(ready, { ...pending, playerId: "player-2" })).toEqual(["vote"]);
+    expect(gameSoundsForStateChange(pending, pending)).toEqual([]);
+    const proposal = makeState({
+      room: makeRoom({
+        endProposal: {
+          id: "proposal",
+          kind: "mutual_end",
+          proposerPlayerId: "player-1",
+          agreedPlayerIds: ["player-1"],
+          eligiblePlayerIds: ["player-1", "player-2"],
+          expiresAt: "",
+        },
+      }),
+    });
+    expect(gameSoundsForStateChange(makeState(), proposal)).toEqual(["vote"]);
+  });
+
+  it("distinguishes a completed set and a deck refill from a plain discard", () => {
+    const previous = makeGame({
+      drawPileCount: 0,
+      discardPile: [{ rank: 2, suit: 1 }],
+      turn: { ...makeGame().turn, hasDrawn: true },
+    });
+    const card = { rank: 8, suit: 0 };
+    const next = makeGame({
+      drawPileCount: 1,
+      discardPile: [card],
+      turn: { ...previous.turn, number: 2, hasDrawn: false },
+    });
+    const sounds = (game: GameSnapshot) =>
+      gameSoundsForStateChange(makeState({ game: previous }), makeState({ game }));
+    expect(sounds(next)).toContain("deck-recycle");
+    expect(sounds(next)).not.toContain("composition-sweep");
+    expect(sounds({ ...next, drawPileCount: 5 })).toContain("composition-sweep");
+    expect(
+      sounds({
+        ...next,
+        discardPile: [
+          card,
+          ...[0, 1, 2, 3].map((suit) => ({ rank: 4, suit })),
+          ...previous.discardPile,
+        ],
+      }),
+    ).toContain("composition-sweep");
+  });
+
   it("announces lobby membership changes to the room", () => {
     const previous = makeState();
     const joinedPlayer = {

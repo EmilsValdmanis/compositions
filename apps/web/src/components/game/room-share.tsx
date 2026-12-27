@@ -1,4 +1,5 @@
 import { copyTextToClipboard } from "#/lib/clipboard";
+import { useHydrated } from "@tanstack/react-router";
 import { toast } from "#/components/ui/toast";
 import { useEffect, useState } from "react";
 import ChevronDownIcon from "@hugeicons/core-free-icons/ChevronDownIcon";
@@ -90,13 +91,46 @@ function InviteCode({ code }: { code: string }) {
 export function RoomShare({ code }: { code: string }) {
   const copyLink = () => copyText(roomShareUrl(code), m.room_link_copied());
   const [showQR, setShowQR] = useState(false);
-  return (
+  const [open, setOpen] = useState(false);
+  const native = useHydrated() && typeof navigator.share === "function";
+  async function share() {
+    try {
+      await navigator.share({ title: m.app_name(), url: roomShareUrl(code) });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setOpen(true);
+    }
+  }
+  const label = (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger render={<Button type="button" variant="outline" />}>
-          <HugeiconsIcon icon={Share08Icon} strokeWidth={2} data-icon="inline-start" />
-          {m.share()}
-          <HugeiconsIcon icon={ChevronDownIcon} strokeWidth={2} data-icon="inline-end" />
+      <HugeiconsIcon icon={Share08Icon} strokeWidth={2} data-icon="inline-start" />
+      {m.share()}
+    </>
+  );
+  return (
+    <div className="flex gap-1">
+      {native ? (
+        <Button type="button" variant="outline" onClick={() => void share()}>
+          {label}
+        </Button>
+      ) : null}
+      <DropdownMenu open={open} onOpenChange={setOpen}>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              size={native ? "icon" : "default"}
+              aria-label={native ? m.share_options() : undefined}
+            />
+          }
+        >
+          {native ? null : label}
+          <HugeiconsIcon
+            icon={ChevronDownIcon}
+            strokeWidth={2}
+            data-icon={native ? undefined : "inline-end"}
+          />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuItem onSelect={() => setShowQR(true)}>
@@ -127,6 +161,6 @@ export function RoomShare({ code }: { code: string }) {
           </Button>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 }
