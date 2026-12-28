@@ -23,7 +23,7 @@ export function RootDocument({ children }: { children: React.ReactNode }) {
         <BrowserTheme />
       </head>
       <body>
-        <div className="app-shell flex h-dvh w-full flex-col">
+        <div className="app-shell fixed inset-0 isolate flex h-dvh w-full flex-col overflow-clip">
           <Coast />
           <AppPreferences>
             {children}

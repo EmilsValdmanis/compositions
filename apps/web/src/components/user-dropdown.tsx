@@ -12,8 +12,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Link, getRouteApi, useRouter } from "@tanstack/react-router";
 import { usePreference } from "@ui-sdk/react/preferences";
 import { toast } from "#/components/ui/toast";
-import { GameRulesDialog } from "#/components/game/game-rules-dialog";
-import { useGameCommands } from "#/components/game-websocket-provider";
+import { GameRulesDialog } from "#/game/rules/game-rules-dialog";
+import { useGameCommands } from "#/realtime/game-websocket-provider";
 import { LanguageSubmenu } from "#/components/language-switcher";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import {
@@ -40,7 +40,7 @@ import {
 import { SidebarMenuButton, useSidebar } from "#/components/ui/sidebar";
 import { Caption, P } from "#/components/typography";
 import { authClient } from "#/lib/auth-client";
-import { setGameSoundsEnabled } from "#/lib/game-sounds";
+import { setGameSoundsEnabled } from "#/game/audio/game-sounds";
 import { hasHaptics, setGameHapticsEnabled } from "#/lib/haptics";
 import { gameHaptics, gameSounds, reducedMotion } from "#/lib/preferences";
 import { getUserInitials } from "#/lib/utils";
@@ -87,7 +87,7 @@ export function UserDropdown({ presentation = "button" }: { presentation?: "butt
             presentation === "sidebar" ? (
               <SidebarMenuButton
                 size="lg"
-                data-account=""
+                variant="muted"
                 tooltip={m.account_menu()}
                 aria-label={m.account_menu()}
               />
@@ -115,7 +115,6 @@ export function UserDropdown({ presentation = "button" }: { presentation?: "butt
           align="end"
           side={presentation === "sidebar" && !isMobile ? "right" : "bottom"}
           sideOffset={8}
-          data-account-options=""
           className="w-64 max-w-[calc(100vw-1rem)]"
         >
           <DropdownMenuGroup>

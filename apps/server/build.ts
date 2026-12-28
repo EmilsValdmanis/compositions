@@ -7,6 +7,5 @@ await Bun.build({
   target: "bun",
   outdir: "dist",
   sourcemap: "linked",
-  // Disable the release uploader, keep build-time instrumentation.
   plugins: [sentryBunPlugin({ disable: true, buildTimeInstrumentation: true, telemetry: false })],
 });

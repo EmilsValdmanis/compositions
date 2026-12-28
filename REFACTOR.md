@@ -6,6 +6,7 @@ High Tide uses a dithered coast, pearl card faces and ink outlines. The interact
 
 ## Game board
 
+- Keep [draft edits, previews and submissions](apps/web/src/game/board/drafts) independent of [pointer and keyboard input](apps/web/src/game/board/drag). Both input methods use the same draft operations. Keep animation timing and DOM measurements in [motion](apps/web/src/game/board/motion).
 - Use one table-draft planner for validation, editing, the request, and spectator previews. The four paths separately grouped insertions, reversed entries at the start of a composition, and excluded joker replacements. Keep the start insertion order and separate reclaim operation required by the game.
 - Give cards one value comparison, occurrence key, and face-down representation. Board state, composition rendering, dealing, and card animation used or defined those independently. Keep existing hand keys so saved order still applies.
 - Let the board report when it finishes or skips the collection animation. The results route previously duplicated the board’s timings and could reveal results before the terminal game snapshot arrived. Schedule score reveals through one phase scheduler.
@@ -23,6 +24,7 @@ High Tide uses a dithered coast, pearl card faces and ink outlines. The interact
 
 ## Realtime client
 
+- Define the wire format in the shared protocol package. [Commands](packages/protocol/src/commands.ts) validate client actions, [events](packages/protocol/src/events.ts) describe server messages and [HTTP schemas](packages/protocol/src/http) live with their respective endpoints. The [realtime client](apps/web/src/realtime) owns connection recovery and subscriptions.
 - Keep wire types and lobby state transitions outside the React provider. Each provider owns one store shared by its descendants. Clear private data when the server assigns a new seat or ends the session.
 - Use a single request identity for WebSocket commands and pending replies. Retry transient failures with backoff, reject pending actions on disconnect and never replay a move when the page resumes. An expired session or a takeover in another tab requires an explicit restart.
 - Keep reply matching separate from state transitions. The server sends action results to multiple recipients, so promises match the initiating request and, for compatibility, its expected action and player.
@@ -32,13 +34,13 @@ High Tide uses a dithered coast, pearl card faces and ink outlines. The interact
 - Use one reply path for correlated successes and one for correlated failures. Game and social handlers routinely copy the request ID. The authentication failure path drops it. The forfeiting player still needs a direct reply because they leave the room's recipient list.
 - Keep public errors attached to their codes or sentinels. The game had a duplicate string lookup alongside its sentinel lookup. Handle compatibility at the error boundary and preserve public messages.
 - Make Postgres implement its interfaces directly where signatures already agree. Retain only the identity and lobby serialization adapters. Remove tests that merely run forwarding or unconfigured wrapper branches and use the coverage gates to verify the remaining executable behavior.
-- Put the lobby's persistence, statistics queue, and turn activity in their respective files. Use the existing command lock as the single writer boundary, with readers still allowed during storage calls. The lobby command file currently also owns the snapshot layout, recovery validation, derived writes, and spectator activity. Preserve the stored format and the order of authoritative writes and statistics updates.
+- The [room store](apps/server/src/rooms.ts) serializes writes and queues statistics updates. Readers can continue during storage calls. [Room state](apps/server/src/room.ts) validates restored data, [room views](apps/server/src/room-view.ts) select what each viewer can see, and [turn activity](apps/server/src/activity.ts) tracks the previews and submitted plays.
 - Keep leaderboard metrics defined once for SQL scoring and render frontend tabs from the frontend contract. Use the storage layer’s issue length limit in the lobby.
 - Share player state projection across regular updates and reconnect and use the same active-room lookup for social presence and spectating. Preserve private hands for players and masked hands for spectators.
 
 ## Game rules
 
-- Put engine operations beside their rules. Round lifecycle and scoring, deal validation and execution, and the discard play search currently occupy the same file as turn commands. Preserve package boundaries and the public game API.
+- Keep the [public game API](packages/game/src/index.ts) stable. [Composition rules](packages/game/src/compositions.ts), [dealing](packages/game/src/deal.ts), [round scoring](packages/game/src/round.ts) and the [discard search](packages/game/src/discard.ts) each have a separate module. [Moves](packages/game/src/move.ts) apply those rules to a turn.
 - Use the same game state copy rules for in-memory rollback and atomic play-and-discard. Remove standalone search and copy helpers used only by their own tests. Persisted snapshots validate historical records and have different needs from copying a live state.
 - Plan both deal styles before mutating the round. An invalid next-round deal used to clear the existing state, and a dealt win could be scored under the prior round number.
 - Give cards one identity comparison and share the opening points threshold between table play and discard search.

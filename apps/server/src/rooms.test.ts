@@ -1,7 +1,7 @@
 import { SQL } from "bun";
-import { expect, it, spyOn } from "bun:test";
+import { expect, it, spyOn, vi } from "bun:test";
 import { DrizzleQueryError } from "drizzle-orm";
-import { startGame } from "@compositions/game";
+import { newDeck, startGame } from "@compositions/game";
 import type { Database } from "@compositions/db";
 import { newRoom, type Room, type Seat } from "./room";
 import { RoomConflict, Rooms } from "./rooms";
@@ -20,10 +20,13 @@ function seat(index: number): Seat {
 function makeRoom(code = "ABCD22"): Room {
   const a = seat(1);
   const b = seat(2);
-  const game = startGame([a.playerId, b.playerId], "quick", 0, {
-    dealType: "round_robin",
-    cutSize: 0,
-  });
+  const game = startGame(
+    [a.playerId, b.playerId],
+    "quick",
+    0,
+    { dealType: "round_robin", cutSize: 0 },
+    newDeck(),
+  );
   return {
     ...newRoom(code, a),
     players: [a, b],
@@ -140,6 +143,9 @@ function fakeDb() {
     releaseSelects() {
       while (selectGates.length) selectGates.shift()?.();
     },
+    waitForRevision(code: string, revision: number) {
+      return vi.waitFor(() => expect(rows.get(code)?.revision).toBe(revision));
+    },
     async waitForUpdateHeld() {
       while (!updateGates.length) {
         await new Promise<void>((resolve) => updateWaiters.push(resolve));
@@ -206,9 +212,8 @@ it("reschedules the background writer if a move arrives during its completion mi
     for (let i = 0; i < ticks; i++) await Promise.resolve();
     await rooms.saveAsync({ ...initial, match: { ...initial.match!, playtimeMs: 200 } });
 
-    await Bun.sleep(5);
+    await store.waitForRevision(initial.code, 3);
     expect(store.rows.get(initial.code)?.state.match?.playtimeMs).toBe(200);
-    expect(store.rows.get(initial.code)?.revision).toBe(3);
   }
 });
 
@@ -255,12 +260,8 @@ it("resumes persisting acknowledged dirty moves when a synchronous handoff fails
   store.releaseOne();
 
   await expect(saving).rejects.toBe(boom);
-  // Verify acknowledged move s2 persists automatically without calling drain().
-  await Bun.sleep(5);
-
-  // The rejected candidate was not written, and acknowledged move s2 was not stranded.
+  await store.waitForRevision(initial.code, 3);
   expect(store.rows.get(initial.code)?.state.match?.playtimeMs).toBe(250);
-  expect(store.rows.get(initial.code)?.revision).toBe(3);
 });
 
 it("reloads and rejects stale candidates when a background write hits a revision conflict", async () => {
@@ -283,13 +284,11 @@ it("reloads and rejects stale candidates when a background write hits a revision
   store.releaseOne();
   await store.waitForSelectHeld();
 
-  // drain() must also await conflict recovery running directly inside save().
   let drained = false;
   const draining = rooms.drain().then(() => {
     drained = true;
   });
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise<void>((resolve) => setImmediate(resolve));
   expect(drained).toBe(false);
 
   store.releaseSelects();
@@ -329,7 +328,6 @@ it("rejects a subsequent saveAsync on an already-conflicted room and awaits reco
   expect(reloads).toHaveLength(1);
   expect(rooms.get(initial.code)?.players[0]?.name).toBe("Recovered");
 
-  // Trigger a second conflict and call saveAsync directly while recovery is still pending.
   store.rows.set(initial.code, { code: initial.code, state: external, revision: 12 });
   store.hold(1);
   await rooms.saveAsync({
@@ -365,41 +363,34 @@ it("retries Drizzle-wrapped transient errors, stops for sync handoff during back
     new SQL.PostgresError("invalid syntax", { code: "ERR_POSTGRES_SERVER_ERROR", errno: "42601" }),
   );
 
-  // Wrapped transient error retries and succeeds without reporting.
   store.failNext(wrappedTransient);
   await rooms.saveAsync({ ...initial, match: { ...initial.match!, playtimeMs: 111 } });
   await rooms.drain();
   expect(reported).toEqual([]);
   expect(store.rows.get(initial.code)?.state.match?.playtimeMs).toBe(111);
 
-  // Wrapped permanent error does not retry and preserves the original error for reporting.
   store.failNext(wrappedPermanent);
   await rooms.saveAsync({ ...initial, match: { ...initial.match!, playtimeMs: 150 } });
   await rooms.drain();
   expect(reported).toEqual([wrappedPermanent]);
-  // Calling drain() again retries the previously failed dirty entry and commits it.
   await rooms.drain();
   expect(store.rows.get(initial.code)?.state.match?.playtimeMs).toBe(150);
 
-  // Synchronous save taking over while writeSnapshot is sleeping in retry backoff.
-  let wakeSleep!: () => void;
-  using sleep = spyOn(Bun, "sleep").mockImplementation(
-    () =>
-      new Promise<void>((resolve) => {
-        wakeSleep = resolve;
-      }),
-  );
+  const backoff = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  using sleep = spyOn(Bun, "sleep").mockImplementation(() => {
+    backoff.resolve();
+    return resume.promise;
+  });
   store.failNext(wrappedTransient);
   await rooms.saveAsync({ ...initial, match: { ...initial.match!, playtimeMs: 180 } });
-  await Promise.resolve();
-  await Promise.resolve();
+  await backoff.promise;
   expect(sleep).toHaveBeenCalledTimes(1);
   const syncCommit = rooms.save({ ...initial, match: { ...initial.match!, playtimeMs: 400 } });
-  wakeSleep();
+  resume.resolve();
   await syncCommit;
   expect(store.rows.get(initial.code)?.state.match?.playtimeMs).toBe(400);
 
-  // Exhaust all retries, then verify the next move surfaces failure via synchronous save.
   sleep.mockRestore();
   reported.length = 0;
   store.failNext(wrappedTransient, wrappedTransient, wrappedTransient, wrappedTransient);
@@ -425,7 +416,6 @@ it("does not race an in-flight synchronous save during drain()", async () => {
   await rooms.saveAsync({ ...initial, match: { ...initial.match!, playtimeMs: 200 } });
 
   const syncSaving = rooms.save({ ...initial, match: { ...initial.match!, playtimeMs: 500 } });
-  // Let s1 finish so save() takes over and is now awaiting its own DB update.
   store.releaseOne();
   await store.waitForUpdateHeld();
 
@@ -434,8 +424,7 @@ it("does not race an in-flight synchronous save during drain()", async () => {
   const draining = rooms.drain().then(() => {
     drained = true;
   });
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise<void>((resolve) => setImmediate(resolve));
   expect(drained).toBe(false);
   expect(store.updateCalls).toBe(2);
 
@@ -461,7 +450,6 @@ it("keeps a conflicted room unwritable when synchronous conflict reload fails", 
   };
   store.rows.set(initial.code, { code: initial.code, state: external, revision: 4 });
 
-  // First reload SELECT fails during a synchronous revision mismatch.
   const selectErr = new Error("transient select failure");
   store.failNextSelect(selectErr);
   await expect(
@@ -484,22 +472,17 @@ it("awaits a recovery write scheduled by a failed synchronous save even after a 
   const initial = makeRoom();
   await rooms.create(initial);
 
-  // 1. Background save fails, leaving entry.failedError set while dirty.
   const initialErr = new Error("initial failure");
   store.failNext(initialErr);
   await rooms.saveAsync({ ...initial, match: { ...initial.match!, playtimeMs: 120 } });
-  await Promise.resolve();
-  await Promise.resolve();
-  expect(reported).toEqual([initialErr]);
+  await vi.waitFor(() => expect(reported).toEqual([initialErr]));
 
-  // 2. A synchronous save starts and fails, scheduling a recovery background flush.
   const syncErr = new Error("sync failure");
   store.hold(2);
   store.failOnCall(2, syncErr);
   const syncAttempt = rooms.save({ ...initial, match: { ...initial.match!, playtimeMs: 500 } });
   await store.waitForUpdateHeld();
 
-  // 3. drain() awaits the synchronous save and must stay pending until the recovery flush finishes.
   let drained = false;
   const draining = rooms.drain().then(() => {
     drained = true;
@@ -507,11 +490,9 @@ it("awaits a recovery write scheduled by a failed synchronous save even after a 
   store.releaseOne();
   await expect(syncAttempt).rejects.toBe(syncErr);
   await store.waitForUpdateHeld();
-  await Promise.resolve();
-  await Promise.resolve();
+  await new Promise<void>((resolve) => setImmediate(resolve));
   expect(drained).toBe(false);
 
-  // 4. Releasing the recovery write lets drain() finish with the acknowledged move persisted.
   store.releaseOne();
   await draining;
   expect(drained).toBe(true);

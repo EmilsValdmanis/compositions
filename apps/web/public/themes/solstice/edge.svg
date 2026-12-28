@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 14" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="shadow" width="2" height="2" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v1H0zM1 1h1v1H1Z"/>
+    </pattern>
+  </defs>
+  <path fill="url(#shadow)" d="M0 9 6 4 12 10 16 8 23 12 29 9 32 10 40 4 44 8 48 6V14H0Z"/>
+  <path d="M0 13 6 4 5 10 8 9 9 11 13 12 16 8 16 11 25 14H0ZM24 14 29 9 29 12 34 11 40 4 38 11 41 9 43 12 48 6V14Z"/>
+  <path d="M13 1h1v2h2v1h-2v2h-1V4h-2V3h2ZM33 2h1v2h2v1h-2v2h-1V5h-2V4h2ZM22 7h1v1h-1ZM45 2h1v1h-1ZM3 3h1v1H3Z"/>
+</svg>

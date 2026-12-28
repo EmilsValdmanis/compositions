@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 94" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <defs>
+    <g id="reef">
+      <path d="M3 42V14Q3 3 14 3H50Q61 3 61 14V42" stroke="#b48cd9" fill="none"/>
+      <path fill="#c2345a" stroke="#ffb38f" stroke-width="1.5" d="M29 36 13 24Q7 17 15 15Q14 9 21 11Q23 5 28 8Q32 3 36 8Q41 5 43 11Q50 9 49 15Q57 17 51 24L35 36Z"/>
+      <path fill="#ff7663" d="m27 33-14-14 3-2ZM29 32 17 13 22 13ZM29 31 24 11 28 10ZM37 33l14-14-3-2ZM35 32 47 13 42 13ZM35 31 40 11 36 10Z"/>
+      <circle cx="32" cy="23" r="10" fill="#792955"/>
+      <circle cx="32" cy="12" r="2" fill="none" stroke="#ffc736" stroke-width="1.5"/>
+      <path fill="#ffa626" d="M26 25 27 18 30 15H34L37 18 38 25 40 26V28H24V26Z"/>
+      <path fill="#fff49c" d="M28 22V18H30V17H33V18H31V22ZM25 25H39V26H25Z"/>
+      <path fill="#ffcd52" d="M30 29h4v2h-4Z"/>
+      <path fill="none" stroke="#4adbc0" stroke-width="2.5" d="M24 39C9 42 4 25 12 27C16 28 14 34 11 31M40 39C55 42 60 25 52 27C48 28 50 34 53 31"/>
+      <path fill="#fe966e" d="M21 34h6v2h10v-2h6v3h-5v2H26v-2h-5Z"/>
+      <g fill="#acf3e2">
+        <circle cx="9" cy="12" r="1.5"/>
+        <circle cx="55" cy="12" r="1.5"/>
+        <circle cx="15" cy="7" r="1"/>
+        <circle cx="49" cy="7" r="1"/>
+        <circle cx="7" cy="22" r="1"/>
+        <circle cx="57" cy="22" r="1"/>
+      </g>
+    </g>
+  </defs>
+  <use href="#reef"/>
+  <use href="#reef" transform="rotate(180 32 47)"/>
+  <path d="M6 47H58" stroke="#f998b4" stroke-width="2" stroke-dasharray="2 4"/>
+  <circle cx="32" cy="47" r="5" fill="#ff9287"/>
+  <circle cx="31" cy="46" r="3" fill="#fff0bd"/>
+  <g fill="none" stroke="#91f9db" stroke-width="1.5">
+    <circle cx="8" cy="47" r="4"/>
+    <circle cx="56" cy="47" r="4"/>
+  </g>
+</svg>

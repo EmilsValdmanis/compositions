@@ -6,15 +6,8 @@ import {
 } from "@compositions/protocol/http";
 import type { Database } from "./client";
 import { careers, games, results, user } from "./schema";
-import { emptyCareer } from "./statistics";
-
-export interface Page {
-  page: number;
-  pageSize: number;
-}
-export function pageInfo({ page, pageSize }: Page, totalItems: number) {
-  return { page, pageSize, totalItems, totalPages: Math.ceil(totalItems / pageSize) };
-}
+import { emptyCareer } from "./career";
+import { type Page, pageInfo, pageOffset } from "./pagination";
 
 export async function playerProfile(db: Database, id: string) {
   const rows = await db
@@ -30,7 +23,6 @@ export async function playerProfile(db: Database, id: string) {
     .where(and(eq(user.id, id), eq(user.isAnonymous, false)));
   const profile = rows[0];
   if (!profile) return null;
-  // Strip private and unused fields before returning the public profile.
   return playerProfileSchema.parse({
     id: profile.id,
     name: profile.name,
@@ -72,7 +64,7 @@ export async function gameHistory(db: Database, id: string, mode: GameHistoryFil
       .where(and(eq(results.userId, id), filter))
       .orderBy(desc(games.completedAt), desc(games.id))
       .limit(page.pageSize)
-      .offset((page.page - 1) * page.pageSize),
+      .offset(pageOffset(page)),
   ]);
   if (!total[0]) return null;
   return playerGameHistorySchema.parse({

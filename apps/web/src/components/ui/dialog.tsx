@@ -38,10 +38,12 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  variant,
   ...props
 }: Omit<React.ComponentProps<typeof DialogPrimitive.DialogContent>, "children"> & {
   children?: React.ReactNode;
   showCloseButton?: boolean;
+  variant?: "muted";
 }) {
   return (
     <>
@@ -49,6 +51,7 @@ function DialogContent({
       <DialogPrimitive.DialogContent
         className={cn(
           "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-3xl bg-popover p-6 text-sm text-popover-foreground shadow-popup duration-100 outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:fill-mode-forwards data-closed:zoom-out-95",
+          variant === "muted" && "bg-muted",
           showCloseButton && "**:data-[slot=dialog-header]:pr-10",
           className,
         )}
@@ -83,15 +86,21 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 function DialogFooter({
   className,
   showCloseButton = false,
+  wrap,
   children,
   ...props
 }: React.ComponentProps<"div"> & {
+  wrap?: boolean;
   showCloseButton?: boolean;
 }) {
   return (
     <div
       data-slot="dialog-footer"
-      className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
+      className={cn(
+        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+        wrap && "flex-wrap gap-y-3 *:max-w-full *:leading-heading *:whitespace-normal",
+        className,
+      )}
       {...props}
     >
       {children}

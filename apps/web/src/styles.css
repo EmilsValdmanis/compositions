@@ -4,11 +4,88 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/oxanium";
+@import "./styles/tokens.css";
 @import "./styles/coast.css";
+@import "./components/ui/sidebar.css";
 @import "./styles/pearl.css";
-@import "./styles/board.css";
-@import "./styles/screens.css";
-@import "./styles/stats.css";
+@import "./game/board/board.css";
+@import "./game/players/players.css";
+@import "./game/board/piles-and-hand.css";
+@import "./game/board/table.css";
+@import "./game/board/responsive.css";
+@import "./game/results/results.css";
+@import "./game/deal/deal.css";
+
+/* The same row layout fits tables with different numbers of columns. */
+@custom-variant stacked {
+  @container table (width < 56rem) {
+    @slot;
+  }
+  @container wide-table (width < 59rem) {
+    @slot;
+  }
+}
+
+@custom-variant compact-height {
+  @media (height < 39rem) {
+    @slot;
+  }
+}
+
+@custom-variant compact-lobby {
+  @media (height < 40rem) {
+    @slot;
+  }
+}
+
+@custom-variant compact-rematch {
+  @media (width < 45rem) and (height < 46rem) {
+    &:has(.ready-action) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant compact-draft {
+  @container board (width < 45rem) or (height < 32rem) {
+    :where([data-staging]) & {
+      @slot;
+    }
+  }
+}
+
+@custom-variant board-landscape {
+  @container board (width >= 30rem) and (height < 32rem) {
+    @slot;
+  }
+}
+
+@custom-variant tight-board {
+  @container board (width < 22rem) or ((height < 19rem) and (width >= 30rem)) {
+    @slot;
+  }
+}
+
+/* With four or more seats the card count gets its own row on narrow boards. */
+@custom-variant stacked-seat {
+  @container board (width < 29rem) {
+    [data-presentation="board"]:has(> :nth-child(4)) & {
+      @slot;
+    }
+  }
+}
+
+@custom-variant short-landscape {
+  @media (height < 32rem) and (width >= 34rem) {
+    @slot;
+  }
+}
+
+@custom-variant short {
+  @media (height < 26rem) {
+    @slot;
+  }
+}
 
 @custom-variant dark {
   &:is([data-color-scheme="dark"], [data-color-scheme="dark"] *) {
@@ -42,10 +119,6 @@
   }
 }
 
-* {
-  box-sizing: border-box;
-}
-
 /* Keep browser navigation and drag auto-scroll off the document. Each
    long screen owns its scroll area inside the dynamic viewport. */
 html,
@@ -53,10 +126,6 @@ body {
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-}
-
-body {
-  margin: 0;
 }
 
 @keyframes reduced-motion-pulse {
@@ -105,64 +174,6 @@ html {
   }
 }
 
-@theme inline {
-  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-  --text-2xs: 0.7rem;
-  --text-card-label: 0.65rem;
-  --tracking-display: 0.24em;
-  --tracking-winner: 0.32em;
-  --font-heading: var(--font-sans);
-  --font-sans: "Oxanium Variable", sans-serif;
-  --color-action: var(--action);
-  --color-action-foreground: var(--action-foreground);
-  --color-brand: var(--brand);
-  --color-success: var(--success);
-  --color-ocean: var(--ocean);
-  --color-scrim: var(--scrim);
-  --shadow-tide: 0 3px 0 var(--edge);
-  --shadow-action: 0 4px 0 var(--action-edge);
-  --shadow-panel: 0 5px 0 var(--edge);
-  --shadow-popup: 0 12px 32px rgb(6 18 86 / 24%), 0 3px 0 var(--edge);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
-  --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
-
 :root {
   color-scheme: light;
   --ocean: #116ceb;
@@ -208,6 +219,7 @@ html {
   --pearl: var(--card);
   --ink: #12368f;
   --ink-light: #407dec;
+  --last-card: #b23317;
   --ruby: #ce332f;
   --ruby-light: #ff7651;
   --stock: #c1d9ff;
@@ -249,6 +261,7 @@ html {
     --pearl: #e4ecff;
     --ink: #20276e;
     --ink-light: #5c72d6;
+    --last-card: #ffad86;
     --ruby: #bb2841;
     --ruby-light: #fc725d;
     --stock: #a4b9ed;

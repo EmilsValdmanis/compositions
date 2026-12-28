@@ -10,6 +10,19 @@ On the table, tap to select cards and tap a highlighted target to place them. Dr
 
 The TanStack developer controls stay out of narrow viewports and focused previews. To use React Scan on desktop, set `VITE_REACT_SCAN=true` in the local web environment before starting the development server.
 
+## Previewing decks
+
+The [default board](http://localhost:3000/en/dev-ui?view=board) uses High Tide with The Pilferer. The development route accepts an optional `theme` parameter for the four alternative decks. Use the palette button to switch lighting, and rotate the viewport to check the portrait artwork. Change `view=board` to `view=cards` to see every rank, the jokers and an uncovered back.
+
+| Theme | Joker | Board |
+| --- | --- | --- |
+| Carnival Quay | Harbor Fool | [regatta](http://localhost:3000/en/dev-ui?view=board&theme=regatta) |
+| Solstice | Eclipse | [solstice](http://localhost:3000/en/dev-ui?view=board&theme=solstice) |
+| Bell Reef | Eight Bells | [coral](http://localhost:3000/en/dev-ui?view=board&theme=coral) |
+| Wrecklight | Ghostlight | [ghostlight](http://localhost:3000/en/dev-ui?view=board&theme=ghostlight) |
+
+Each folder in [public/themes](public/themes) contains a stylesheet with light and dark colors, four board paintings and the deck artwork. Keep image URLs in the CSS variables root-relative because the browser resolves them in the stylesheet that uses the variable. The theme query only affects the development preview.
+
 ## Checking High Tide
 
 - At `/en/dev-ui?view=board`, switch between Light and Dark. Turn on Reduce motion in a signed-in account to check the instant change. On a high-refresh display, measure the transition and card movement at the display's native refresh rate. Frame rates from a 60 Hz preview cannot confirm 120 Hz performance.
@@ -18,7 +31,9 @@ The TanStack developer controls stay out of narrow viewports and focused preview
 
 ## UI components
 
-Use the shared components in `#/components/ui`. They use the shadcn `ui-sdk-luma` preset and UI SDK primitives. Prefer the built-in sizes and variants. Put page layout on wrappers and pass measured positions through CSS custom properties.
+Use Tailwind utilities for page layout and the shared shadcn `ui-sdk-luma` components in `#/components/ui` for controls. Prefer an existing size or variant. Add shared variants to the component and reusable theme tokens to `src/styles/tokens.css`. When `cn` combines a custom font size with a text color, use a typed size such as `text-(length:--text-stat) text-brand` so it keeps both.
+
+Keep coordinated board sizing, card art and animation in CSS where the selectors and calculations are easier to follow together. Pass measured positions through CSS custom properties.
 
 Run `bun run check` at the repository root. CI runs the same command, including all six `@shadcn/lint` rules in Bun’s type-aware lint step. Shared component definitions own their styles. Raw colors, inline styles and unknown classes are still checked there.
 

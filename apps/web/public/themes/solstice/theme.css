@@ -1,0 +1,53 @@
+/* Solstice · Eclipse */
+html:root[data-color-scheme] {
+  --ocean: light-dark(#7155ad, #271b55);
+  --brand: light-dark(#533287, #e9d9ff);
+  --edge: light-dark(#371c62, #100b2e);
+  --action: light-dark(#ffbf38, #ffc852);
+  --action-foreground: light-dark(#37224d, #24153a);
+  --action-edge: light-dark(#b86616, #b7680e);
+  --scrim: light-dark(#2b174d, #140c2c);
+  --success: light-dark(#087055, #87e8cb);
+
+  --background: light-dark(#fffaf2, #221643);
+  --foreground: light-dark(#35225f, #f5efff);
+  --card: light-dark(#fff9ed, #302052);
+  --popover: light-dark(#fffaf4, #382660);
+  --primary: light-dark(#5b389a, #d1b5ff);
+  --primary-foreground: light-dark(#fff9ff, #211338);
+  --secondary: light-dark(#ebe0ff, #4b3378);
+  --muted: light-dark(#f1eafa, #392759);
+  --muted-foreground: light-dark(#67517d, #d2c1e9);
+  --accent: light-dark(#e1d3fd, #563c86);
+  --destructive: light-dark(#ab2849, #ff99a3);
+  --border: light-dark(#d5c6e8, #655182);
+  --input: light-dark(#e7dcf2, #4e3971);
+  --ring: light-dark(#7b4ab3, #fdd56d);
+
+  --chart-1: light-dark(#6447bb, #bf9fff);
+  --chart-2: light-dark(#b46210, #ffc248);
+  --chart-3: light-dark(#9d396c, #f394c2);
+  --chart-4: light-dark(#05776d, #81dbcf);
+  --chart-5: light-dark(#4062aa, #97caff);
+
+  --pearl: light-dark(#fff8e8, #f1e8ff);
+  --ink: light-dark(#462576, #40236d);
+  --ink-light: light-dark(#8960d4, #855ac9);
+  --ruby: light-dark(#a64809, #9f4208);
+  --ruby-light: light-dark(#f7a622, #ee961c);
+  --stock: light-dark(#e3cdf5, #b8a2df);
+  --card-back: light-dark(#553291, #392367);
+  --joker-spark: #7454dd;
+  --joker-glint: #e39213;
+
+  --joker-art: url("/themes/solstice/joker.webp");
+  --edge-art: url("/themes/solstice/edge.svg");
+  --pip-art: url("/themes/solstice/pip.svg");
+  --back-art: url("/themes/solstice/back.svg");
+  --back-mask: none;
+  --scene-day: url("/themes/solstice/day.webp");
+  --scene-night: url("/themes/solstice/night.webp");
+  --scene-day-portrait: url("/themes/solstice/day-portrait.webp");
+  --scene-night-portrait: url("/themes/solstice/night-portrait.webp");
+  --scene-horizon-portrait: 32%;
+}

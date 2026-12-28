@@ -7,6 +7,23 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import ArrowRight01Icon from "@hugeicons/core-free-icons/ArrowRight01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 
+const menuSurface = [
+  "relative max-h-(--available-height) max-w-(--available-width) overflow-x-hidden overflow-y-auto overscroll-contain",
+  "rounded-3xl bg-popover p-1.5 text-popover-foreground shadow-popup outline-none **:data-highlighted:bg-accent",
+  "transition-opacity duration-100 data-starting-style:opacity-0 data-closed:overflow-hidden data-closed:opacity-0 motion-reduce:transition-none",
+];
+
+const menuItem = [
+  "flex cursor-pointer items-center rounded-xl py-2 text-sm font-semibold outline-hidden select-none",
+  "focus:bg-accent focus:text-accent-foreground data-inset:pl-9.5",
+  "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+];
+
+const menuOption = [
+  menuItem,
+  "relative gap-2.5 pl-3 focus:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50",
+];
+
 function DropdownMenu({ ...props }: React.ComponentProps<typeof MenuPrimitive.Menu>) {
   return <MenuPrimitive.Menu {...props} />;
 }
@@ -29,10 +46,7 @@ function DropdownMenuContent({
       alignOffset={alignOffset}
       side={side}
       sideOffset={sideOffset}
-      className={cn(
-        "max-h-(--available-height) w-(--anchor-width) min-w-48 max-w-(--available-width) overflow-x-hidden overflow-y-auto overscroll-contain rounded-3xl p-1.5 text-popover-foreground shadow-popup transition-opacity duration-100 outline-none data-starting-style:opacity-0 data-closed:overflow-hidden data-closed:opacity-0 motion-reduce:transition-none relative bg-popover **:data-highlighted:bg-accent",
-        className,
-      )}
+      className={cn(menuSurface, "w-(--anchor-width) min-w-48", className)}
       {...props}
     />
   );
@@ -72,7 +86,11 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "group/dropdown-menu-item relative flex cursor-pointer items-center gap-2.5 min-h-10 rounded-xl px-3 py-2 text-sm font-semibold outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-9.5 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-[variant=destructive]:*:[svg]:text-destructive",
+        menuItem,
+        "group/dropdown-menu-item relative min-h-10 gap-2.5 px-3 data-disabled:pointer-events-none data-disabled:opacity-50",
+        "not-data-[variant=destructive]:focus:**:text-accent-foreground",
+        "data-[variant=destructive]:text-destructive data-[variant=destructive]:*:[svg]:text-destructive",
+        "data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20",
         className,
       )}
       {...props}
@@ -97,7 +115,9 @@ function DropdownMenuSubTrigger({
     <MenuPrimitive.MenuSubTrigger
       data-inset={inset}
       className={cn(
-        "flex cursor-pointer items-center gap-2 min-h-10 rounded-xl px-3 py-2 text-sm font-semibold outline-hidden select-none focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-9.5 data-open:bg-accent data-open:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        menuItem,
+        "min-h-10 gap-2 px-3 not-data-[variant=destructive]:focus:**:text-accent-foreground",
+        "data-open:bg-accent data-open:text-accent-foreground",
         className,
       )}
       {...props}
@@ -122,10 +142,7 @@ function DropdownMenuSubContent({
       alignOffset={alignOffset}
       side={side}
       sideOffset={sideOffset}
-      className={cn(
-        "max-h-(--available-height) w-auto min-w-36 max-w-(--available-width) overflow-x-hidden overflow-y-auto overscroll-contain rounded-3xl p-1.5 text-popover-foreground shadow-popup transition-opacity duration-100 outline-none data-starting-style:opacity-0 data-closed:overflow-hidden data-closed:opacity-0 motion-reduce:transition-none relative bg-popover **:data-highlighted:bg-accent",
-        className,
-      )}
+      className={cn(menuSurface, "w-auto min-w-36", className)}
       {...props}
     />
   );
@@ -149,15 +166,15 @@ function DropdownMenuCheckboxItem({
     <MenuPrimitive.MenuCheckboxItem
       value={value ?? id}
       data-inset={inset}
-      className={cn(
-        "relative flex cursor-pointer items-center gap-2.5 min-h-10 rounded-xl py-2 pr-13 pl-3 text-sm font-semibold outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-9.5 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className,
-      )}
+      className={cn(menuOption, "group/option min-h-11 pr-13", className)}
       checked={checked}
       {...props}
     >
-      <span aria-hidden="true" className="option-switch">
-        <span />
+      <span
+        aria-hidden="true"
+        className="absolute right-2.5 flex h-5 w-8.5 items-center rounded-chip bg-muted-foreground p-0.75 transition-colors duration-140 group-aria-checked/option:bg-success motion-reduce:transition-none"
+      >
+        <span className="size-3.5 rounded-circle bg-card transition-transform duration-160 ease-out group-aria-checked/option:translate-x-3.5 motion-reduce:transition-none" />
       </span>
       {children}
     </MenuPrimitive.MenuCheckboxItem>
@@ -183,10 +200,7 @@ function DropdownMenuRadioItem({
     <MenuPrimitive.MenuRadioItem
       closeOnSelect
       data-inset={inset}
-      className={cn(
-        "relative flex cursor-pointer items-center gap-2.5 min-h-10 rounded-xl py-2 pr-8 pl-3 text-sm font-semibold outline-hidden select-none focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-9.5 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        className,
-      )}
+      className={cn(menuOption, "min-h-10 pr-8", className)}
       {...props}
     >
       <span className="pointer-events-none absolute right-2 flex items-center justify-center">

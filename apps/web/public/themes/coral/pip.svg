@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="bubbles" width="5" height="5" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1"/>
+      <circle cx="3.5" cy="3.5" r=".75"/>
+    </pattern>
+  </defs>
+  <path d="M0 0H24V6Q21 3 16 7T6 8Q3 6 0 9Z"/>
+  <path fill="url(#bubbles)" d="M0 0H24V11Q21 9 16 13T6 14Q3 11 0 16Z"/>
+  <circle cx="9" cy="17" r="1.5" fill="none" stroke="black"/>
+  <circle cx="15" cy="19" r="1"/>
+</svg>

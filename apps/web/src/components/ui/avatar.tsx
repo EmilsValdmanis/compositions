@@ -9,15 +9,19 @@ import { cn } from "cn";
 function Avatar({
   className,
   size = "default",
+  variant,
   ...props
 }: React.ComponentProps<typeof AvatarRoot> & {
   size?: "default" | "sm" | "lg";
+  variant?: "outlined" | "raised";
 }) {
   return (
     <AvatarRoot
       data-size={size}
       className={cn(
         "group/avatar relative flex size-8 shrink-0 rounded-full select-none after:absolute after:inset-0 after:rounded-full after:border after:border-brand/10 data-[size=lg]:size-10 data-[size=sm]:size-6",
+        variant === "outlined" && "outline-3 outline-offset-3 outline-primary",
+        variant === "raised" && "border-[0.3125rem] border-card shadow-[0_0.4rem_var(--edge)]",
         className,
       )}
       {...props}
@@ -54,14 +58,14 @@ function AvatarBadge({
   variant = "default",
   ...props
 }: React.ComponentProps<"span"> & {
-  variant?: "default" | "destructive";
+  variant?: "default" | "destructive" | "offline";
 }) {
   return (
     <span
       data-slot="avatar-badge"
       data-variant={variant}
       className={cn(
-        "absolute right-0 bottom-0 z-10 inline-flex items-center justify-center rounded-full bg-success text-primary-foreground ring-2 ring-card select-none data-[variant=destructive]:bg-destructive",
+        "absolute right-0 bottom-0 z-10 inline-flex items-center justify-center rounded-full bg-success text-primary-foreground ring-2 ring-card select-none data-[variant=destructive]:bg-destructive data-[variant=offline]:bg-muted-foreground",
         "group-data-[size=sm]/avatar:size-2 group-data-[size=sm]/avatar:[&>svg]:hidden",
         "group-data-[size=default]/avatar:size-2.5 group-data-[size=default]/avatar:[&>svg]:size-2",
         "group-data-[size=lg]/avatar:size-3 group-data-[size=lg]/avatar:[&>svg]:size-2",

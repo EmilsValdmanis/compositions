@@ -1,10 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { mockScenarios } from "#/dev/mock-game-scenarios";
+import { mockScenarios } from "./mock-game-scenarios";
 
 describe("dev game scenarios", () => {
   it("showcases the add and joker-reclaim card labels on the board", () => {
-    const showcase = mockScenarios.find((scenario) => scenario.id === "table-activity-showcase");
-    const activities = showcase?.game.turnActivity?.compositionActivities ?? [];
+    const activities = mockScenarios.showcase.game.turnActivity?.compositionActivities ?? [];
 
     expect(
       activities.some((activity) =>
@@ -20,5 +19,16 @@ describe("dev game scenarios", () => {
         ),
       ),
     ).toBe(true);
+  });
+
+  it("includes a flying score so the adjustment UI remains visible", () => {
+    const adjusted = mockScenarios.showcase.game.players.find(
+      (player) =>
+        (player.unadjustedTotalPoints ?? 0) > 100 &&
+        player.totalPoints !== player.unadjustedTotalPoints,
+    );
+    expect(adjusted).toBeDefined();
+    expect(adjusted!.pointsGained).toBeGreaterThan(0);
+    expect(adjusted!.totalPoints).toBeLessThanOrEqual(100);
   });
 });

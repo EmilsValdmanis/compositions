@@ -10,29 +10,9 @@ import {
 import { gameOver } from "@compositions/game";
 import { ClientError } from "@compositions/protocol";
 import { remaining, resetRoom, restoredRoom, type Room } from "./room";
-import type { Report } from "./transition";
+import type { RoomChange } from "./room-change";
+import { Serial } from "./serial";
 
-// Queue work on the same user or room while independent games keep moving.
-// A rejected command must not poison the queue for the next command.
-export class Serial {
-  private tails = new Map<string, Promise<void>>();
-  run<T>(key: string, fn: () => Promise<T>) {
-    const previous = this.tails.get(key) ?? Promise.resolve();
-    const result = previous.then(fn);
-    const cleanup = () => {
-      if (this.tails.get(key) === tail) this.tails.delete(key);
-    };
-    const tail = result.then(cleanup, cleanup);
-    this.tails.set(key, tail);
-    return result;
-  }
-}
-
-type Change = {
-  checkpoint?: boolean;
-  report?: Report;
-  invite?: { recipientId: string; id: string };
-};
 type Entry = {
   room: Room;
   persistedRevision: number;
@@ -274,7 +254,6 @@ export class Rooms {
       }
       if (!pending.length) return;
       await Promise.all(pending);
-      // Stop looping if remaining dirty entries failed again during shutdown.
       const retryable =
         this.recoveries.size > 0 ||
         [...this.entries.values()].some(
@@ -289,7 +268,7 @@ export class Rooms {
 
   // The final game and its reset are one commit. No client observes the
   // candidate before persistence, and a crash cannot strand a terminal room.
-  async save(room: Room, change: Change = {}, now = Date.now()) {
+  async save(room: Room, change: RoomChange = {}, now = Date.now()) {
     const entry = this.entries.get(room.code)!;
     const task = this.saveSync(entry, room, change, now);
     const tracked = task.then(
@@ -304,7 +283,7 @@ export class Rooms {
     }
   }
 
-  private async saveSync(entry: Entry, room: Room, change: Change, now: number) {
+  private async saveSync(entry: Entry, room: Room, change: RoomChange, now: number) {
     const { code, match } = room;
     entry.syncPending = true;
     try {

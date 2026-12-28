@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 14" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="harlequin" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M3 3 6 6 3 9 0 6ZM9 8 12 12 9 16 6 12ZM9-4 12 0 9 4 6 0Z"/>
+    </pattern>
+  </defs>
+  <path d="M0 4H48V14H0Z" fill="url(#harlequin)"/>
+  <path d="M0 3H4V4H0ZM8 5H10V6H8ZM12 3H16V4H12ZM20 5H22V6H20ZM24 3H28V4H24ZM32 5H34V6H32ZM36 3H40V4H36ZM44 5H46V6H44ZM0 12H48V14H0Z"/>
+</svg>

@@ -15,7 +15,7 @@ import {
 import type { reportSnapshot, Statistics } from "@compositions/game";
 import type { GameMode } from "@compositions/protocol";
 
-import type { Career } from "./statistics";
+import type { Career } from "./career";
 import { ratingRules } from "./rating";
 
 // Bun SQL encodes objects natively for prepared JSONB parameters. Using

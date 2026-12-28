@@ -18,7 +18,7 @@ import {
   type SocialCommand,
   type GameMode,
 } from "@compositions/protocol";
-import type { schema } from "@compositions/db";
+import type { Report } from "./room-change";
 import { baseline, preview, submitted } from "./activity";
 import { remaining, type Match, type Online, type Room, type Seat } from "./room";
 
@@ -30,7 +30,6 @@ export type RoomCommand = Exclude<
   Command,
   SocialCommand | { type: "connect" | "create_room" | "join_room" }
 >;
-export type Report = typeof schema.reports.$inferInsert;
 
 export function join(room: Room, seat: Seat): Room {
   if (room.pending) throw new ClientError("game_starting");
@@ -132,8 +131,6 @@ function withdraw(room: Room, id: string) {
   }
 }
 
-// Work against a private candidate. The caller publishes this room only after
-// the database has committed its revision, report and any game results.
 export function transition(
   current: Room,
   actor: Seat,

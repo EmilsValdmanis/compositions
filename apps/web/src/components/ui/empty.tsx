@@ -2,12 +2,17 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "cn";
 
-function Empty({ className, ...props }: React.ComponentProps<"div">) {
+function Empty({
+  className,
+  variant,
+  ...props
+}: React.ComponentProps<"div"> & { variant?: "panel" }) {
   return (
     <div
       data-slot="empty"
       className={cn(
         "flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-2xl border-dashed px-4 py-8 text-center text-balance",
+        variant === "panel" && "mx-auto max-w-[30rem] rounded-panel bg-card p-[0.6rem]",
         className,
       )}
       {...props}

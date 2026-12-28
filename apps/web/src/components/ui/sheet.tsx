@@ -80,12 +80,18 @@ function SheetContent({
   );
 }
 
-function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
+function SheetHeader({
+  className,
+  variant,
+  ...props
+}: React.ComponentProps<"div"> & { variant?: "muted" }) {
   return (
     <div
       data-slot="sheet-header"
       className={cn(
         "flex flex-col gap-1.5 p-6 group-data-[close-button=true]/sheet-content:pr-16",
+        variant === "muted" &&
+          "border-b bg-muted [@media(height<30rem)]:p-3 [@media(height<30rem)]:group-data-[close-button=true]/sheet-content:pr-15",
         className,
       )}
       {...props}

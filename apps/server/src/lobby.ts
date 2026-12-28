@@ -21,7 +21,8 @@ import {
 import { Audience, send, type Peer } from "./audience";
 import type { Limits } from "./limits";
 import { newRoom, trackTime, type Seat } from "./room";
-import { RoomConflict, Rooms, Serial } from "./rooms";
+import { RoomConflict, Rooms } from "./rooms";
+import { Serial } from "./serial";
 import { join, transition, type RoomCommand } from "./transition";
 
 const asyncMoves = new Set<RoomCommand["type"]>(["draw", "play", "play_and_discard", "discard"]);

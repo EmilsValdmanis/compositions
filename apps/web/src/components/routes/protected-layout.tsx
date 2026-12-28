@@ -1,11 +1,12 @@
+import { ShellContent, ShellHeader } from "./shell";
 import { useState } from "react";
 import { HeaderTarget } from "#/components/header-tools";
 import { Outlet, getRouteApi } from "@tanstack/react-router";
-import { GameWebSocketProvider } from "#/components/game-websocket-provider";
-import { AutoConnectWebSocket } from "#/components/routes/auto-connect-websocket";
+import { GameWebSocketProvider } from "#/realtime/game-websocket-provider";
+import { AutoConnectWebSocket } from "#/realtime/auto-connect-websocket";
 import { AppSidebar } from "#/components/app-sidebar";
-import { GlobalConnectionRecoveryDialog } from "#/components/connection-recovery-dialog";
-import { GameControlsMenu } from "#/components/game/game-controls-menu";
+import { GlobalConnectionRecoveryDialog } from "#/realtime/connection-recovery-dialog";
+import { GameControlsMenu } from "#/game/game-controls-menu";
 import { NotificationsDropdown } from "#/components/social/notifications-dropdown";
 import { ThemeSwitcher } from "#/components/theme-switcher";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "#/components/ui/sidebar";
@@ -43,9 +44,9 @@ function AppShell({ children }: { children: React.ReactNode }) {
       <AppSidebar />
       <SidebarInset className="min-h-0 min-w-0">
         <AppHeader toolsRef={setTools} />
-        <div className="app-content">
+        <ShellContent>
           <HeaderTarget value={tools}>{children}</HeaderTarget>
-        </div>
+        </ShellContent>
       </SidebarInset>
       {session ? <GlobalConnectionRecoveryDialog /> : null}
     </SidebarProvider>
@@ -56,14 +57,14 @@ function AppHeader({ toolsRef }: { toolsRef: (node: HTMLDivElement | null) => vo
   const { session } = rootRouteApi.useRouteContext();
 
   return (
-    <header className="app-header">
+    <ShellHeader>
       <SidebarTrigger />
-      <div ref={toolsRef} className="top-tools" />
-      <div className="app-tools">
+      <div ref={toolsRef} className="@container/toolbar flex min-w-0 flex-1" />
+      <div className="flex items-center gap-(--tool-gap)">
         <GameControlsMenu />
         {session && !session.user.isGuest ? <NotificationsDropdown /> : null}
         <ThemeSwitcher />
       </div>
-    </header>
+    </ShellHeader>
   );
 }
