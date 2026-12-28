@@ -5,6 +5,7 @@ import Sun03Icon from "@hugeicons/core-free-icons/Sun03Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { usePreference } from "@ui-sdk/react/preferences";
+import { selectBoardTheme } from "#/components/coast";
 import { Button } from "#/components/ui/button";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "#/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group";
@@ -76,7 +77,7 @@ export function ThemeSwitcher({
           spacing={0.5}
           deselectable={false}
           value={[theme]}
-          onValueChange={([value]) => value && boardTheme.set(value)}
+          onValueChange={([value]) => value && selectBoardTheme(value)}
         >
           {boardTheme.values.map((value) => {
             const folder = value === "tide" ? "/tide" : `/themes/${value}`;
