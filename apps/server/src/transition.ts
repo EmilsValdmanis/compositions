@@ -315,6 +315,7 @@ export function transition(
         match.activity = { ...baseline(match.game, playerId), drawSource: cmd.data.source };
       else if (cmd.type === "play")
         match.activity = submitted(
+          before,
           match.game,
           match.activity ?? baseline(before, playerId),
           cmd.data,

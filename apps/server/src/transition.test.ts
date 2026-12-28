@@ -248,6 +248,12 @@ it("keeps the original table baseline and highlights a reclaim, addition and new
   game.activeCompositions = [run];
   game.players[1]!.hand = [...kings, c(4), c(6), c(7)];
   const drawn = act(room, b, { type: "draw", data: { source: "deck" } });
+  expect(gameView(drawn.match!, a.playerId).turnActivity).toEqual({
+    playerId: b.playerId,
+    round: 1,
+    turnNumber: 1,
+    drawSource: "deck",
+  });
   const opened = act(drawn, b, {
     type: "play",
     data: {

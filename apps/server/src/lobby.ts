@@ -273,11 +273,7 @@ export class Lobby {
         this.audience.announce(next);
         return;
       }
-      if (cmd.type !== "choose_dealing") {
-        const participants = new Set(this.audience.participants(result));
-        if (request) participants.add(request.peer);
-        for (const target of participants) success(target, cmd, seat.playerId);
-      }
+      if (request && cmd.type !== "choose_dealing") success(request.peer, cmd, seat.playerId);
       if (
         phase !== gameOver &&
         (cmd.type === "set_next_round_ready" ||

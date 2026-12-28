@@ -13,7 +13,6 @@ export function baseline(game: State, playerId: string): TurnActivitySnapshot {
     playerId,
     round: game.round,
     turnNumber: game.turn.number,
-    baselineCompositions: game.activeCompositions,
   };
 }
 
@@ -31,9 +30,10 @@ export function preview(
   return { ...(activity ?? baseline(game, playerId)), draftCompositions: compositions };
 }
 
-// Preserve the baseline from the draw and merge highlights across separate
-// submissions in one turn. The acting player keeps their local draft.
+// Until the first submission the current table is the baseline. Only then
+// keep the original table separately for subsequent plays in this turn.
 export function submitted(
+  before: State,
   game: State,
   activity: TurnActivitySnapshot,
   { compositions, additions, reclaims }: TablePlayRequest,
@@ -64,6 +64,7 @@ export function submitted(
     mark(compositionIndex, jokerIndex, "joker_reclaim");
   return {
     ...activity,
+    baselineCompositions: activity.baselineCompositions ?? before.activeCompositions,
     draftCompositions: [...groups, ...extra],
     compositionActivities: [...updates.values()],
   };

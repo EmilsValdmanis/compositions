@@ -1,6 +1,6 @@
 import { friendIds, socialStates, type Database } from "@compositions/db";
 import { gameOver } from "@compositions/game";
-import { ClientError, type GameEvent } from "@compositions/protocol";
+import { ClientError, type GameEvent, type RoomSnapshot } from "@compositions/protocol";
 import { gameView, publicRoom, remaining, type Room, type Seat } from "./room";
 import type { Rooms } from "./rooms";
 
@@ -25,6 +25,8 @@ export class Audience {
   private readonly spectators = new Map<string, Set<Peer>>();
   private readonly watching = new Map<Peer, { code: string; friendId: string }>();
   private readonly refreshVersions = new WeakMap<Peer, number>();
+  // Ordinary moves share the roster. A new roster or restored room starts fresh.
+  private readonly lastRoom = new WeakMap<Room["players"], RoomSnapshot>();
   constructor(
     private readonly rooms: Rooms,
     private readonly db: Database,
@@ -33,7 +35,7 @@ export class Audience {
 
   online = (userId: string) => this.players.has(userId);
 
-  participants(room: Room) {
+  private participants(room: Room) {
     const peers: Peer[] = [];
     for (const seat of remaining(room)) {
       const client = this.players.get(seat.userId);
@@ -83,7 +85,9 @@ export class Audience {
   }
 
   private snapshot(room: Room) {
-    return publicRoom(room, this.online, this.spectators.get(room.code)?.size ?? 0);
+    const snapshot = publicRoom(room, this.online, this.spectators.get(room.code)?.size ?? 0);
+    this.lastRoom.set(room.players, snapshot);
+    return snapshot;
   }
 
   resync(previous: Room, latest: Room | undefined) {
@@ -151,21 +155,27 @@ export class Audience {
     // On reconnect and spectate, only the other peers need a separate room
     // update. Keep the terminal room notification as a fallback if a client
     // disconnects before receiving the final game snapshot.
+    const previous = this.lastRoom.get(room.players);
     const snapshot =
       target || match.game.phase === gameOver ? this.announce(room, target) : this.snapshot(room);
+    // Compare the public projection once, including presence and timed expirations.
+    const update =
+      !target && snapshot.phase === "in_progress" && Bun.deepEquals(previous, snapshot)
+        ? undefined
+        : snapshot;
     for (const seat of remaining(room)) {
       const peer = this.players.get(seat.userId)?.peer;
       if (peer && (!target || peer === target))
         send(peer, {
           type: "game_state",
-          data: { room: snapshot, game: gameView(match, seat.playerId) },
+          data: { room: update, game: gameView(match, seat.playerId) },
         });
     }
     const watching = this.spectators.get(code);
     if (watching?.size && (!target || watching.has(target)))
       broadcast(target ? [target] : watching, {
         type: "game_state",
-        data: { room: snapshot, game: gameView(match), spectating: true },
+        data: { room: update, game: gameView(match), spectating: true },
       });
   }
 

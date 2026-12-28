@@ -428,6 +428,7 @@ describe("GameBoardView draft synchronization", () => {
     const onUpdateTurnDrafts = vi.fn();
     const props = {
       roomCode: "SYNC",
+      onSetHandOrder: vi.fn(),
       playerId: "player-1",
       players,
       turnState: { canDrawDeck: false, canDrawDiscard: false, canDiscard: true, isMyTurn: true },
@@ -455,6 +456,7 @@ describe("GameBoardView draft synchronization", () => {
 
     await act(async () => dragStart("5-1-1"));
     await act(async () => dragEnd("5-1-1", "new-composition-drop-zone"));
+    expect(props.onSetHandOrder).toHaveBeenCalledExactlyOnceWith(1, []);
     expect(onUpdateTurnDrafts).not.toHaveBeenCalled();
     await flushDraftSync();
     expect(onUpdateTurnDrafts).toHaveBeenCalledExactlyOnceWith({
@@ -674,6 +676,7 @@ describe("GameBoardView draft synchronization", () => {
     );
     const props = {
       roomCode: "RECON",
+      onSetHandOrder: vi.fn(),
       playerId: "player-1",
       players,
       turnState: { canDrawDeck: false, canDrawDiscard: false, canDiscard: true, isMyTurn: true },
@@ -714,6 +717,7 @@ describe("GameBoardView draft synchronization", () => {
       store.setState((s) => ({ ...s, connectionStatus: "connected" }));
     });
     await flushDraftSync();
+    expect(props.onSetHandOrder).toHaveBeenCalledTimes(2);
     expect(onUpdateTurnDrafts).toHaveBeenCalledExactlyOnceWith({
       compositions: [expect.objectContaining({ cards: run })],
     });

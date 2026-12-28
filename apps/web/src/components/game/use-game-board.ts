@@ -71,13 +71,19 @@ function useBoardHand(
   const hand = useMemo(() => applyHandEntryOrder(rawHand, order), [rawHand, order]);
 
   const connected = useOptionalGameConnected();
+  const lastSent = useRef<string | null>(null);
   // Hover changes are transient. Only sync the settled preference. It is
   // applied to the cards still held at reveal, never to the live hand.
   useEffect(() => {
+    if (!connected || !scope || !round || !onSetHandOrder) lastSent.current = null;
     if (previewing || !scope || !round) return;
     if (order.length) setPersistedHandOrder(scope, order);
+    if (!connected || !onSetHandOrder) return;
+    const signature = JSON.stringify([scope, round, order]);
+    if (signature === lastSent.current) return;
     // An empty preference restores dealt order when changing devices.
-    if (connected) onSetHandOrder?.(round, order);
+    onSetHandOrder(round, order);
+    lastSent.current = signature;
   }, [scope, order, previewing, round, connected, onSetHandOrder]);
 
   function orderHand(next: string[]) {
