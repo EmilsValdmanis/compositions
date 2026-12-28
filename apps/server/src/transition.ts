@@ -36,7 +36,7 @@ export function join(room: Room, seat: Seat): Room {
   if (room.pending) throw new ClientError("game_starting");
   if (room.match) throw new ClientError("game_already_started");
   if (room.players.length >= MAX_PLAYERS) throw new ClientError("room_full");
-  return { ...room, rematch: undefined, players: [...room.players, seat] };
+  return { ...room, rematch: undefined, sessionWins: undefined, players: [...room.players, seat] };
 }
 
 function requestDeal(
@@ -160,6 +160,7 @@ export function transition(
       // The chooser and dealer positions referred to the old seat order.
       delete room.pending;
       delete room.rematch;
+      delete room.sessionWins;
       break;
     }
     case "set_rematch": {
@@ -194,6 +195,7 @@ export function transition(
       )
         throw new ClientError("room_changed");
       requestDeal(room, online, cmd.data);
+      delete room.sessionWins;
       break;
     case "set_next_round_ready": {
       const match = room.match;

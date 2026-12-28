@@ -334,6 +334,32 @@ describe("GameResultsView score reveal", () => {
     ).toBe("true");
   });
 
+  it("shows session wins by player, including zero, only when the server sends a tally", async () => {
+    const results = (sessionWins?: Record<string, number>) => (
+      <GameResultsView
+        room={{ ...room, phase: "game_over", sessionWins }}
+        game={{ ...game, phase: 3 }}
+        players={players}
+        playerId="winner"
+        dealChoice={{ pendingDealChoice: null, dealChooserName: null, isDealChooser: false }}
+        onChooseDealing={vi.fn()}
+        onSendEmote={vi.fn()}
+      />
+    );
+    const view = render(results());
+    fireEvent.click(view.getByRole("button", { name: "Final scores" }));
+    expect(view.queryByRole("columnheader", { name: "Wins" })).toBeNull();
+    view.rerender(results({ winner: 2 }));
+    expect(view.getByRole("columnheader", { name: "Wins" })).toBeTruthy();
+    const wins = (id: string) =>
+      view.container.querySelector(`[data-player-id="${id}"] td:last-child`)?.textContent;
+    expect(wins("winner")).toBe("2");
+    expect(wins("flying")).toBe("0");
+    await act(async () => vi.runAllTimers());
+    expect(wins("winner")).toBe("2");
+    expect(wins("flying")).toBe("0");
+  });
+
   it("animates a plane for each final score above 100 without resetting the totals", async () => {
     const roster = [...players, { ...players[1]!, playerId: "third", name: "Casey", seat: 2 }];
     const finalGame = {

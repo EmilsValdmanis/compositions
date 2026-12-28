@@ -6,9 +6,10 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { type GameSnapshot, type PlayerSnapshot, type SocialState } from "@compositions/protocol";
 import { HeaderTools } from "#/components/header-tools";
 import { PlayerEmotePicker } from "#/components/game/player-emotes";
-import { PlayerStrip, SeatPortrait } from "#/components/game/player-strip";
+import { SeatPortrait } from "#/components/game/game-view-utils";
+import { PlayerStrip } from "#/components/game/player-strip";
 import { AnimatedNumber } from "#/components/ui/animated-number";
-import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
+import { Avatar, AvatarBadge, AvatarFallback } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import {
@@ -73,16 +74,11 @@ function ScoreboardTable({ game, players }: ScoreboardProps) {
             <TableCell>
               <div className="flex min-w-0 items-center gap-2">
                 <Avatar size="sm">
-                  {player?.imageUrl ? (
-                    <AvatarImage src={player.imageUrl} alt={player.name} />
-                  ) : null}
-                  <AvatarFallback>
-                    {player && !player.imageUrl ? (
-                      <SeatPortrait player={player} />
-                    ) : (
-                      getUserInitials(player?.name ?? m.unknown_player())
-                    )}
-                  </AvatarFallback>
+                  {player ? (
+                    <SeatPortrait player={player} />
+                  ) : (
+                    <AvatarFallback>{getUserInitials(m.unknown_player())}</AvatarFallback>
+                  )}
                   {player && !playerState.forfeited && !player.forfeited ? (
                     <AvatarBadge
                       variant={player.connected ? "default" : "destructive"}

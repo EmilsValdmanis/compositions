@@ -273,12 +273,10 @@ export function CompositionRow({
       className="composition-row"
     >
       {isNewComposition ? (
-        <div className="mb-1.5 flex min-h-5 items-center xl:mb-2.5">
-          <NewActivityLabel players={players} playerId={activity?.playerId} />
-        </div>
+        <NewActivityLabel players={players} playerId={activity?.playerId} />
       ) : null}
 
-      <div className="relative w-fit max-w-none overflow-visible xl:mx-auto xl:max-w-full">
+      <div className="composition-cards relative w-fit max-w-none overflow-visible xl:mx-auto xl:max-w-full">
         {dropTargetsEnabled ? (
           <CompositionEdgeDropTarget
             compositionIndex={index}

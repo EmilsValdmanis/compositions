@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, spyOn, vi } from "bun:test";
 import { eq } from "drizzle-orm";
 import { connect, gameHistory, requestFriend, respondFriend, schema } from "@compositions/db";
 import { keyedCards } from "@compositions/game";
-import type { CardSnapshot } from "@compositions/protocol";
+import type { CardSnapshot, Command } from "@compositions/protocol";
 import { Audience } from "../src/audience";
 import { newRoom } from "../src/room";
 import { Rooms } from "../src/rooms";
@@ -279,7 +279,7 @@ it("plays a four-player match through two tapped deals, scoring, Elo and lobby r
   expect(ratings.find((r) => r.userId === winner.user.id)?.ratingAfter).toBe(1016);
 });
 
-it("fills eight seats, scores a ranked match and starts a unanimous rematch", async () => {
+it("counts ranked games across a unanimous rematch without counting individual rounds", async () => {
   const host = await player("Host");
   host.client.send({ type: "create_room", data: {} });
   const { room } = await host.client.next("room_state");
@@ -297,6 +297,10 @@ it("fills eight seats, scores a ranked match and starts a unanimous rematch", as
 
   // With the ordered test deck, the first packet is twelve cards of one suit.
   const winner = seats[7]!;
+  const deal: Command = {
+    type: "choose_dealing",
+    data: { dealType: "tap", cutSize: 0, order: [7, 6, 5, 4, 3, 2, 1, 0] },
+  };
   let gameId = "";
   for (const round of [1, 2]) {
     const chooser = round === 1 ? winner : host;
@@ -309,15 +313,13 @@ it("fills eight seats, scores a ranked match and starts a unanimous rematch", as
       "room_state",
       (d) => d.room.pendingDealChoice?.chooserPlayerId === chooser.playerId,
     );
-    chooser.client.send({
-      type: "choose_dealing",
-      data: { dealType: "tap", cutSize: 0, order: [7, 6, 5, 4, 3, 2, 1, 0] },
-    });
+    chooser.client.send(deal);
     const { game, room: results } = await host.client.next(
       "game_state",
       (d) => d.game?.round === round,
     );
     if (round === 1) gameId = results!.nextRound!.gameId;
+    expect(results?.sessionWins).toBeUndefined();
     expect(game).toMatchObject({
       phase: round === 1 ? 2 : 3,
       roundWinnerIndex: 7,
@@ -344,6 +346,13 @@ it("fills eight seats, scores a ranked match and starts a unanimous rematch", as
     (d) => d.room.pendingDealChoice?.dealerIndex === 2,
   );
   expect(next.room.players).toHaveLength(8);
+  seats[1]!.client.send(deal);
+  const interim = await host.client.next("game_state", (d) => d.room?.phase === "round_over");
+  expect(interim.room?.sessionWins).toBeUndefined();
+  await readyForRound(seats, interim.room!.nextRound!.gameId, 1);
+  seats[2]!.client.send(deal);
+  const final = await host.client.next("game_state", (d) => d.room?.phase === "game_over");
+  expect(final.room?.sessionWins).toEqual({ [winner.playerId]: 2 });
 });
 
 it("sends one update per changed draft to other players and restores it on restart", async () => {
@@ -837,6 +846,9 @@ it("plays a quick game with a guest and resumes the same rematch after restart",
   expect(next.room?.rematch).toBeUndefined();
   expect(next.game?.players[0]?.hand).toBeUndefined();
   expect(next.game?.hand).toHaveLength(12);
+  second.send({ type: "forfeit_game", data: {} });
+  const final = await first.next("game_state", (d) => d.room?.phase === "game_over");
+  expect(final.room?.sessionWins).toEqual({ [host.playerId]: 1 });
 });
 
 it("releases a guest's seat on logout and cleans up old guests without games", async () => {

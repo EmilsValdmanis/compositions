@@ -35,7 +35,24 @@
 .board-players {
   grid-area: players;
   min-width: 0;
-  padding: 0.125rem 0.125rem 0.25rem;
+  padding: 0.375rem 0.125rem 0.25rem;
+}
+/* Narrow toolbars have no room for a turn notice between the controls. */
+@media (width < 42rem) {
+  .board-players {
+    anchor-name: --board-players;
+  }
+  body:has(.board-players) [data-slot="toast-region"] {
+    top: calc(env(safe-area-inset-top) + 8.5rem);
+    top: calc(anchor(--board-players bottom, 8rem) + 0.5rem);
+
+    [data-slot="toast"][data-type="info"] {
+      pointer-events: none;
+    }
+    [data-type="info"]:not([data-ending-style]) button {
+      pointer-events: auto;
+    }
+  }
 }
 .board-piles {
   grid-area: piles;
@@ -199,8 +216,10 @@
   font-weight: 800;
   line-height: 1.25;
 }
-[data-presentation="board"] number-flow-react {
+[data-presentation="board"] [data-card-motion-player] number-flow-react {
   --number-flow-mask-width: .12em;
+  /* Center the visible digits on the card icon within NumberFlow's padded line. */
+  translate: 0 0.125em;
 }
 [data-presentation="board"] [data-slot="item-actions"] {
   min-width: 0;
@@ -657,6 +676,10 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
   flex-direction: column;
   align-items: center;
   width: max-content;
+  gap: 0.375rem;
+}
+/* Tilt the cards and their drop targets together, keeping the labels level. */
+.composition-cards {
   transform: perspective(900px) rotateX(17deg) rotateZ(var(--roll));
 }
 .table-set:nth-child(even) .composition-row {
@@ -688,18 +711,18 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
 .composition-card-track:has(> :nth-child(9)) {
   --overlap: calc(var(--table-card-width) * -.48);
 }
-.composition-row > .activity-label {
-  margin-top: 0.375rem;
-  height: auto;
-  min-height: 1.25rem;
-  white-space: nowrap;
-}
 .composition-card-track [data-composition-card-wrap]:focus-within {
   z-index: 3;
 }
+.activity-label,
+.draft-line,
+[data-draft-total] {
+  height: 1.5rem;
+}
 .activity-label {
   width: fit-content;
-  padding: 0.05rem 0.45rem;
+  padding-inline: 0.45rem;
+  white-space: nowrap;
   border-radius: 1rem;
   color: var(--brand);
   background: var(--card);
@@ -743,7 +766,6 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
   padding-inline: 0.25rem;
   margin-inline: auto;
   width: fit-content;
-  min-height: 1.35rem;
 }
 .table-draft .draft-line [data-slot="badge"] {
   padding: 0 0.375rem;
@@ -755,9 +777,7 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
 }
 .table-draft .draft-line .activity-label {
   background: none;
-  font-size: 0.65rem;
-  padding: 0 0.25rem;
-  white-space: nowrap;
+  padding-inline: 0.25rem;
 }
 .table-draft .draft-line .draft-add {
   position: absolute;
@@ -783,9 +803,6 @@ button.table-guide + .table-groups :is(.pearl-card, button) {
   .board-grid[data-staging] .draft-line {
     gap: 0.15rem;
     margin-bottom: 0.25rem;
-  }
-  .board-grid[data-staging] .draft-line .activity-label svg {
-    display: none;
   }
 }
 @container board (height < 32rem) and (width >= 30rem) {

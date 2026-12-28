@@ -17,6 +17,7 @@ import {
   mode,
   player,
   rematch,
+  sessionWins,
   turnActivity,
   type RoomSnapshot,
   type GameSnapshot,
@@ -51,6 +52,7 @@ const roomSchema = z.object({
   pending: dealChoice.extend({ gameMode: mode }).optional(),
   match: match.optional(),
   rematch: rematch.optional(),
+  sessionWins: sessionWins.optional(),
   proposal: endProposal
     .extend({ reportId: z.uuid().optional(), expiresAt: z.iso.datetime() })
     .optional(),
@@ -112,11 +114,21 @@ export function restoredRoom(code: string, state: unknown) {
   return room;
 }
 
+// The final snapshot and the next lobby both start from the pre-game tally.
+function finalWins(room: Room) {
+  const game = room.match!.game;
+  const winner = game.players[game.roundWinnerIndex];
+  const wins = { ...room.sessionWins };
+  if (winner) wins[winner.id] = (wins[winner.id] ?? 0) + 1;
+  return wins;
+}
+
 export function resetRoom(room: Room): Room {
   const players = remaining(room);
   const match = room.match!;
   const dealer = room.players[activeSeat(match.game.players, match.game.dealerIndex)]!;
   return {
+    sessionWins: players.length === room.players.length ? finalWins(room) : undefined,
     rematch:
       players.length > 1
         ? {
@@ -170,6 +182,7 @@ export function publicRoom(
         ? "quick"
         : (room.lobbyMode ?? room.rematch?.gameMode ?? "full")),
     rematch: room.rematch,
+    sessionWins: game?.phase === gameOver && room.sessionWins ? finalWins(room) : undefined,
     nextRound:
       match && match.game.phase === roundOver && !pending
         ? { gameId: match.id, round: match.game.round, readyPlayerIds: match.readyPlayerIds ?? [] }

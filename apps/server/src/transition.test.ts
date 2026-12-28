@@ -302,6 +302,41 @@ it("expires emotes without leaking them into later snapshots and rejects inactiv
   expect(() => act(act(sent, b, withdraw), b, propose)).toThrow("player_inactive");
 });
 
+it("keeps quick wins across rematches and resets them for a fresh start or new lineup", () => {
+  const first = started("quick");
+  first.match!.game.phase = gameOver;
+  first.match!.game.roundWinnerIndex = 0;
+  expect(publicRoom(first, online, 0).sessionWins).toBeUndefined();
+  const table = restoredRoom(first.code, resetRoom(first));
+  expect(table.sessionWins).toEqual({ [a.playerId]: 1 });
+  expect(join(table, c).sessionWins).toBeUndefined();
+  expect(act(table, b, leave).sessionWins).toBeUndefined();
+  expect(act(table, a, start).sessionWins).toBeUndefined();
+
+  const ready = { type: "set_rematch", data: { gameId: first.match!.id, ready: true } } as const;
+  const replay = act(act(act(table, a, ready), b, ready), a, choose);
+  replay.match!.game.phase = gameOver;
+  replay.match!.game.roundWinnerIndex = 1;
+  const tied = { [a.playerId]: 1, [b.playerId]: 1 };
+  expect(publicRoom(replay, online, 0).sessionWins).toEqual(tied);
+  expect(resetRoom(replay).sessionWins).toEqual(tied);
+  expect(replay.sessionWins).toEqual({ [a.playerId]: 1 });
+});
+
+it("keeps prior wins after a game without a winner and counts a forfeit before resetting", () => {
+  const room = started();
+  room.sessionWins = { [a.playerId]: 2 };
+  for (const command of [propose, report]) {
+    const asked = act(room, a, command);
+    const done = act(asked, b, vote(asked, true));
+    expect(publicRoom(done, online, 0).sessionWins).toEqual(room.sessionWins);
+    expect(resetRoom(done).sessionWins).toEqual(room.sessionWins);
+  }
+  const done = act(room, b, withdraw);
+  expect(publicRoom(done, online, 0).sessionWins).toEqual({ [a.playerId]: 3 });
+  expect(resetRoom(done).sessionWins).toBeUndefined();
+});
+
 it("authorizes a replay only for the same seats and game, with a rotating dealer", () => {
   const asking = act(started("quick"), a, propose);
   const completed = act(asking, b, vote(asking, true));

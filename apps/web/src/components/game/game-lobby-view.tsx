@@ -157,7 +157,7 @@ export function GameLobbyView({
                     disabled={!canSubmitRoomCode}
                   >
                     <HugeiconsIcon icon={Login02Icon} data-icon="inline-start" />
-                    {m.join()}
+                    <span className="@max-[19rem]/field-group:sr-only">{m.join()}</span>
                   </InputGroupButton>
                 </InputGroupAddon>
               </InputGroup>
@@ -204,7 +204,9 @@ export function GameLobbyView({
   );
   const onlineCount = (
     <Badge variant="secondary">
-      <AnimatedNumber value={connectedCount} />/{players.length} {m.online()}
+      <span>
+        <AnimatedNumber value={connectedCount} />/{players.length} {m.online()}
+      </span>
     </Badge>
   );
 

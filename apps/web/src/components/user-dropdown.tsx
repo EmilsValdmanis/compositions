@@ -101,7 +101,7 @@ export function UserDropdown({ presentation = "button" }: { presentation?: "butt
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
           {presentation === "sidebar" ? (
-            <span className="flex min-w-0 flex-col items-start group-data-[collapsible=icon]:hidden">
+            <span className="flex min-w-0 flex-col items-start">
               <span className="max-w-full truncate font-bold">{displayName || m.account()}</span>
               {subtitle ? (
                 <span className="max-w-full truncate text-xs text-muted-foreground">

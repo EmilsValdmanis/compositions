@@ -32,6 +32,7 @@ The development board and [leaderboard](http://localhost:3000/dev-ui?view=elo) u
 - Between rounds, choose **Ready for next round**. Each ready seat gets a checkmark. You can cancel until all active players are ready and connected. The next dealer then takes over and the usual cut begins.
 - A guest can create or join Quick games. The account menu includes a rules guide. If anyone at the table is a guest, the server restricts that table to Quick mode. Guest play has no public profile, friend requests, spectator access or Elo. Returning in the same browser reconnects a valid session. Signing out or losing the last session to expiry releases the seat and forfeits an active game. Routine maintenance removes abandoned guests after a day and preserves game records.
 - Choose **Rematch** in the results or lobby to play the same mode with the same players. Anyone can cancel their own vote. When everyone agrees and is online, the next active player clockwise deals. A seat change or a new game clears the offer.
+- From the first rematch, the **Wins** column in final results counts each player's victories across the original game and its rematches. Quick and Full games each award one win to the game winner. A new game started by the host or a change of players resets the tally.
 - A temporary disconnect reconnects automatically. If a session ends, **Sign in** returns you to the current page through the sign-in flow. If another tab takes over your seat, use **Reload app** to resume here. The game never resends a move on reconnect.
 
 ## Workspace

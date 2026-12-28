@@ -71,8 +71,10 @@ export function EndGameProposalAlert() {
           </div>
           <div className="proposal-votes">
             <Badge variant="secondary">
-              <AnimatedNumber value={proposal.agreedPlayerIds.length} />/
-              <AnimatedNumber value={proposal.eligiblePlayerIds.length} /> {m.agreed()}
+              <span>
+                <AnimatedNumber value={proposal.agreedPlayerIds.length} />/
+                <AnimatedNumber value={proposal.eligiblePlayerIds.length} /> {m.agreed()}
+              </span>
             </Badge>
             {hasAgreed ? (
               <Badge variant="secondary">{m.waiting_for_others()}</Badge>
