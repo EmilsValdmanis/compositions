@@ -49,5 +49,9 @@ html:root[data-board-theme="coral"] {
   --scene-night: url("/themes/coral/night.webp");
   --scene-day-portrait: url("/themes/coral/day-portrait.webp");
   --scene-night-portrait: url("/themes/coral/night-portrait.webp");
+  --scene-day-4k: url("/themes/coral/day-4k.avif");
+  --scene-night-4k: url("/themes/coral/night-4k.avif");
+  --scene-day-portrait-4k: url("/themes/coral/day-portrait-4k.avif");
+  --scene-night-portrait-4k: url("/themes/coral/night-portrait-4k.avif");
   --scene-horizon-portrait: 37.5%;
 }

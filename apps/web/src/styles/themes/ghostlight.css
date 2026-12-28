@@ -49,5 +49,9 @@ html:root[data-board-theme="ghostlight"] {
   --scene-night: url("/themes/ghostlight/night.webp");
   --scene-day-portrait: url("/themes/ghostlight/day-portrait.webp");
   --scene-night-portrait: url("/themes/ghostlight/night-portrait.webp");
+  --scene-day-4k: url("/themes/ghostlight/day-4k.avif");
+  --scene-night-4k: url("/themes/ghostlight/night-4k.avif");
+  --scene-day-portrait-4k: url("/themes/ghostlight/day-portrait-4k.avif");
+  --scene-night-portrait-4k: url("/themes/ghostlight/night-portrait-4k.avif");
   --scene-horizon-portrait: 40.5%;
 }

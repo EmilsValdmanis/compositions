@@ -6,8 +6,21 @@
   pointer-events: none;
   overflow: clip;
   background: var(--ocean) var(--scene-day, url("/tide/day.webp")) center top / 100% 100% no-repeat;
-  image-rendering: pixelated;
   --horizon: 40%;
+}
+
+/* A 4K monitor can report a wide viewport at 1x or a smaller one at HiDPI.
+   Keep phone-sized viewports on the smaller paintings. */
+@media (width > 1280px),
+  (height > 1280px),
+  (width >= 960px) and (resolution >= 1.5dppx),
+  (height >= 960px) and (resolution >= 1.5dppx) {
+  .coast {
+    --scene-day: var(--scene-day-4k, url("/tide/day-4k.avif"));
+    --scene-night: var(--scene-night-4k, url("/tide/night-4k.avif"));
+    --scene-day-portrait: var(--scene-day-portrait-4k, url("/tide/day-portrait-4k.avif"));
+    --scene-night-portrait: var(--scene-night-portrait-4k, url("/tide/night-portrait-4k.avif"));
+  }
 }
 
 .coast-dusk,
@@ -170,19 +183,21 @@ html {
     margin-top: 0;
   }
 }
-@media (min-height: 31rem) {
+/* Keep the landmarks clear of the wordmark on smaller desktops. Let a
+   large display show the whole painting without stretching past 4K. */
+@media (height >= 31rem) and (orientation: landscape) {
   .app-shell:has(.title-screen) .coast {
-    inset-block-end: -32%;
+    inset-block-end: clamp(-32%, 100dvh - 70rem, 0px);
   }
   .app-shell:has(.title-screen) :is(.coast, .coast-night) {
-    background-size: 138% 100%;
+    background-size: clamp(100%, 124rem, 138%) 100%;
   }
 }
 @media (max-aspect-ratio: 1/1) {
   .app-shell:has(.title-screen) .coast {
-    inset-block-end: -48%;
+    inset-block-end: clamp(-48%, 100dvh - 86rem, 0px);
   }
   .app-shell:has(.title-screen) :is(.coast, .coast-night) {
-    background-size: 114% 100%;
+    background-size: clamp(100%, 80rem, 114%) 100%;
   }
 }

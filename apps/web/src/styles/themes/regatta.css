@@ -49,5 +49,9 @@ html:root[data-board-theme="regatta"] {
   --scene-night: url("/themes/regatta/night.webp");
   --scene-day-portrait: url("/themes/regatta/day-portrait.webp");
   --scene-night-portrait: url("/themes/regatta/night-portrait.webp");
-  --scene-horizon-portrait: 26.5%;
+  --scene-day-4k: url("/themes/regatta/day-4k.avif");
+  --scene-night-4k: url("/themes/regatta/night-4k.avif");
+  --scene-day-portrait-4k: url("/themes/regatta/day-portrait-4k.avif");
+  --scene-night-portrait-4k: url("/themes/regatta/night-portrait-4k.avif");
+  --scene-horizon-portrait: 40.5%;
 }
