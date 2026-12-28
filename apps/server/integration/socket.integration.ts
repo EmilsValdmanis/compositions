@@ -360,9 +360,10 @@ it("sends one update per changed draft to other players and restores it on resta
   const before = await revision();
   guest.client.send({ type: "draft_update", data: { compositions: [] } });
   guest.client.send({ type: "draw", data: { source: "deck" } });
-  const { game } = await guest.client.next("game_state");
-  await host.client.next("game_state");
-  expect(host.client.pending()).toEqual(["action_result"]);
+  const { game, room } = await guest.client.next("game_state");
+  expect(room).toBeUndefined();
+  expect((await host.client.next("game_state")).room).toBeUndefined();
+  expect(host.client.pending()).toEqual([]);
   expect(guest.client.pending()).toEqual(["action_result"]);
   guest.client.clear();
   host.client.clear();
@@ -529,6 +530,7 @@ it("keeps spectators out of hands, shows public drafts, records an abort and end
   expect(view.game?.players.every((p) => !p.hand)).toBe(true);
   guest.client.send({ type: "draw", data: { source: "deck" } });
   const drawn = await guest.client.next("game_state");
+  expect((await watcher.client.next("game_state")).room).toBeUndefined();
   const card = drawn.game!.hand[0]!;
   guest.client.send({
     type: "draft_update",
