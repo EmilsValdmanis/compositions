@@ -1,6 +1,5 @@
 import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Cards02Icon from "@hugeicons/core-free-icons/Cards02Icon";
-import Cards01Icon from "@hugeicons/core-free-icons/Cards01Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import SkullIcon from "@hugeicons/core-free-icons/SkullIcon";
 import Sorting05Icon from "@hugeicons/core-free-icons/Sorting05Icon";
@@ -17,7 +16,8 @@ import { type GameSnapshot, type PlayerSnapshot, type SocialState } from "@compo
 import { useOptionalGameSelector } from "#/components/game-websocket-provider";
 import { PlayerEmoteBubble } from "#/components/game/player-emotes";
 import { BoardSelection } from "#/components/game/use-board-selection";
-import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
+import { SeatPortrait } from "#/components/game/game-view-utils";
+import { Avatar, AvatarBadge } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
 import {
@@ -42,16 +42,6 @@ import { m } from "#/paraglide/messages.js";
 
 export function TurnIndicator() {
   return <span aria-hidden="true" className="player-turn-indicator" />;
-}
-
-export function SeatPortrait({ player }: { player: Pick<PlayerSnapshot, "seat" | "name"> }) {
-  return (
-    <img
-      src={`/tide/seat-${player.seat}.svg`}
-      alt={player.name}
-      className="size-full rounded-full"
-    />
-  );
 }
 
 function PlayerAvatar({
@@ -106,10 +96,7 @@ function PlayerAvatar({
 
   const avatar = (
     <Avatar className={cn("shrink-0", compactOnMobile ? "size-8 xl:size-10" : null)}>
-      {player.imageUrl ? <AvatarImage src={player.imageUrl} alt={player.name} /> : null}
-      <AvatarFallback>
-        <SeatPortrait player={player} />
-      </AvatarFallback>
+      <SeatPortrait player={player} />
       <AvatarBadge
         variant={player.connected ? "default" : "destructive"}
         title={player.connected ? m.friend_online() : m.friend_offline()}
@@ -264,7 +251,7 @@ export function PlayerStrip({
                 title={marker}
               >
                 <HugeiconsIcon
-                  icon={ready ? Tick02Icon : Cards01Icon}
+                  icon={ready ? Tick02Icon : Cards02Icon}
                   strokeWidth={ready ? 3 : 2}
                   aria-hidden="true"
                 />

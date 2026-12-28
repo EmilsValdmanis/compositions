@@ -6,7 +6,7 @@ import {
 import { minimumOpeningPoints } from "@compositions/game";
 import ArrowDown01Icon from "@hugeicons/core-free-icons/ArrowDown01Icon";
 import ArrowUp01Icon from "@hugeicons/core-free-icons/ArrowUp01Icon";
-import Cards01Icon from "@hugeicons/core-free-icons/Cards01Icon";
+import Cards02Icon from "@hugeicons/core-free-icons/Cards02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { use, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -105,7 +105,7 @@ function TableCompositionsSection({
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
-              <HugeiconsIcon icon={Cards01Icon} />
+              <HugeiconsIcon icon={Cards02Icon} />
             </EmptyMedia>
             <EmptyTitle>{m.opening_title()}</EmptyTitle>
           </EmptyHeader>

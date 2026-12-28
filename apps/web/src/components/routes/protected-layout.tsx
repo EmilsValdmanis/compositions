@@ -41,7 +41,7 @@ function AppShell({ children }: { children: React.ReactNode }) {
       }
     >
       <AppSidebar />
-      <SidebarInset className="min-h-0 overflow-clip">
+      <SidebarInset className="min-h-0 min-w-0">
         <AppHeader toolsRef={setTools} />
         <div className="app-content">
           <HeaderTarget value={tools}>{children}</HeaderTarget>

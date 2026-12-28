@@ -4,12 +4,12 @@ import { ReadyButton } from "./ready-button";
 import { handPoints } from "@compositions/game";
 import RankingIcon from "@hugeicons/core-free-icons/RankingIcon";
 import { Coast } from "#/components/coast";
-import { SeatPortrait } from "#/components/game/player-strip";
+import { SeatPortrait } from "#/components/game/game-view-utils";
 import { SpecialWinCards, winningHand, type WinningHand } from "./special-win";
 import { keyedCards } from "#/components/game/card";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import Cards01Icon from "@hugeicons/core-free-icons/Cards01Icon";
+import Cards02Icon from "@hugeicons/core-free-icons/Cards02Icon";
 import Home01Icon from "@hugeicons/core-free-icons/Home01Icon";
 import Sent02Icon from "@hugeicons/core-free-icons/Sent02Icon";
 import UserIcon from "@hugeicons/core-free-icons/UserIcon";
@@ -25,7 +25,7 @@ import { DealChoicePanel, type DealChoiceState } from "#/components/game/deal-ch
 import { resultScoreState, type ResultScorePhase } from "#/components/game/game-results-state";
 import { GameBoardPlayers } from "#/components/game/game-board-players";
 import { GameCard } from "#/components/game/game-card";
-import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
+import { Avatar, AvatarFallback } from "#/components/ui/avatar";
 import { AnimatedNumber } from "#/components/ui/animated-number";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -321,10 +321,7 @@ function GameWinnerTakeover({
         )}
         <div className="relative mb-7">
           <Avatar className={special ? "size-24 md:size-28" : "size-28 md:size-36"}>
-            {winner.imageUrl ? <AvatarImage src={winner.imageUrl} alt={winner.name} /> : null}
-            <AvatarFallback>
-              <SeatPortrait player={winner} />
-            </AvatarFallback>
+            <SeatPortrait player={winner} />
           </Avatar>
           <WinnerCrown large />
         </div>
@@ -372,9 +369,9 @@ function ResultHandPopover({
         }
       >
         <P size="sm" className="font-medium tabular-nums">
-          <AnimatedNumber value={hand.length} />
+          <AnimatedNumber value={hand.length} className="translate-y-[0.1em]" />
         </P>
-        <HugeiconsIcon icon={Cards01Icon} data-icon="inline-end" />
+        <HugeiconsIcon icon={Cards02Icon} data-icon="inline-end" />
       </PopoverTrigger>
       <PopoverContent
         container={globalThis.document?.body}
@@ -556,12 +553,14 @@ function useResultScoreReveal({
 function ResultsScoreTable({
   special,
   rows,
+  sessionWins,
   revealState,
   scorePlayerIds,
   shouldReduceMotion,
 }: {
   special: WinningHand | null;
   rows: RankingRow[];
+  sessionWins?: Record<string, number>;
   revealState: ScoreRevealState;
   scorePlayerIds: Set<string>;
   shouldReduceMotion: boolean;
@@ -575,6 +574,11 @@ function ResultsScoreTable({
           <TableHead className="text-right">{m.cards()}</TableHead>
           <TableHead className="text-right">{m.score()}</TableHead>
           <TableHead className="text-right">{m.round()}</TableHead>
+          {sessionWins && (
+            <TableHead data-session-wins className="text-right">
+              {m.wins()}
+            </TableHead>
+          )}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -612,16 +616,13 @@ function ResultsScoreTable({
                       isRoundWinner ? m.winner_accessible({ name: playerName }) : playerName
                     }
                   >
-                    {player?.imageUrl ? (
-                      <AvatarImage src={player.imageUrl} alt={playerName} />
-                    ) : null}
-                    <AvatarFallback>
-                      {playerName === m.unknown_player() ? (
+                    {player ? (
+                      <SeatPortrait player={player} />
+                    ) : (
+                      <AvatarFallback>
                         <HugeiconsIcon icon={UserIcon} strokeWidth={2} />
-                      ) : (
-                        <SeatPortrait player={player ?? { name: playerName, seat: rank - 1 }} />
-                      )}
-                    </AvatarFallback>
+                      </AvatarFallback>
+                    )}
                     {isRoundWinner ? <WinnerCrown /> : null}
                   </Avatar>
                   <P
@@ -643,6 +644,11 @@ function ResultsScoreTable({
                 ) : null}
               </TableCell>
               <ResultPoints playerState={playerState} phase={scorePhase} />
+              {sessionWins && (
+                <TableCell className="text-right">
+                  {sessionWins[playerState.playerId] ?? 0}
+                </TableCell>
+              )}
             </motion.tr>
           );
         })}
@@ -746,6 +752,7 @@ export function GameResultsView({
     <ResultsScoreTable
       special={special}
       rows={visibleRows}
+      sessionWins={room?.sessionWins}
       revealState={revealState}
       scorePlayerIds={scorePlayerIds}
       shouldReduceMotion={shouldReduceMotion}

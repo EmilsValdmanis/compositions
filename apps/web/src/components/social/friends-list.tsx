@@ -159,7 +159,7 @@ export function SidebarFriendsList({
             ))}
           </SidebarMenu>
         ) : sortedFriends.length === 0 ? (
-          <Empty className="group-data-[collapsible=icon]:hidden">
+          <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <HugeiconsIcon icon={UserGroupIcon} />
@@ -186,7 +186,6 @@ export function SidebarFriendsList({
                         <SidebarMenuButton
                           type="button"
                           data-online={friend.online}
-                          className="group-data-[collapsible=icon]:justify-center"
                           aria-label={m.open_friend_menu({ name: friend.name })}
                           tooltip={friend.name}
                         />
@@ -202,7 +201,7 @@ export function SidebarFriendsList({
                           variant={friend.online ? "default" : "destructive"}
                         />
                       </Avatar>
-                      <div className="flex min-w-0 flex-1 flex-col items-start group-data-[collapsible=icon]:hidden">
+                      <div className="flex min-w-0 flex-1 flex-col items-start">
                         <span className="max-w-full truncate">{friend.name}</span>
                         {friend.activeGame ? (
                           <span

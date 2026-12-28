@@ -164,6 +164,7 @@ export const nextRoundOffer = z.object({
   readyPlayerIds: rematch.shape.readyPlayerIds,
 });
 export const handOrder = z.string().max(12).array().max(13);
+export const sessionWins = z.record(z.uuid(), index);
 
 export const room = z.object({
   code: z.string(),
@@ -173,6 +174,7 @@ export const room = z.object({
   dealerIndex: index.optional(),
   pendingDealChoice: dealChoice.optional(),
   rematch: rematch.optional(),
+  sessionWins: sessionWins.optional(),
   nextRound: nextRoundOffer.optional(),
   endProposal: endProposal.optional(),
   conclusion: conclusion.optional(),
