@@ -3,16 +3,8 @@ import {
   type JokerReclaimRequest,
   type TablePlayRequest,
 } from "@compositions/protocol";
-import {
-  canReclaimJokerWithCard,
-  cardsEqual,
-  compose,
-  joker,
-  minimumOpeningPoints,
-  placedPoints,
-  type Card,
-  type Composition,
-} from "./cards";
+import { canReclaimJokerWithCard, compose, placedPoints } from "./compositions";
+import { cardsEqual, joker, minimumOpeningPoints, type Card, type Composition } from "./cards";
 
 export function reclaim(target: Composition, index: number, card: Card) {
   if (!canReclaimJokerWithCard(target, index, card)) return null;

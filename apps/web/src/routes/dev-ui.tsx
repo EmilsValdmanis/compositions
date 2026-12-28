@@ -1,11 +1,11 @@
-import { DevAnalyticsUi } from "#/components/routes/dev-analytics-ui";
+import { DevAnalyticsUi } from "#/dev/dev-analytics-ui";
 import { AuthLayout } from "#/components/routes/auth-layout";
 import SignInButton from "#/components/auth/sign-in-button";
-import { GameRulesDialog } from "#/components/game/game-rules-dialog";
+import { GameRulesDialog } from "#/game/rules/game-rules-dialog";
 import { z } from "zod";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { DevEloUi } from "#/components/routes/dev-elo-ui";
-import { DevGameUi } from "#/components/routes/dev-game-ui";
+import { DevEloUi } from "#/dev/dev-elo-ui";
+import { DevGameUi } from "#/dev/dev-game-ui";
 import { ProtectedLayout } from "#/components/routes/protected-layout";
 import { pageTitle } from "#/lib/page-title";
 import { m } from "#/paraglide/messages.js";
@@ -42,14 +42,18 @@ export const Route = createFileRoute("/dev-ui")({
       .optional()
       .catch(undefined),
     state: z.enum(["empty", "placement"]).optional().catch(undefined),
+    theme: z.enum(["regatta", "solstice", "coral", "ghostlight"]).optional().catch(undefined),
   }),
   beforeLoad: () => {
     if (!import.meta.env.DEV) {
       throw redirect({ to: "/" });
     }
   },
-  head: () => ({
+  head: ({ match }) => ({
     meta: [{ title: pageTitle(m.dev_ui()) }],
+    links: match.search.theme
+      ? [{ rel: "stylesheet", href: `/themes/${match.search.theme}/theme.css` }]
+      : [],
   }),
   component: DevUiRoute,
 });

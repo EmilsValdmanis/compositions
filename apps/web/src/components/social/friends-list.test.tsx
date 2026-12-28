@@ -1,26 +1,12 @@
 // @vitest-environment jsdom
 
 import "#/test/popovers";
-import { createElement, type ReactNode } from "react";
+import { applyUtilityStyles } from "#/test/utility-styles";
+import "#/test/player-links";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "bun:test";
 import { SidebarFriendsList, formatGameDuration } from "#/components/social/friends-list";
-import { SidebarProvider } from "#/components/ui/sidebar";
-
-await vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => vi.fn(async () => undefined),
-  Link: ({
-    children,
-    to: _to,
-    params: _params,
-    ...props
-  }: {
-    children: ReactNode;
-    to?: unknown;
-    params?: unknown;
-    [key: string]: unknown;
-  }) => createElement("a", { href: "/", ...props }, children),
-}));
+import { Sidebar, SidebarProvider } from "#/components/ui/sidebar";
 
 Object.defineProperty(window, "matchMedia", {
   writable: true,
@@ -52,28 +38,27 @@ describe("SidebarFriendsList", () => {
 
     expect(view.container.querySelector('[aria-busy="true"]')).toBeTruthy();
     expect(view.container.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(3);
-    const skeletonClassName = view.container.querySelector('[data-slot="skeleton"]')?.className;
-    expect(skeletonClassName).toContain("w-full");
-    expect(skeletonClassName).toContain("group-data-[collapsible=icon]:size-8");
     expect(view.queryByText("No friends yet")).toBeNull();
   });
 
-  it("keeps avatar menu triggers available when the sidebar collapses", () => {
+  it("keeps avatar menu triggers available when the sidebar collapses", async () => {
     const view = render(
       <SidebarProvider defaultOpen={false}>
-        <SidebarFriendsList
-          friends={[{ id: "friend-1", name: "Devon", online: true }]}
-          canInvite={false}
-        />
+        <Sidebar collapsible="icon">
+          <SidebarFriendsList
+            friends={[{ id: "friend-1", name: "Devon", online: true }]}
+            canInvite={false}
+          />
+        </Sidebar>
       </SidebarProvider>,
     );
 
-    const group = view.container.querySelector('[data-slot="sidebar-group"]');
+    const friends = view.container.querySelector("[data-friends]")!;
+    await applyUtilityStyles(friends);
     const trigger = view.getByRole("button", { name: "Open menu for Devon" });
-
-    expect(group?.className).not.toContain("group-data-[collapsible=icon]:hidden");
-    expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
-    expect(trigger.querySelector('[data-slot="avatar"]')).toBeTruthy();
+    expect(trigger.closest('[data-collapsible="icon"]')).not.toBeNull();
+    fireEvent.click(trigger);
+    expect(await view.findByRole("menuitem", { name: "View profile" })).toBeTruthy();
   });
 
   it("opens a friend menu with invite, profile, and unfriend actions", async () => {
@@ -95,7 +80,7 @@ describe("SidebarFriendsList", () => {
 
     expect(view.getByText("Devon")).toBeTruthy();
     expect(view.getByText("Emery")).toBeTruthy();
-    expect(view.getByTitle("Offline").getAttribute("data-variant")).toBe("destructive");
+    expect(view.getByTitle("Offline")).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Open menu for Devon" }));
 
     const inviteItem = await view.findByRole("menuitem", { name: "Invite to game" });
@@ -149,7 +134,6 @@ describe("SidebarFriendsList", () => {
 
     expect(view.container.querySelector('[aria-label="In game · 1h 24m"]')).toBeTruthy();
     const friendButton = view.getByRole("button", { name: "Open menu for Devon" });
-    expect(friendButton.getAttribute("data-size")).toBe("default");
     fireEvent.click(friendButton);
     fireEvent.click(await view.findByRole("menuitem", { name: "Watch game" }));
     await waitFor(() => expect(onSpectate).toHaveBeenCalledWith("friend-1"));

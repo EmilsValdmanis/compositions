@@ -2,7 +2,7 @@
 import { expect, it, vi } from "bun:test";
 import { gameHaptics, gameSounds } from "./preferences";
 import { setGameHapticsEnabled } from "./haptics";
-import { playGameSound } from "./game-sounds";
+import { playGameSound } from "#/game/audio/game-sounds";
 
 it("keeps local touches independent from audio and filters remote actions and hidden tabs", () => {
   const stop = gameHaptics.subscribe(() => {});

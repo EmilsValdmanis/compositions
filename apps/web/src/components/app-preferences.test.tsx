@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { dark, motion } from "#/test/media-queries";
 import { runInNewContext } from "node:vm";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { usePreference } from "@ui-sdk/react/preferences";
@@ -7,8 +8,6 @@ import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { colorScheme, gameSounds, reducedMotion } from "#/lib/preferences";
 
-const dark = Object.assign(new window.EventTarget(), { matches: false });
-const motion = Object.assign(new window.EventTarget(), { matches: false });
 vi.stubGlobal("matchMedia", (query: string) => (query.includes("color-scheme") ? dark : motion));
 const { AppPreferences } = await import("#/components/app-preferences");
 const { shouldReduceMotion, useShouldReduceMotion } = await import("#/lib/reduced-motion");

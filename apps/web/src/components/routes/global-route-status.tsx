@@ -3,7 +3,7 @@ import * as Sentry from "@sentry/tanstackstart-react";
 import { Link, type ErrorComponentProps } from "@tanstack/react-router";
 import { Button } from "#/components/ui/button";
 import { Card, CardDescription, CardFooter, CardHeader } from "#/components/ui/card";
-import { GameCard } from "#/components/game/game-card";
+import { GameCard } from "#/game/cards/game-card";
 import { Caption, H2 } from "#/components/typography";
 import { pageTitle } from "#/lib/page-title";
 import { m } from "#/paraglide/messages.js";

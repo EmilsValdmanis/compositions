@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { drawSource, index, MAX_DRAFT_SIZE } from "./fields";
 
 export const MAX_PLAYERS = 8;
 
@@ -19,7 +20,6 @@ export const PLAYER_EMOTES = [
 
 export const mode = z.enum(["quick", "full"]);
 export type GameMode = z.infer<typeof mode>;
-const index = z.int().nonnegative();
 
 export const card = z.union([
   z.object({
@@ -56,9 +56,9 @@ export const draft = z.object({
   insertIndex: index.optional(),
   cardPlacements: z
     .array(z.object({ insertIndex: index.optional(), reclaimJokerIndex: index.optional() }))
-    .max(17)
+    .max(MAX_DRAFT_SIZE)
     .optional(),
-  cards: card.array().max(17),
+  cards: card.array().max(MAX_DRAFT_SIZE),
 });
 export type DraftCompositionSnapshot = z.infer<typeof draft>;
 
@@ -66,7 +66,7 @@ export const turnActivity = z.object({
   playerId: z.string(),
   round: index,
   turnNumber: index,
-  drawSource: z.enum(["deck", "discard"]).optional(),
+  drawSource: drawSource.optional(),
   baselineCompositions: composition.array().optional(),
   draftCompositions: draft.array().optional(),
   compositionActivities: compositionActivity.array().optional(),

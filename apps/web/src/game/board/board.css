@@ -1,0 +1,85 @@
+/* Game layout follows the actual play area. A sidebar or spectator banner can change that area without changing the viewport. */
+.board-grid {
+  --hand-card-width: clamp(4.5rem, min(10cqw, 18.5cqh), 9rem);
+  --pile-card-width: clamp(3.75rem, min(10cqw, 13cqh), 7.5rem);
+  --table-card-width: clamp(3.25rem, min(7cqw, 11cqh), 6.25rem);
+  --surface-gap: clamp(.35rem, 1cqh, 1rem);
+  --hand-lift: calc(var(--hand-card-width) * .23);
+  --side-pile-grid: "players players" auto "piles table" minmax(0, 1fr) "hand hand" auto / auto
+    minmax(0, 1fr);
+  grid-template:
+    "players" auto
+    "piles" minmax(max-content, 0.68fr)
+    "table" minmax(0, 1fr)
+    "hand" auto
+    / minmax(0, 1fr);
+}
+
+.board-grid:where([data-busy], [data-staging]) {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+
+.board-grid[data-busy] {
+  --hand-card-width: clamp(4.5rem, min(10cqw, 17.5cqh), 9rem);
+  --table-card-width: clamp(2.375rem, min(5.5cqw, 8cqh), 5rem);
+  --pile-card-width: clamp(3.75rem, min(9cqw, 11.5cqh), 6.5rem);
+}
+
+html {
+  @variant motion-reduce {
+    .drop-marker,
+    .composition-card-track[data-sorting] [data-draft-slot] > .pearl-card,
+    .hand-cell .pearl-card,
+    .card-pile[data-drawable] {
+      transition: none;
+    }
+  }
+}
+
+/* Narrow toolbars have no room for a turn notice between the controls. */
+@media (width < 42rem) {
+  .board-players {
+    anchor-name: --board-players;
+  }
+  body:has(.board-players) [data-slot="toast-region"] {
+    top: calc(env(safe-area-inset-top) + 8.5rem);
+    top: calc(anchor(--board-players bottom, 8rem) + 0.5rem);
+
+    [data-slot="toast"][data-type="info"] {
+      pointer-events: none;
+    }
+    [data-type="info"]:not([data-ending-style]) button {
+      pointer-events: auto;
+    }
+  }
+}
+
+@container toolbar (width < 12.5rem) {
+  .round-info:has([data-slot="badge"]) {
+    display: grid;
+    gap: 0;
+    height: var(--tool-size);
+    align-content: center;
+    padding-inline: 0.65rem;
+    color: var(--brand);
+    background-color: var(--card);
+    box-shadow: var(--shadow-tide);
+    border-radius: 1rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .round-info:has([data-slot="badge"]) :is(.round-chip, [data-slot="badge"]) {
+    height: 0.95rem;
+    justify-content: start;
+    gap: 0.375rem;
+    padding: 0;
+    font-size: 0.75rem;
+    color: inherit;
+    border: none;
+    box-shadow: none;
+    background: none;
+  }
+  .round-info:has([data-slot="badge"]) svg {
+    width: 0.85rem;
+    height: 0.85rem;
+  }
+}

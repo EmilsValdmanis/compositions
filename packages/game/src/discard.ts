@@ -1,13 +1,5 @@
-import {
-  cardsEqual,
-  compose,
-  groupPoints,
-  joker,
-  placedPoints,
-  minimumOpeningPoints,
-  type Card,
-  type Composition,
-} from "./cards";
+import { cardsEqual, joker, minimumOpeningPoints, type Card, type Composition } from "./cards";
+import { compose, groupPoints, placedPoints } from "./compositions";
 import { reclaim } from "./table";
 
 type Visit = (mask: number, points: number) => boolean;
@@ -45,7 +37,6 @@ function candidates(cards: Card[], available: number) {
           for (let bits = mask; bits && group.length <= max; bits &= bits - 1)
             group.push(cards[31 - Math.clz32(bits & -bits)]!);
           if (group.length >= 3 && group.length <= max) {
-            // Only search for the best joker placements when scoring an opening.
             const score = accept
               ? groupPoints(group, target)
               : compose(group, target?.type)?.points;

@@ -20,6 +20,12 @@ Keep Turbo pinned. Use Bun 1.5.0 from the repository root. Turbo runs `dev` and 
 
 Game logic lives in `packages/game` and HTTP and WebSocket contracts in `packages/protocol`. Keep both shareable with the browser. Review `RULES.md` before changing game behavior.
 
+## Frontend styling
+
+- Use Tailwind utilities in JSX for layout, spacing, typography, colors, responsive behavior and interaction states. Do not add raw CSS selectors, `@apply` wrappers or inline styles for routine UI styling.
+- Reuse shadcn components and their sizes and variants from `apps/web/src/components/ui`. Add shared variants to the component and reusable theme tokens to `apps/web/src/styles/tokens.css`.
+- Reserve custom CSS for cases where Tailwind would obscure the logic, such as coordinated board sizing, card artwork or keyframe animations. Keep those rules scoped to the feature and pass measured positions through CSS custom properties.
+
 ## Running the application
 
 Browser verification requires both the server and web app.
@@ -32,7 +38,6 @@ Database lifecycle and migrations remain explicit. For changes to the server or 
 
 ### Before browser testing
 
-- Only do browser testing if explicitly asked by the user
 - Reuse services that are already running.
 - Confirm that both the backend and frontend have started successfully.
 - Use the development-only `dev-ui` route instead of Google login.

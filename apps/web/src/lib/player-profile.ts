@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { GAME_HISTORY_PAGE_SIZE } from "#/stats/queries";
 import { requestBackend } from "./backend-request";
 
 import {
@@ -23,7 +24,7 @@ export const getPlayerGameHistory = createServerFn({ method: "GET" })
     z.object({
       playerId: z.uuid(),
       page: z.number().int().positive(),
-      pageSize: z.number().int().min(1).max(50).default(10),
+      pageSize: z.number().int().min(1).max(50).default(GAME_HISTORY_PAGE_SIZE),
       mode: gameHistoryFilterSchema.default("all"),
     }),
   )

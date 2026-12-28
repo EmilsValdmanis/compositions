@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="stardust" width="3" height="3" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1v1H0zM1 1h1v1H1Z"/>
+    </pattern>
+  </defs>
+  <path d="M0 0H24V4Q7 7 0 20Z"/>
+  <path fill="url(#stardust)" d="M0 0H24V9Q9 11 0 24Z"/>
+  <path d="m15 9 1 4 3 1-3 1-1 4-1-4-3-1 3-1ZM7 17h2v2H7Z"/>
+</svg>

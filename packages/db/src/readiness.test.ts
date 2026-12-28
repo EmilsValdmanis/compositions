@@ -69,18 +69,22 @@ it("counts time spent opening connections against the retry window", async () =>
   const probe = new SQL(url);
   const ready = createReadiness(pool, () => probe);
   const timeout = new SQL.PostgresError("timeout", { code: "ERR_POSTGRES_CONNECTION_TIMEOUT" });
-  using sleep = spyOn(Bun, "sleep").mockResolvedValue();
-  using open = spyOn(pool, "connect").mockRejectedValue(timeout);
-  using check = spyOn(probe, "connect").mockRejectedValue(timeout);
-  using now = spyOn(performance, "now")
-    .mockReturnValueOnce(0)
-    .mockReturnValueOnce(5000)
-    .mockReturnValue(10_250);
+  let elapsed = 0;
+  using _clock = spyOn(performance, "now").mockImplementation(() => elapsed);
+  using sleep = spyOn(Bun, "sleep").mockImplementation(async (duration) => {
+    elapsed += Number(duration);
+  });
+  async function slowConnection(): Promise<never> {
+    elapsed += 5_000;
+    throw timeout;
+  }
+  using open = spyOn(pool, "connect").mockImplementation(slowConnection);
+  using check = spyOn(probe, "connect").mockImplementation(slowConnection);
   await expect(ready()).rejects.toBe(timeout);
   expect(open).toHaveBeenCalledTimes(1);
   expect(check).toHaveBeenCalledTimes(1);
   expect(sleep).toHaveBeenCalledTimes(1);
-  expect(now).toHaveBeenCalledTimes(3);
+  expect(elapsed).toBe(10_250);
 });
 
 it("classifies both direct and Drizzle-wrapped transient database errors", () => {

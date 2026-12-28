@@ -1,5 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { PlayerProfilePage } from "#/components/routes/player-profile-page";
+import { PlayerProfilePage } from "#/stats/player-profile-page";
+import { GAME_HISTORY_PAGE_SIZE } from "#/stats/queries";
 import { getPlayerGameHistory, getPlayerProfile } from "#/lib/player-profile";
 import { pageTitle } from "#/lib/page-title";
 import { createSocialMeta } from "#/lib/social-meta";
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/_protected/players/$playerId")({
     const [profileResult, historyResult] = await Promise.allSettled([
       getPlayerProfile({ data: params.playerId }),
       getPlayerGameHistory({
-        data: { playerId: params.playerId, page: 1, pageSize: 10, mode: "all" },
+        data: { playerId: params.playerId, page: 1, pageSize: GAME_HISTORY_PAGE_SIZE, mode: "all" },
       }),
     ]);
     if (profileResult.status === "rejected") throw profileResult.reason;

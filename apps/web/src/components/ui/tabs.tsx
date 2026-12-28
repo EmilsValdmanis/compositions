@@ -25,6 +25,12 @@ const tabsListVariants = cva(
     variants: {
       variant: {
         default: "bg-secondary",
+        grid: [
+          "w-full bg-secondary group-data-horizontal/tabs:h-auto @max-4xl:grid @max-4xl:grid-cols-3 @max-4xl:rounded-panel-md",
+          "*:min-h-10 *:px-2 *:leading-label *:text-balance *:whitespace-normal",
+          "@max-4xl:[&>[role=tab]]:px-1 @max-stats:*:text-compact @max-stats:[&_svg]:hidden @max-[25rem]:*:text-xs/label",
+        ],
+        wrap: "bg-secondary max-xs:*:px-1! max-xs:*:text-xs/button max-xs:*:text-balance max-xs:*:whitespace-normal",
         line: "gap-1 bg-transparent",
       },
     },

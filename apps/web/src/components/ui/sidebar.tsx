@@ -205,7 +205,6 @@ function Sidebar({
       data-side={side}
       data-slot="sidebar"
     >
-      {/* This is what handles the sidebar gap on desktop */}
       <div
         data-slot="sidebar-gap"
         className={cn(
@@ -231,7 +230,12 @@ function Sidebar({
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
-          className="flex size-full flex-col bg-sidebar group-data-[variant=floating]:rounded-3xl group-data-[variant=floating]:shadow-tide"
+          className={cn(
+            "flex size-full flex-col bg-sidebar",
+            variant === "floating" && "gap-0 rounded-3xl shadow-tide",
+            "group-data-[collapsible=icon]:gap-(--tool-gap) group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none",
+            "[@media(height<=30rem)]:group-data-[collapsible=icon]:gap-0",
+          )}
         >
           {children}
         </div>
@@ -275,12 +279,21 @@ function SidebarInset({ className, ...props }: React.ComponentProps<"main">) {
   );
 }
 
+const sidebarPanel = [
+  "in-data-[variant=floating]:rounded-(--radius-3xl) in-data-[variant=floating]:bg-card",
+  "group-data-[collapsible=icon]:rounded-[1.6rem] group-data-[collapsible=icon]:text-brand group-data-[collapsible=icon]:shadow-tide",
+];
+
 function SidebarHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sidebar-header"
       data-sidebar="header"
-      className={cn("flex flex-col gap-2 p-2 [--radius:var(--radius-xl)]", className)}
+      className={cn(
+        sidebarPanel,
+        "flex flex-col gap-2 p-2 [--radius:var(--radius-xl)] group-data-[collapsible=icon]:p-0 short:py-0",
+        className,
+      )}
       {...props}
     />
   );
@@ -291,7 +304,11 @@ function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="sidebar-footer"
       data-sidebar="footer"
-      className={cn("flex flex-col gap-2 p-2", className)}
+      className={cn(
+        sidebarPanel,
+        "flex flex-col gap-2 p-2 group-data-[collapsible=icon]:p-1 [@media(height<=30rem)]:group-data-[collapsible=icon]:mt-1.5",
+        className,
+      )}
       {...props}
     />
   );
@@ -303,7 +320,9 @@ function SidebarContent({ className, ...props }: React.ComponentProps<"div">) {
       data-slot="sidebar-content"
       data-sidebar="content"
       className={cn(
-        "no-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-auto [--radius:var(--radius-xl)] group-data-[collapsible=icon]:overflow-x-hidden",
+        "no-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-auto [--radius:var(--radius-xl)]",
+        "in-data-[variant=floating]:overflow-visible short:overflow-auto",
+        "[@media(height<=30rem)]:group-data-[collapsible=icon]:gap-1.5",
         className,
       )}
       {...props}
@@ -316,7 +335,11 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="sidebar-group"
       data-sidebar="group"
-      className={cn("relative flex w-full min-w-0 flex-col p-2", className)}
+      className={cn(
+        sidebarPanel,
+        "relative flex w-full min-w-0 flex-col p-2 group-data-[collapsible=icon]:p-1 group-data-[collapsible=icon]:data-friends:rounded-panel-md",
+        className,
+      )}
       {...props}
     />
   );
@@ -335,7 +358,9 @@ function SidebarGroupLabel({
       { "data-slot": "sidebar-group-label", "data-sidebar": "group-label" },
       {
         className: cn(
-          "flex h-8 shrink-0 items-center rounded-xl px-3 text-xs font-medium text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+          "flex h-8 shrink-0 items-center rounded-xl px-3 text-xs font-heavy text-muted-foreground ring-sidebar-ring outline-hidden",
+          "transition-[margin,opacity] duration-200 ease-linear focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+          "group-data-[variant=floating]:whitespace-nowrap group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0",
           className,
         ),
       },
@@ -379,18 +404,34 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<"li">) {
 }
 
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button group/menu-button flex w-full items-center gap-2.5 overflow-hidden rounded-2xl px-3 py-2 text-left text-sm font-semibold ring-sidebar-ring outline-hidden transition-[width,height,padding] group-has-data-[sidebar=menu-action]/menu-item:pr-8 group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:font-bold data-active:text-sidebar-accent-foreground [&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate",
+  [
+    "peer/menu-button group/menu-button grid w-full grid-cols-[2rem_minmax(0,1fr)] items-center gap-2.5 overflow-hidden rounded-2xl px-3 py-2",
+    "in-data-[slot=sidebar]:gap-3 in-data-[slot=sidebar]:pl-2",
+    "text-left text-sm font-semibold ring-sidebar-ring outline-hidden transition-[width,height,padding] group-has-data-[sidebar=menu-action]/menu-item:pr-8",
+    "group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:p-0",
+    "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground",
+    "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50",
+    "data-open:hover:bg-sidebar-accent data-open:hover:text-sidebar-accent-foreground",
+    "data-active:bg-sidebar-accent data-active:font-bold data-active:text-sidebar-accent-foreground",
+    "aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground",
+    "[&_svg]:size-4 [&_svg]:shrink-0 [&>span:last-child]:truncate [&>:first-child]:justify-self-center [&>svg]:size-4.5 [&>svg]:stroke-2",
+    "[&>svg+span]:py-[0.25em] [&>svg+span]:[text-box:trim-both_cap_alphabetic]",
+    "group-data-[collapsible=icon]:[&>:nth-child(2)]:opacity-0",
+  ],
   {
     variants: {
       variant: {
-        default: "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+        default: "",
+        muted: "bg-muted!",
         outline:
-          "bg-background shadow-[0_0_0_1px_var(--sidebar-border)] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_var(--sidebar-accent)]",
+          "bg-background shadow-[0_0_0_1px_var(--sidebar-border)] hover:shadow-[0_0_0_1px_var(--sidebar-accent)]",
       },
       size: {
         default: "h-10 text-sm",
         sm: "h-8 text-xs",
-        lg: "h-14 px-3 text-sm",
+        lg: "h-14 text-sm",
+        contact:
+          "h-auto min-h-11 text-sm data-[online=false]:text-muted-foreground group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:min-h-8",
       },
     },
     defaultVariants: {

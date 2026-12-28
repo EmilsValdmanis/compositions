@@ -51,9 +51,15 @@ export const completeAdminBugReport = createServerFn({ method: "POST" })
     return reportId;
   });
 
+export const adminBugReportsKey = ["admin", "bug-reports"] as const;
+
+export function adminBugReportDetailKey(reportId: string | null) {
+  return ["admin", "bug-report", reportId];
+}
+
 export function adminBugReportPageOptions(page: number) {
   return queryOptions({
-    queryKey: ["admin", "bug-reports", page],
+    queryKey: [...adminBugReportsKey, page],
     queryFn: () => getAdminBugReports({ data: { page, pageSize: ADMIN_BUG_REPORT_PAGE_SIZE } }),
     staleTime: 15_000,
   });
@@ -61,7 +67,7 @@ export function adminBugReportPageOptions(page: number) {
 
 export function adminBugReportDetailOptions(reportId: string | null) {
   return queryOptions({
-    queryKey: ["admin", "bug-report", reportId],
+    queryKey: adminBugReportDetailKey(reportId),
     queryFn: () => getAdminBugReport({ data: reportId! }),
     enabled: reportId !== null,
     staleTime: 60_000,

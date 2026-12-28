@@ -1,0 +1,32 @@
+.seat-reaction {
+  animation:
+    reaction-fade var(--duration) ease-out both,
+    reaction-lift var(--duration) ease-out both;
+  @variant motion-reduce {
+    animation-name: reaction-fade;
+  }
+}
+@keyframes reaction-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  72% {
+    opacity: 1;
+  }
+}
+@keyframes reaction-lift {
+  from {
+    transform: translateY(4px) scale(0.78);
+  }
+  12% {
+    transform: translateY(-4px) scale(1.08);
+  }
+  72% {
+    transform: translateY(-2px);
+  }
+  to {
+    transform: translateY(-14px) scale(0.9);
+  }
+}

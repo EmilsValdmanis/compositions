@@ -9,11 +9,18 @@ type HeadingProps<T extends "h1" | "h2" | "h3" | "h4" | "h5" | "h6"> = Omit<
   children: ReactNode;
 };
 
-function H1({ className, ...props }: HeadingProps<"h1">) {
+function H1({
+  className,
+  size = "default",
+  ...props
+}: HeadingProps<"h1"> & { size?: "default" | "sm" | "fluid" }) {
   return (
     <h1
       className={cn(
-        "font-heading text-3xl/9 font-extrabold tracking-tight text-balance md:text-4xl/10",
+        "font-heading font-extrabold tracking-tight text-balance",
+        size === "default" && "text-3xl/9 md:text-4xl/10",
+        size === "sm" && "text-2xl/heading",
+        size === "fluid" && "text-(length:--text-page-title)/heading",
         className,
       )}
       {...props}
@@ -21,11 +28,19 @@ function H1({ className, ...props }: HeadingProps<"h1">) {
   );
 }
 
-function H2({ className, ...props }: HeadingProps<"h2">) {
+function H2({
+  className,
+  size = "default",
+  ...props
+}: HeadingProps<"h2"> & { size?: "default" | "fluid" | "code" }) {
   return (
     <h2
       className={cn(
-        "font-heading text-xl/7 font-extrabold tracking-tight text-balance md:text-2xl/8",
+        "font-heading font-extrabold tracking-tight text-balance",
+        size === "default" && "text-xl/7 md:text-2xl/8",
+        size === "fluid" && "text-(length:--text-stat)/heading",
+        size === "code" &&
+          "text-(length:--text-room-code)/7 tracking-(--tracking-code) md:leading-8",
         className,
       )}
       {...props}

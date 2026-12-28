@@ -10,16 +10,8 @@ import {
   startGame,
 } from "@compositions/game";
 import type { GameMode } from "@compositions/protocol";
-import {
-  gameView,
-  newRoom,
-  publicRoom,
-  resetRoom,
-  restoredRoom,
-  trackTime,
-  type Room,
-  type Seat,
-} from "./room";
+import { gameView, publicRoom } from "./room-view";
+import { newRoom, resetRoom, restoredRoom, trackTime, type Room, type Seat } from "./room";
 import { join, transition, type RoomCommand } from "./transition";
 
 const online = () => true;

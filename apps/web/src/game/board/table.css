@@ -1,0 +1,104 @@
+.table-scroll {
+  scrollbar-color: #ffffffa6 transparent;
+}
+
+@container board (height >= 32rem) {
+  .board-grid[data-opening] {
+    grid-template-rows: auto minmax(max-content, 1.5fr) minmax(0, 1fr) auto;
+    --pile-card-width: clamp(3.125rem, min(18cqw, 14cqh), 8rem);
+  }
+  .board-grid[data-opening] .board-piles {
+    align-self: end;
+  }
+}
+
+/* The open water is the same destination for taps and drops. Leave
+   compositions above it so their card and addition targets take priority. */
+button.table-guide + .table-groups {
+  pointer-events: none;
+}
+button.table-guide + .table-groups :is(.pearl-card, button) {
+  pointer-events: auto;
+}
+.table-sets,
+.draft-sets {
+  gap: clamp(0.375rem, 1cqh, 1.25rem) clamp(0.375rem, 1.3cqw, 1.5rem);
+}
+.composition-row {
+  --roll: -3deg;
+}
+.composition-cards {
+  transform: perspective(900px) rotateX(17deg) rotateZ(var(--roll));
+}
+.table-set:nth-child(even) .composition-row {
+  --roll: 3deg;
+}
+.table-set:nth-child(3n) .composition-row {
+  --roll: -1deg;
+}
+.composition-card-track {
+  --overlap: calc(var(--table-card-width) * var(--table-overlap, -.34));
+  display: flex;
+  width: max-content;
+  padding-inline-end: calc(-1 * var(--overlap));
+  align-items: flex-start;
+}
+.composition-card-track [data-slot="composition-edge-draft-zone"] {
+  display: contents;
+}
+.composition-card-track [data-composition-card-wrap] {
+  margin-inline-end: var(--overlap);
+}
+.composition-card-track[data-complete="true"],
+.composition-card-track:has(> :nth-child(9)) {
+  --overlap: calc(var(--table-card-width) * -.48);
+}
+.composition-card-track [data-composition-card-wrap]:not([data-draft-slot]):focus-within {
+  z-index: 3;
+}
+/* Slide only the faces. The slots keep their full size and position for
+   pointer, touch and keyboard targeting throughout the gesture. */
+.composition-card-track[data-sorting] [data-draft-slot] > .pearl-card {
+  transition: translate 130ms cubic-bezier(0.2, 0.82, 0.22, 1);
+}
+[data-draft-slot][data-shift="left"] > .pearl-card {
+  translate: calc(-100% - var(--overlap));
+}
+[data-draft-slot][data-shift="right"] > .pearl-card {
+  translate: calc(100% + var(--overlap));
+}
+[data-draft-gap] {
+  border-radius: calc(var(--table-card-width) * 0.115);
+  background: #fffcf224;
+  outline: 1.5px dashed var(--color-draft-border);
+  outline-offset: -2px;
+}
+
+.board-grid:is([data-staging], [data-busy]) .table-groups {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: safe center;
+  gap: 0.375rem clamp(0.375rem, 1.3cqw, 1.5rem);
+  padding-block: 0.25rem;
+}
+.board-grid:is([data-staging], [data-busy]) :is(.table-main, .table-sets, .draft-sets) {
+  display: contents;
+}
+.table-groups[data-paired-total] .draft-sets {
+  display: flex;
+  gap: inherit;
+  padding: 0;
+}
+.board-grid[data-busy] .table-groups {
+  row-gap: clamp(0.375rem, 1.8cqh, 1.75rem);
+  padding-block: clamp(0.25rem, 1cqh, 1rem);
+}
+.board-grid[data-busy] .composition-cards:has(.composition-card-track > :nth-child(7)) {
+  --roll: -1deg;
+}
+
+.drop-marker {
+  transition:
+    opacity 90ms,
+    scale 110ms;
+}

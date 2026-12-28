@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 94" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <defs>
+    <g id="porthole">
+      <path d="M4 40V7H7V4H57V7H60V40" stroke="#c48b37" fill="none"/>
+      <path d="M8 37V10H16M48 10H56V37" stroke="#339e92" fill="none" stroke-dasharray="4 2"/>
+      <path fill="#ffcf6a" d="M5 5H9V9H5zM55 5H59V9H55zM3 24H11V28H3zM53 24H61V28H53z"/>
+      <circle cx="32" cy="23" r="18" fill="#072936"/>
+      <circle cx="32" cy="23" r="16" stroke="#c37a29" stroke-width="3" fill="#093943"/>
+      <circle cx="32" cy="23" r="14" stroke="#ffd871" fill="#002637"/>
+      <circle cx="32" cy="23" r="16" stroke="#fff1a1" stroke-width="2" stroke-dasharray="2 10.57" fill="none"/>
+      <path fill="#1faf9a" d="M31 10Q38 11 35 17L39 15Q45 23 39 29L42 31Q39 34 35 31L32 35 28 31 22 33Q26 29 23 26Q19 21 27 15L27 19Q33 17 31 10Z"/>
+      <path fill="#70ffce" d="M32 13Q36 17 32 19L38 18Q41 24 37 28L38 31 34 29 32 32 29 29 25 30Q28 28 25 24Q23 21 28 18V21Q33 19 32 13Z"/>
+      <path fill="#f3ffb5" d="M28 22V20H36V22H38V27H26V22Z"/>
+      <path fill="#073b42" d="M28 22H30V26H28ZM34 22H36V26H34ZM31 27H33V28H31Z"/>
+      <path fill="#80fddb" d="m14 30 1 4 3 1-3 1-1 4-1-4-3-1 3-1ZM50 12l1 4 3 1-3 1-1 4-1-4-3-1 3-1Z"/>
+    </g>
+  </defs>
+  <use href="#porthole"/>
+  <use href="#porthole" transform="rotate(180 32 47)"/>
+  <path d="M4 47H60" stroke="#2aa893" stroke-width="2" stroke-dasharray="4 3"/>
+  <path fill="#dca447" d="M6 40 11 47 6 54 1 47ZM58 40 63 47 58 54 53 47Z"/>
+  <path fill="#a2ffe1" d="m32 41 2 4 5 2-5 2-2 4-2-4-5-2 5-2ZM6 43l2 4-2 4-2-4ZM58 43l2 4-2 4-2-4Z"/>
+</svg>

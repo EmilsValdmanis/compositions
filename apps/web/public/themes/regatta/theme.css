@@ -1,0 +1,53 @@
+/* Carnival Quay · Harbor Fool */
+html:root[data-color-scheme] {
+  --ocean: light-dark(#087d83, #07384a);
+  --brand: light-dark(#005d63, #9df6e3);
+  --edge: light-dark(#044148, #061c29);
+  --action: light-dark(#ff7252, #ffb754);
+  --action-foreground: light-dark(#321315, #2b2014);
+  --action-edge: light-dark(#b13a27, #af5124);
+  --scrim: light-dark(#083842, #031527);
+  --success: light-dark(#057056, #76edb6);
+
+  --background: light-dark(#fff9e9, #092f38);
+  --foreground: light-dark(#103941, #edfffa);
+  --card: light-dark(#fff8e9, #0c4046);
+  --popover: light-dark(#fffaf0, #104851);
+  --primary: light-dark(#00646a, #79ebd3);
+  --primary-foreground: light-dark(#fffcf4, #062b31);
+  --secondary: light-dark(#d1efe5, #15555a);
+  --muted: light-dark(#e5f1e9, #143f47);
+  --muted-foreground: light-dark(#436465, #b0d5ce);
+  --accent: light-dark(#c1ece2, #205b61);
+  --destructive: light-dark(#b22030, #ff9986);
+  --border: light-dark(#afd4c9, #376b6f);
+  --input: light-dark(#c9e2d9, #305d60);
+  --ring: light-dark(#078385, #73e9d8);
+
+  --chart-1: light-dark(#006f72, #5be4d0);
+  --chart-2: light-dark(#ce412c, #ff8d70);
+  --chart-3: light-dark(#a96108, #ffc35b);
+  --chart-4: light-dark(#3c58a5, #8cc1ff);
+  --chart-5: light-dark(#a83c66, #f898b6);
+
+  --pearl: light-dark(#fff8e9, #e4f2e9);
+  --ink: light-dark(#005662, #064b56);
+  --ink-light: light-dark(#159993, #338d89);
+  --ruby: light-dark(#be321f, #b62920);
+  --ruby-light: light-dark(#ff7656, #f66e4f);
+  --stock: light-dark(#b4dbcf, #92bfb9);
+  --card-back: light-dark(#04656b, #004a53);
+  --joker-spark: #f04337;
+  --joker-glint: #009c9f;
+
+  --joker-art: url("/themes/regatta/joker.webp");
+  --edge-art: url("/themes/regatta/edge.svg");
+  --pip-art: url("/themes/regatta/pip.svg");
+  --back-art: url("/themes/regatta/back.svg");
+  --back-mask: none;
+  --scene-day: url("/themes/regatta/day.webp");
+  --scene-night: url("/themes/regatta/night.webp");
+  --scene-day-portrait: url("/themes/regatta/day-portrait.webp");
+  --scene-night-portrait: url("/themes/regatta/night-portrait.webp");
+  --scene-horizon-portrait: 26.5%;
+}

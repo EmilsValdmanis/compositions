@@ -79,7 +79,7 @@ export function Chart({ title, mode, labels, series }: ChartProps) {
   }, [series, mode, length]);
   if (!length)
     return (
-      <div data-slot="chart" className="grid h-48 place-content-center">
+      <div data-slot="chart" className="grid h-48 place-content-center @max-[30rem]:text-[0.68rem]">
         —
       </div>
     );
@@ -99,7 +99,7 @@ export function Chart({ title, mode, labels, series }: ChartProps) {
   }
   const ticks = Array.from(new Set([0, Math.floor((length - 1) / 2), length - 1]));
   return (
-    <div data-slot="chart" className="text-xs font-medium tabular-nums">
+    <div data-slot="chart" className="text-xs font-medium tabular-nums @max-[30rem]:text-[0.68rem]">
       <div className="relative mt-3 mr-1 mb-9 h-44 ml-10">
         {Array.from({ length: tickCount + 1 }, (_, i) => (
           <div

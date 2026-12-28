@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" preserveAspectRatio="none" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="checks" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path d="M3 0 6 3 3 6 0 3Z"/>
+    </pattern>
+  </defs>
+  <path d="M0 0H24V9L21 6 18 9 15 6 12 9 9 6 6 9 3 6 0 9Z"/>
+  <path fill="url(#checks)" d="M0 6H24V12H18V16H6V12H0Z"/>
+</svg>

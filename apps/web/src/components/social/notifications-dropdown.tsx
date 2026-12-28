@@ -4,9 +4,11 @@ import Notification02Icon from "@hugeicons/core-free-icons/Notification02Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import type { SocialUser } from "@compositions/protocol";
+import { usePendingActions } from "./use-pending-actions";
 import { toast } from "#/components/ui/toast";
-import { useGameWebSocket } from "#/components/game-websocket-provider";
+import { useGameWebSocket } from "#/realtime/game-websocket-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
 import { Badge } from "#/components/ui/badge";
 import { Button } from "#/components/ui/button";
@@ -37,12 +39,71 @@ import { ScrollArea } from "#/components/ui/scroll-area";
 import { getUserInitials } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
 
+function NotificationItem({
+  user,
+  title,
+  description,
+  pending,
+  onDecline,
+  onAccept,
+}: {
+  user: SocialUser;
+  title: ReactNode;
+  description: string;
+  pending: boolean;
+  onDecline: () => void;
+  onAccept: () => void;
+}) {
+  return (
+    <Item
+      role="listitem"
+      variant="muted"
+      size="xs"
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] max-2xs:grid-cols-[auto_minmax(0,1fr)]"
+    >
+      <ItemMedia>
+        <Avatar>
+          {user.imageUrl ? <AvatarImage src={user.imageUrl} alt={user.name} /> : null}
+          <AvatarFallback>{getUserInitials(user.name)}</AvatarFallback>
+        </Avatar>
+      </ItemMedia>
+      <ItemContent className="min-w-0">
+        <ItemTitle>{title}</ItemTitle>
+        <ItemDescription expanded className="wrap-anywhere">
+          {description}
+        </ItemDescription>
+      </ItemContent>
+      <ItemActions className="max-2xs:col-span-full max-2xs:justify-self-end">
+        <Button
+          type="button"
+          size="icon"
+          variant="outline"
+          disabled={pending}
+          aria-label={m.decline()}
+          onClick={onDecline}
+        >
+          <HugeiconsIcon icon={Cancel01Icon} />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          disabled={pending}
+          aria-label={m.accept()}
+          onClick={onAccept}
+        >
+          <HugeiconsIcon icon={Tick02Icon} />
+        </Button>
+      </ItemActions>
+    </Item>
+  );
+}
+
 export function NotificationsDropdown() {
   const { state, respondFriendRequest, respondGameInvite } = useGameWebSocket(({ social }) => ({
     social,
   }));
   const navigate = useNavigate();
-  const [pendingIds, setPendingIds] = useState<Set<string>>(new Set());
+  const { pendingIds, markPending, clearPending } = usePendingActions();
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   const friendRequests = state.social.incomingFriendRequests;
   const gameInvites = state.social.gameInvites
@@ -65,18 +126,14 @@ export function NotificationsDropdown() {
   }, [currentTime, nextExpiry]);
 
   async function respond(id: string, action: () => Promise<unknown>, successMessage: string) {
-    setPendingIds((current) => new Set(current).add(id));
+    markPending(id);
     try {
       await action();
       toast.success(successMessage);
     } catch {
       toast.error(m.social_action_failed());
     }
-    setPendingIds((current) => {
-      const next = new Set(current);
-      next.delete(id);
-      return next;
-    });
+    clearPending(id);
   }
 
   async function acceptGameInvite(inviteId: string) {
@@ -99,11 +156,7 @@ export function NotificationsDropdown() {
       >
         <HugeiconsIcon icon={Notification02Icon} strokeWidth={2} />
         {notificationCount > 0 ? (
-          <Badge
-            variant="destructive"
-            data-count=""
-            className="absolute -top-1 -right-1 h-5 min-w-5 justify-center"
-          >
+          <Badge variant="counter" className="absolute -top-1 -right-1">
             {notificationCount > 9 ? "9+" : notificationCount}
           </Badge>
         ) : null}
@@ -111,7 +164,6 @@ export function NotificationsDropdown() {
       <PopoverContent
         align="end"
         sideOffset={10}
-        data-notifications=""
         className="grid max-h-(--available-height) w-[min(24rem,calc(100vw-1rem))] grid-rows-[auto_minmax(0,1fr)] overflow-y-auto overscroll-contain"
       >
         <PopoverHeader>
@@ -136,118 +188,60 @@ export function NotificationsDropdown() {
         ) : (
           <ScrollArea className="min-h-0 max-h-108">
             <ItemGroup>
-              {friendRequests.map((request) => {
-                const pending = pendingIds.has(request.id);
-                return (
-                  <Item role="listitem" key={request.id} variant="muted" size="xs">
-                    <ItemMedia>
-                      <Avatar>
-                        {request.user.imageUrl ? (
-                          <AvatarImage src={request.user.imageUrl} alt={request.user.name} />
-                        ) : null}
-                        <AvatarFallback>{getUserInitials(request.user.name)}</AvatarFallback>
-                      </Avatar>
-                    </ItemMedia>
-                    <ItemContent className="min-w-0">
-                      <ItemTitle>{m.friend_request()}</ItemTitle>
-                      <ItemDescription className="wrap-anywhere">
-                        {m.friend_request_from({ name: request.user.name })}
-                      </ItemDescription>
-                    </ItemContent>
-                    <ItemActions>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="outline"
-                        disabled={pending}
-                        aria-label={m.decline()}
-                        onClick={() =>
-                          void respond(
-                            request.id,
-                            () => respondFriendRequest(request.id, false),
-                            m.friend_request_declined(),
-                          )
-                        }
-                      >
-                        <HugeiconsIcon icon={Cancel01Icon} />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        disabled={pending}
-                        aria-label={m.accept()}
-                        onClick={() =>
-                          void respond(
-                            request.id,
-                            () => respondFriendRequest(request.id, true),
-                            m.friend_request_accepted(),
-                          )
-                        }
-                      >
-                        <HugeiconsIcon icon={Tick02Icon} />
-                      </Button>
-                    </ItemActions>
-                  </Item>
-                );
-              })}
-
-              {gameInvites.map(({ invite }) => {
-                const pending = pendingIds.has(invite.id);
-                return (
-                  <Item role="listitem" key={invite.id} variant="muted" size="xs">
-                    <ItemMedia>
-                      <Avatar>
-                        {invite.user.imageUrl ? (
-                          <AvatarImage src={invite.user.imageUrl} alt={invite.user.name} />
-                        ) : null}
-                        <AvatarFallback>{getUserInitials(invite.user.name)}</AvatarFallback>
-                      </Avatar>
-                    </ItemMedia>
-                    <ItemContent className="min-w-0">
-                      <ItemTitle>
-                        <HugeiconsIcon icon={GameController03Icon} />
-                        {m.game_invite()}
-                      </ItemTitle>
-                      <ItemDescription className="wrap-anywhere">
-                        {m.game_invite_from({ name: invite.user.name, roomCode: invite.roomCode })}
-                      </ItemDescription>
-                    </ItemContent>
-                    <ItemActions>
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="outline"
-                        disabled={pending}
-                        aria-label={m.decline()}
-                        onClick={() =>
-                          void respond(
-                            invite.id,
-                            () => respondGameInvite(invite.id, false),
-                            m.game_invite_declined(),
-                          )
-                        }
-                      >
-                        <HugeiconsIcon icon={Cancel01Icon} />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon"
-                        disabled={pending}
-                        aria-label={m.accept()}
-                        onClick={() =>
-                          void respond(
-                            invite.id,
-                            () => acceptGameInvite(invite.id),
-                            m.game_invite_accepted(),
-                          )
-                        }
-                      >
-                        <HugeiconsIcon icon={Tick02Icon} />
-                      </Button>
-                    </ItemActions>
-                  </Item>
-                );
-              })}
+              {friendRequests.map((request) => (
+                <NotificationItem
+                  key={request.id}
+                  user={request.user}
+                  title={m.friend_request()}
+                  description={m.friend_request_from({ name: request.user.name })}
+                  pending={pendingIds.has(request.id)}
+                  onDecline={() =>
+                    void respond(
+                      request.id,
+                      () => respondFriendRequest(request.id, false),
+                      m.friend_request_declined(),
+                    )
+                  }
+                  onAccept={() =>
+                    void respond(
+                      request.id,
+                      () => respondFriendRequest(request.id, true),
+                      m.friend_request_accepted(),
+                    )
+                  }
+                />
+              ))}
+              {gameInvites.map(({ invite }) => (
+                <NotificationItem
+                  key={invite.id}
+                  user={invite.user}
+                  title={
+                    <>
+                      <HugeiconsIcon icon={GameController03Icon} />
+                      {m.game_invite()}
+                    </>
+                  }
+                  description={m.game_invite_from({
+                    name: invite.user.name,
+                    roomCode: invite.roomCode,
+                  })}
+                  pending={pendingIds.has(invite.id)}
+                  onDecline={() =>
+                    void respond(
+                      invite.id,
+                      () => respondGameInvite(invite.id, false),
+                      m.game_invite_declined(),
+                    )
+                  }
+                  onAccept={() =>
+                    void respond(
+                      invite.id,
+                      () => acceptGameInvite(invite.id),
+                      m.game_invite_accepted(),
+                    )
+                  }
+                />
+              ))}
             </ItemGroup>
           </ScrollArea>
         )}

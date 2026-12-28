@@ -1,3 +1,4 @@
+import { appContextQueryKey } from "#/lib/app-context";
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "bun:test";
 
@@ -23,7 +24,7 @@ await vi.mock("#/components/routes/global-route-status", () => ({
 }));
 
 const { readRequestSession } = await import("#/lib/auth");
-const { Route, appContextQueryKey } = await import("#/routes/__root");
+const { Route } = await import("#/routes/__root");
 
 function makeSession(name: string) {
   return {
@@ -61,18 +62,15 @@ it("caches root beforeLoad app context within staleTime and refetches after inva
   expect(first.session?.user.name).toBe("Initial");
   expect(readRequestSession).toHaveBeenCalledTimes(1);
 
-  // Subsequent navigation within staleTime uses cached context without refetching.
   const second = await load();
   expect(second.session?.user.name).toBe("Initial");
   expect(readRequestSession).toHaveBeenCalledTimes(1);
 
-  // Explicit invalidation forces beforeLoad to refetch.
   await queryClient.invalidateQueries({ queryKey: appContextQueryKey });
   const afterInvalidation = await load();
   expect(afterInvalidation.session?.user.name).toBe("Updated");
   expect(readRequestSession).toHaveBeenCalledTimes(2);
 
-  // Advancing past staleTime forces beforeLoad to refetch again.
   const now = Date.now();
   using clock = vi.spyOn(Date, "now").mockReturnValue(now + 61_000);
   const afterExpiry = await load();

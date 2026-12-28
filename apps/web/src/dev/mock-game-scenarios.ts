@@ -11,7 +11,6 @@ type MockScenario = {
   controlledPlayerId: string;
 };
 
-// A busy table with room for two adjacent additions beside another set.
 const watchedTable: GameSnapshot["activeCompositions"] = [
   {
     type: "run",
@@ -64,8 +63,8 @@ const watchedTable: GameSnapshot["activeCompositions"] = [
   },
 ];
 
-export const mockScenarios: MockScenario[] = [
-  {
+export const mockScenarios: { showcase: MockScenario; otherPlayerTurn: MockScenario } = {
+  showcase: {
     id: "table-activity-showcase",
     label: m.mock_table_activity(),
     description: m.mock_table_activity_description(),
@@ -389,7 +388,7 @@ export const mockScenarios: MockScenario[] = [
       },
     },
   },
-  {
+  otherPlayerTurn: {
     id: "other-player-turn",
     label: m.mock_other_player_turn(),
     description: m.mock_other_player_turn_description(),
@@ -549,4 +548,4 @@ export const mockScenarios: MockScenario[] = [
       },
     },
   },
-];
+};

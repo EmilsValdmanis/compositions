@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { LeaderboardPage } from "#/components/routes/leaderboard-page";
-import { DEFAULT_LEADERBOARD_METRIC, DEFAULT_LEADERBOARD_SCOPE } from "@compositions/protocol/http";
+import { LeaderboardPage } from "#/stats/leaderboard-page";
+import { DEFAULT_LEADERBOARD_METRIC } from "@compositions/protocol/http";
+import { initialLeaderboardScope } from "#/stats/queries";
 import { leaderboardInfiniteOptions } from "#/lib/leaderboard";
 import { pageTitle } from "#/lib/page-title";
 import { m } from "#/paraglide/messages.js";
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/_protected/leaderboard")({
       leaderboardInfiniteOptions(
         context.session.user.id,
         DEFAULT_LEADERBOARD_METRIC,
-        context.session.user.isGuest ? "global" : DEFAULT_LEADERBOARD_SCOPE,
+        initialLeaderboardScope(context.session.user.isGuest),
       ),
     );
   },

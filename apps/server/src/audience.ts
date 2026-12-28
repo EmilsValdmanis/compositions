@@ -1,7 +1,8 @@
 import { friendIds, socialStates, type Database } from "@compositions/db";
 import { gameOver } from "@compositions/game";
 import { ClientError, type GameEvent, type RoomSnapshot } from "@compositions/protocol";
-import { gameView, publicRoom, remaining, type Room, type Seat } from "./room";
+import { gameView, publicRoom } from "./room-view";
+import { remaining, type Room, type Seat } from "./room";
 import type { Rooms } from "./rooms";
 
 export interface Peer {
@@ -120,7 +121,6 @@ export class Audience {
     return snapshot;
   }
 
-  // Serialize a live draft preview once for all other players and spectators.
   draft(room: Room) {
     const activity = room.match?.activity;
     if (!activity) return;
@@ -158,7 +158,6 @@ export class Audience {
     const previous = this.lastRoom.get(room.players);
     const snapshot =
       target || match.game.phase === gameOver ? this.announce(room, target) : this.snapshot(room);
-    // Compare the public projection once, including presence and timed expirations.
     const update =
       !target && snapshot.phase === "in_progress" && Bun.deepEquals(previous, snapshot)
         ? undefined

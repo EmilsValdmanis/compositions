@@ -1,0 +1,53 @@
+/* Wrecklight · Ghostlight */
+html:root[data-color-scheme] {
+  --ocean: light-dark(#18685e, #052731);
+  --brand: light-dark(#084944, #98ffe7);
+  --edge: light-dark(#082c31, #01121a);
+  --action: light-dark(#e9ad41, #74f7d8);
+  --action-foreground: light-dark(#2c1d11, #082a32);
+  --action-edge: light-dark(#935416, #15897f);
+  --scrim: light-dark(#062832, #010f17);
+  --success: light-dark(#076548, #80f7bb);
+
+  --background: light-dark(#f3f5e3, #071f27);
+  --foreground: light-dark(#123836, #e7fff7);
+  --card: light-dark(#f1f8e9, #0c3036);
+  --popover: light-dark(#f5f8ee, #123c43);
+  --primary: light-dark(#005957, #72e8d1);
+  --primary-foreground: light-dark(#f7ffef, #042328);
+  --secondary: light-dark(#c2e6d9, #124747);
+  --muted: light-dark(#daece2, #133b3e);
+  --muted-foreground: light-dark(#42635d, #a2ccc3);
+  --accent: light-dark(#bce3d6, #195251);
+  --destructive: light-dark(#ac3234, #ff9981);
+  --border: light-dark(#a1c7bb, #2d5a5d);
+  --input: light-dark(#b7dacf, #254c50);
+  --ring: light-dark(#087570, #83efd7);
+
+  --chart-1: light-dark(#00655e, #68edce);
+  --chart-2: light-dark(#ab530e, #efb44e);
+  --chart-3: light-dark(#23728b, #78c9de);
+  --chart-4: light-dark(#854a46, #e09a81);
+  --chart-5: light-dark(#536a27, #b6cf74);
+
+  --pearl: light-dark(#f2f7e5, #dcf2e7);
+  --ink: light-dark(#073e45, #0b3c44);
+  --ink-light: light-dark(#1c9786, #2e9389);
+  --ruby: light-dark(#a34117, #a0421b);
+  --ruby-light: light-dark(#e58a2a, #e57d31);
+  --stock: light-dark(#b7d3bf, #88b5ab);
+  --card-back: light-dark(#09424a, #062e39);
+  --joker-spark: #057e78;
+  --joker-glint: #bd6412;
+
+  --joker-art: url("/themes/ghostlight/joker.webp");
+  --edge-art: url("/themes/ghostlight/edge.svg");
+  --pip-art: url("/themes/ghostlight/pip.svg");
+  --back-art: url("/themes/ghostlight/back.svg");
+  --back-mask: none;
+  --scene-day: url("/themes/ghostlight/day.webp");
+  --scene-night: url("/themes/ghostlight/night.webp");
+  --scene-day-portrait: url("/themes/ghostlight/day-portrait.webp");
+  --scene-night-portrait: url("/themes/ghostlight/night-portrait.webp");
+  --scene-horizon-portrait: 40.5%;
+}

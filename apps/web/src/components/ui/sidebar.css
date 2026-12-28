@@ -1,0 +1,81 @@
+/* Keep one continuous panel until the rail is narrow. On expansion, fill
+   the gaps first and reveal the labels once they have room. */
+:where([data-slot="sidebar"][data-variant="floating"]) {
+  --sidebar-motion: 260ms cubic-bezier(0.4, 0, 0.2, 1);
+  --sidebar-surface: 60ms ease-out;
+  --sidebar-label: 100ms ease-out 120ms;
+
+  &[data-collapsible="icon"] {
+    --sidebar-motion: 220ms cubic-bezier(0.4, 0, 0.2, 1);
+    --sidebar-surface: 70ms ease 150ms;
+    --sidebar-label: 65ms ease-out;
+  }
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"] {
+    transition: width var(--sidebar-motion);
+  }
+  [data-slot="sidebar-inner"] {
+    transition:
+      background-color var(--sidebar-surface),
+      box-shadow var(--sidebar-surface),
+      gap var(--sidebar-motion);
+  }
+  [data-slot="sidebar-content"] {
+    transition: gap var(--sidebar-motion);
+  }
+  [data-slot="sidebar-header"],
+  [data-slot="sidebar-group"],
+  [data-slot="sidebar-footer"] {
+    transition:
+      box-shadow var(--sidebar-surface),
+      border-radius var(--sidebar-motion),
+      padding var(--sidebar-motion),
+      margin-top var(--sidebar-motion),
+      color var(--sidebar-motion);
+  }
+  .sidebar-mark {
+    transition:
+      padding var(--sidebar-motion),
+      max-height var(--sidebar-motion);
+  }
+  [data-sidebar="menu-button"] {
+    transition:
+      height var(--sidebar-motion),
+      min-height var(--sidebar-motion),
+      padding var(--sidebar-motion),
+      gap var(--sidebar-motion);
+  }
+  .sidebar-mark span,
+  [data-sidebar="menu-button"] > :nth-child(2) {
+    min-height: 0;
+    transition: opacity var(--sidebar-label);
+  }
+  [data-friends] [data-slot="skeleton"] {
+    transition: height var(--sidebar-motion);
+  }
+  [data-sidebar="group-label"] {
+    transition:
+      opacity var(--sidebar-label),
+      margin-top var(--sidebar-motion);
+  }
+  [data-friends]:has([data-slot="empty"]) {
+    transition:
+      opacity var(--sidebar-label),
+      visibility var(--sidebar-label);
+  }
+  &[data-collapsible="icon"] [data-friends]:has([data-slot="empty"]) {
+    visibility: hidden;
+    opacity: 0;
+  }
+  [data-friends] [data-slot="empty"] {
+    width: calc(var(--sidebar-width) - 2 * var(--sidebar-padding) - 1rem);
+  }
+  @variant motion-reduce {
+    &,
+    &[data-collapsible="icon"] {
+      --sidebar-motion: 0s;
+      --sidebar-surface: 0s;
+      --sidebar-label: 0s;
+    }
+  }
+}

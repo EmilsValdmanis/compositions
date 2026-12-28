@@ -64,11 +64,21 @@
   height: 100%;
 }
 
+.pearl-joker {
+  position: absolute;
+  z-index: 1;
+  top: 23.6%;
+  left: 6%;
+  width: 88%;
+  aspect-ratio: 1;
+  background: var(--joker-art, url("/tide/pilferer.webp")) center / contain no-repeat;
+}
+
 /* Dither a second ink onto the solid pip so even the smallest suits
    stay legible through the overlaps in a hand. */
 .pearl-pip {
   fill: var(--pip-light);
-  mask: url("/tide/print.svg") center / 100% 100% no-repeat fill-box;
+  mask: var(--pip-art, url("/tide/print.svg")) center / 100% 100% no-repeat fill-box;
   image-rendering: pixelated;
 }
 
@@ -79,7 +89,7 @@
   height: 21%;
   background: currentColor;
   opacity: 0.52;
-  mask: url("/tide/ripple.svg") center / 100% 100% no-repeat;
+  mask: var(--edge-art, url("/tide/ripple.svg")) center / 100% 100% no-repeat;
   image-rendering: pixelated;
 }
 
@@ -94,8 +104,8 @@
   content: "";
   position: absolute;
   inset: 2%;
-  background: var(--card-print);
-  mask: url("/tide/waves.svg") center / 100% 100% no-repeat;
+  background: var(--back-art, var(--card-print)) center / 100% 100% no-repeat;
+  mask: var(--back-mask, url("/tide/waves.svg")) center / 100% 100% no-repeat;
 }
 
 .pearl-label {

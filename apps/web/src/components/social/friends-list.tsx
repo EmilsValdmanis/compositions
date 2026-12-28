@@ -6,6 +6,7 @@ import ViewIcon from "@hugeicons/core-free-icons/ViewIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { usePendingActions } from "./use-pending-actions";
 import { toast } from "#/components/ui/toast";
 import { type SocialUser } from "@compositions/protocol";
 import { Avatar, AvatarBadge, AvatarFallback, AvatarImage } from "#/components/ui/avatar";
@@ -68,7 +69,7 @@ export function SidebarFriendsList({
 }) {
   const { isMobile, setOpenMobile } = useSidebar();
   const navigate = useNavigate();
-  const [pendingUserIds, setPendingUserIds] = useState<Set<string>>(new Set());
+  const { pendingIds, markPending, clearPending } = usePendingActions();
   const [now, setNow] = useState(() => Date.now());
   const unavailable = new Set(unavailableUserIds);
   const sortedFriends = friends.toSorted(
@@ -88,39 +89,31 @@ export function SidebarFriendsList({
 
   async function invite(friend: SocialUser) {
     if (!onInvite) return;
-    setPendingUserIds((current) => new Set(current).add(friend.id));
+    markPending(friend.id);
     try {
       await onInvite(friend.id);
       toast.success(m.game_invite_sent());
     } catch {
       toast.error(m.social_action_failed());
     }
-    setPendingUserIds((current) => {
-      const next = new Set(current);
-      next.delete(friend.id);
-      return next;
-    });
+    clearPending(friend.id);
   }
 
   async function unfriend(friend: SocialUser) {
     if (!onUnfriend) return;
-    setPendingUserIds((current) => new Set(current).add(friend.id));
+    markPending(friend.id);
     try {
       await onUnfriend(friend.id);
       toast.success(m.friend_removed());
     } catch {
       toast.error(m.social_action_failed());
     }
-    setPendingUserIds((current) => {
-      const next = new Set(current);
-      next.delete(friend.id);
-      return next;
-    });
+    clearPending(friend.id);
   }
 
   async function spectate(friend: SocialUser) {
     if (!onSpectate || !friend.activeGame) return;
-    setPendingUserIds((current) => new Set(current).add(friend.id));
+    markPending(friend.id);
     try {
       await onSpectate(friend.id);
       setOpenMobile(false);
@@ -128,15 +121,14 @@ export function SidebarFriendsList({
     } catch {
       toast.error(m.social_action_failed());
     }
-    setPendingUserIds((current) => {
-      const next = new Set(current);
-      next.delete(friend.id);
-      return next;
-    });
+    clearPending(friend.id);
   }
 
   return (
-    <SidebarGroup data-friends="" className="min-h-0 flex-1 overflow-hidden">
+    <SidebarGroup
+      data-friends=""
+      className="min-h-0 flex-1 overflow-hidden group-data-[variant=floating]:flex-initial short:not-has-data-[slot=empty]:flex-none"
+    >
       <SidebarGroupLabel>
         {m.friends()}
         {friends.length ? (
@@ -154,7 +146,7 @@ export function SidebarFriendsList({
           <SidebarMenu aria-hidden="true">
             {Array.from({ length: 3 }, (_, index) => (
               <SidebarMenuItem key={index}>
-                <Skeleton className="h-9 w-full group-data-[collapsible=icon]:size-8" />
+                <Skeleton className="h-9 w-full group-data-[collapsible=icon]:h-8" />
               </SidebarMenuItem>
             ))}
           </SidebarMenu>
@@ -171,7 +163,7 @@ export function SidebarFriendsList({
         ) : (
           <SidebarMenu>
             {sortedFriends.map((friend) => {
-              const pending = pendingUserIds.has(friend.id);
+              const pending = pendingIds.has(friend.id);
               const inviteEnabled =
                 Boolean(onInvite) &&
                 canInvite &&
@@ -185,6 +177,7 @@ export function SidebarFriendsList({
                       render={
                         <SidebarMenuButton
                           type="button"
+                          size="contact"
                           data-online={friend.online}
                           aria-label={m.open_friend_menu({ name: friend.name })}
                           tooltip={friend.name}
@@ -198,7 +191,7 @@ export function SidebarFriendsList({
                         <AvatarFallback>{getUserInitials(friend.name)}</AvatarFallback>
                         <AvatarBadge
                           title={friend.online ? m.friend_online() : m.friend_offline()}
-                          variant={friend.online ? "default" : "destructive"}
+                          variant={friend.online ? "default" : "offline"}
                         />
                       </Avatar>
                       <div className="flex min-w-0 flex-1 flex-col items-start">

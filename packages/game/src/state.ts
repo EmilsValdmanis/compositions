@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { compose } from "./cards";
+import { compose } from "./compositions";
 import {
   MAX_PLAYERS,
   card,
@@ -8,6 +8,10 @@ import {
   mode,
   type GameSnapshot,
 } from "@compositions/protocol";
+
+export const inProgress = 1,
+  roundOver = 2,
+  gameOver = 3;
 
 const count = z.int().nonnegative();
 export const statisticsSchema = z.object({
@@ -67,7 +71,7 @@ export const gameStateSchema = z
       .max(36),
     drawPile: card.array().max(108),
     discardPile: card.array().max(108),
-    phase: z.literal([1, 2, 3]),
+    phase: z.literal([inProgress, roundOver, gameOver]),
     round: z.int().positive(),
     dealerIndex: count,
     turn: turn.extend({ discardDrawCard: card.optional() }),
@@ -81,7 +85,7 @@ export const gameStateSchema = z
       new Set(g.players.map((p) => p.id)).size === g.players.length &&
       g.turn.mustUseDiscardDraw === !!g.turn.discardDrawCard &&
       (!g.turn.mustUseDiscardDraw || g.turn.hasDrawn) &&
-      (g.phase !== 1 || !g.players[g.turn.playerIndex]?.forfeited),
+      (g.phase !== inProgress || !g.players[g.turn.playerIndex]?.forfeited),
   );
 export type State = z.infer<typeof gameStateSchema>;
 export type Player = State["players"][number];
@@ -98,10 +102,6 @@ export function newPlayer(id: string): Player {
     statistics: statisticsSchema.parse({}),
   };
 }
-
-export const inProgress = 1,
-  roundOver = 2,
-  gameOver = 3;
 
 export function snapshot(state: State, viewerId?: string): GameSnapshot {
   const reveal = state.phase !== inProgress;

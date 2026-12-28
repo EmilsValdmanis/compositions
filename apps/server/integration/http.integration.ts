@@ -9,7 +9,7 @@ import {
   playerProfileSchema,
 } from "@compositions/protocol/http";
 import { connect, schema } from "@compositions/db";
-import { startGame, reportSnapshot } from "@compositions/game";
+import { newDeck, startGame, reportSnapshot } from "@compositions/game";
 import { createHttp } from "../src/http";
 import { Limits } from "../src/limits";
 import { isolatedDatabase } from "./fixture";
@@ -160,7 +160,7 @@ it("checks leaderboard pagination and admin access independently", async () => {
 
 it("serves complete private reports, retires them once and groups activity by day", async () => {
   const admin = await login("Admin", true);
-  const game = startGame(["a", "b"], "full", 0, { dealType: "round_robin", cutSize: 0 });
+  const game = startGame(["a", "b"], "full", 0, { dealType: "round_robin", cutSize: 0 }, newDeck());
   const [report] = await db
     .insert(schema.reports)
     .values({

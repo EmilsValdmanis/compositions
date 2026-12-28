@@ -1,0 +1,53 @@
+/* Bell Reef · Eight Bells */
+html:root[data-color-scheme] {
+  --ocean: light-dark(#4b4591, #291d56);
+  --brand: light-dark(#573077, #d4fff8);
+  --edge: light-dark(#401956, #190c36);
+  --action: light-dark(#ff7560, #64ebc0);
+  --action-foreground: light-dark(#330e27, #1c1742);
+  --action-edge: light-dark(#b13351, #168379);
+  --scrim: light-dark(#271848, #120c30);
+  --success: light-dark(#006b57, #68edbc);
+
+  --background: light-dark(#fff8f1, #251745);
+  --foreground: light-dark(#3a235d, #fff1f4);
+  --card: light-dark(#fff3e9, #392153);
+  --popover: light-dark(#fff7ef, #452764);
+  --primary: light-dark(#73367f, #94f2dc);
+  --primary-foreground: light-dark(#fff9ed, #251439);
+  --secondary: light-dark(#d7f6ec, #533271);
+  --muted: light-dark(#f6e8f4, #422759);
+  --muted-foreground: light-dark(#6f5271, #dfbedc);
+  --accent: light-dark(#c0f1e2, #603d7e);
+  --destructive: light-dark(#bd2344, #ff9488);
+  --border: light-dark(#e1c0d8, #744d83);
+  --input: light-dark(#f4daea, #673d78);
+  --ring: light-dark(#8f4698, #6febcd);
+
+  --chart-1: light-dark(#71439a, #c195fa);
+  --chart-2: light-dark(#ce3542, #ff7965);
+  --chart-3: light-dark(#047666, #6df5cf);
+  --chart-4: light-dark(#b86f15, #ffca6a);
+  --chart-5: light-dark(#3366a3, #8bb4ff);
+
+  --pearl: light-dark(#fff3e6, #fce7e9);
+  --ink: light-dark(#48246d, #462465);
+  --ink-light: light-dark(#9861bf, #a362c9);
+  --ruby: light-dark(#c52637, #b91e37);
+  --ruby-light: light-dark(#ff7155, #ff7358);
+  --stock: light-dark(#e3bbd5, #c39eca);
+  --card-back: light-dark(#633489, #45235f);
+  --joker-spark: #df3236;
+  --joker-glint: #843abb;
+
+  --joker-art: url("/themes/coral/joker.webp");
+  --edge-art: url("/themes/coral/edge.svg");
+  --pip-art: url("/themes/coral/pip.svg");
+  --back-art: url("/themes/coral/back.svg");
+  --back-mask: none;
+  --scene-day: url("/themes/coral/day.webp");
+  --scene-night: url("/themes/coral/night.webp");
+  --scene-day-portrait: url("/themes/coral/day-portrait.webp");
+  --scene-night-portrait: url("/themes/coral/night-portrait.webp");
+  --scene-horizon-portrait: 37.5%;
+}

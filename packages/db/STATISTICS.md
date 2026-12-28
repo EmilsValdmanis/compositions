@@ -15,7 +15,7 @@ When a game ends, one transaction stores its results, updates the lobby for the 
 
 ## Aggregation
 
-`player_statistics` contains one row per user and game mode. The [aggregator](src/statistics.ts) adds counts, playtime and placement. It merges maxima, the lowest nonzero opening turn and winning streaks at game boundaries. New counters belong in the engine schema and the successful transition that owns them. Add an explicit aggregation rule if a counter is not additive.
+`player_statistics` contains one row per user and game mode. The [career aggregator](src/career.ts) adds counts, playtime and placement. It merges maxima, the lowest nonzero opening turn and winning streaks at game boundaries. The [statistics writer](src/statistics.ts) saves those results. New counters belong in the engine schema and the successful transition that owns them. Add an explicit aggregation rule if a counter is not additive.
 
 For example, the following query returns joker reclaims per round after at least 10 ranked games and 25 rounds.
 

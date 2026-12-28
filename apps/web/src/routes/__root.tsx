@@ -8,6 +8,7 @@ import {
   GlobalNotFoundComponent,
 } from "#/components/routes/global-route-status";
 import { RootDocument } from "#/components/routes/root-document";
+import { appContextQueryKey } from "#/lib/app-context";
 import { readRequestSession } from "#/lib/auth";
 import { isSidebarOpen, SIDEBAR_STATE_COOKIE } from "#/lib/sidebar-settings";
 import { createSocialMeta, defaultSocialDescription } from "#/lib/social-meta";
@@ -23,8 +24,6 @@ const getAppContext = createServerFn({ method: "GET" })
       siteOrigin: getRequestUrl({ xForwardedHost: true }).origin,
     };
   });
-
-export const appContextQueryKey = ["app-context"] as const;
 
 export const appContextQueryOptions = queryOptions({
   queryKey: appContextQueryKey,

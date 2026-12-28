@@ -87,9 +87,9 @@ it("skips per-frame session DB queries for all gameplay commands, honors expiry 
   await send({ type: "connect", data: {} });
   expect(sessionLookups).toBe(1);
 
-  // All 6 gameplay commands skip DB lookups while recently verified.
   await send({ type: "draw", data: { source: "deck" } });
   await send({ type: "draft_update", data: { compositions: [] } });
+  await send({ type: "set_hand_order", data: { round: 1, order: ["5-1-1"] } });
   await send({
     type: "play",
     data: { compositions: [], additions: [], reclaims: [] },
@@ -110,17 +110,16 @@ it("skips per-frame session DB queries for all gameplay commands, honors expiry 
   expect(handled).toEqual([
     "draw",
     "draft_update",
+    "set_hand_order",
     "play",
     "play_and_discard",
     "send_emote",
     "discard",
   ]);
 
-  // Sensitive commands still verify directly against the database.
   await send({ type: "create_room", data: {} });
   expect(sessionLookups).toBe(2);
 
-  // Heartbeat renews verifiedAt and avoids extra per-move lookups even after aging.
   ws.data.login!.verifiedAt = Date.now() - 50_000;
   await sockets.heartbeat();
   expect(sessionLookups).toBe(3);
@@ -128,7 +127,6 @@ it("skips per-frame session DB queries for all gameplay commands, honors expiry 
   await send({ type: "draw", data: { source: "deck" } });
   expect(sessionLookups).toBe(3);
 
-  // Overdue heartbeat verification forces a fresh DB check on gameplay commands.
   ws.data.login!.verifiedAt = Date.now() - 50_000;
   sessionAlive = false;
   await send({ type: "draw", data: { source: "deck" } });
@@ -139,7 +137,6 @@ it("skips per-frame session DB queries for all gameplay commands, honors expiry 
   });
   expect(closed.at(-1)).toEqual({ code: 1008, reason: "auth_required" });
 
-  // Local expiry immediately rejects gameplay commands without hitting the DB.
   ws.readyState = 1;
   ws.data.login!.verifiedAt = Date.now();
   ws.data.login!.expiresAt = Date.now() - 1;

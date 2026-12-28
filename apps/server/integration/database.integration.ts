@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
-import { startGame, forfeit, endWithoutWinner, reportSnapshot } from "@compositions/game";
+import { newDeck, startGame, forfeit, endWithoutWinner, reportSnapshot } from "@compositions/game";
 import {
   analytics,
   bugReport,
@@ -55,6 +55,7 @@ function fixture(mode: "full" | "quick" = "full", userIds = [a, b]): Checkpoint 
       mode,
       0,
       { dealType: "round_robin", cutSize: 0 },
+      newDeck(),
     ),
   };
 }

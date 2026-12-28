@@ -2,6 +2,7 @@ import { infiniteQueryOptions } from "@tanstack/react-query";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { leaderboardKey } from "#/stats/queries";
 import { requestBackend } from "./backend-request";
 
 import {
@@ -41,7 +42,7 @@ export function leaderboardInfiniteOptions(
   scope: LeaderboardScope,
 ) {
   return infiniteQueryOptions({
-    queryKey: ["leaderboard", playerId, metric, scope],
+    queryKey: leaderboardKey(playerId, metric, scope),
     queryFn: ({ pageParam }) => getLeaderboardPage({ data: { cursor: pageParam, metric, scope } }),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,

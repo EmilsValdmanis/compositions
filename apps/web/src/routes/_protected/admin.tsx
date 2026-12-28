@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { AdminBugReportsPage } from "#/components/routes/admin-bug-reports-page";
+import { AdminBugReportsPage } from "#/admin/bug-reports-page";
 import { adminBugReportPageOptions } from "#/lib/admin-bug-reports";
 import { pageTitle } from "#/lib/page-title";
 import { m } from "#/paraglide/messages.js";

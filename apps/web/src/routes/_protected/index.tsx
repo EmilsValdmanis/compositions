@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ProtectedHome } from "#/components/routes/protected-home";
+import { ProtectedHome } from "#/game/protected-home";
+import { ROOM_CODE_LENGTH } from "#/lib/room-code";
 import { pageTitle } from "#/lib/page-title";
 import { m } from "#/paraglide/messages.js";
 import * as z from "zod";
@@ -10,7 +11,7 @@ export const Route = createFileRoute("/_protected/")({
       .string()
       .trim()
       .min(1)
-      .max(6)
+      .max(ROOM_CODE_LENGTH)
       .transform((value) => value.toUpperCase())
       .optional(),
   }),

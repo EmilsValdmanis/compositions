@@ -5,7 +5,7 @@ import ShieldUserIcon from "@hugeicons/core-free-icons/ShieldUserIcon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MAX_PLAYERS } from "@compositions/protocol";
 import { Link, getRouteApi } from "@tanstack/react-router";
-import { useGameWebSocket } from "#/components/game-websocket-provider";
+import { useGameWebSocket } from "#/realtime/game-websocket-provider";
 import { SidebarFriendsList } from "#/components/social/friends-list";
 import {
   Sidebar,
@@ -55,9 +55,17 @@ export function AppSidebar() {
   return (
     <Sidebar side="left" variant="floating" collapsible="icon" className="absolute h-full">
       <SidebarHeader>
-        <div className="sidebar-mark">
-          <img src="/tide/joker.svg" alt="" width="40" height="40" />
-          <span>{m.app_name()}</span>
+        <div className="sidebar-mark flex items-center gap-2 overflow-hidden px-1 pt-1.5 pb-3 text-xl/normal font-extrabold tracking-mark text-brand group-data-[collapsible=icon]:p-0 [@media(height<=30rem)]:max-h-14.5 [@media(height<=30rem)]:group-data-[collapsible=icon]:max-h-0">
+          <img
+            className="size-10 flex-none rounded-circle bg-paper object-contain p-1"
+            src="/tide/joker.svg"
+            alt=""
+            width="40"
+            height="40"
+          />
+          <span className="whitespace-nowrap [text-box:trim-both_cap_alphabetic] group-data-[collapsible=icon]:opacity-0">
+            {m.app_name()}
+          </span>
         </div>
       </SidebarHeader>
 

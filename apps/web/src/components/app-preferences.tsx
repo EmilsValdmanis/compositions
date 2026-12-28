@@ -1,7 +1,7 @@
 import { Preferences } from "@ui-sdk/react/preferences";
 import { MotionConfig } from "motion/react";
 import { useEffect, useSyncExternalStore } from "react";
-import { listenForAudioGesture } from "#/lib/game-sounds";
+import { listenForAudioGesture } from "#/game/audio/game-sounds";
 import { colorScheme, gameHaptics, gameSounds, reducedMotion } from "#/lib/preferences";
 import { shouldReduceMotion, subscribeToReducedMotion } from "#/lib/reduced-motion";
 

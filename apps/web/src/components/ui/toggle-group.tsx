@@ -27,6 +27,7 @@ function ToggleGroup({
   variant,
   size,
   spacing = 2,
+  layout,
   orientation = "horizontal",
   children,
   ...props
@@ -35,6 +36,7 @@ function ToggleGroup({
 } & VariantProps<typeof toggleVariants> & {
     spacing?: number;
     orientation?: "horizontal" | "vertical";
+    layout?: "responsive" | "wrap" | "compact";
   }) {
   return (
     <ToggleGroupPrimitive
@@ -45,6 +47,11 @@ function ToggleGroup({
       style={{ "--gap": spacing } as React.CSSProperties}
       className={cn(
         "group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] data-[spacing=0]:data-[variant=outline]:rounded-3xl data-vertical:flex-col data-vertical:items-stretch",
+        layout === "compact" && "max-[25rem]:*:px-1.5! max-[25rem]:*:text-small",
+        layout === "responsive" &&
+          "@max-stats:w-full @max-stats:*:flex-1 @max-stats:*:px-[0.4rem]! @max-[25rem]:[&_svg]:hidden",
+        layout === "wrap" &&
+          "max-xs:*:px-1! max-xs:*:text-xs/button max-xs:*:text-balance max-xs:*:whitespace-normal",
         className,
       )}
       {...props}
