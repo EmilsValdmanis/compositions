@@ -1,5 +1,13 @@
 import { createColorScheme, createLocalStorage, createPreference } from "@ui-sdk/core";
 
+export const boardTheme = createPreference({
+  values: ["tide", "regatta", "solstice", "coral", "ghostlight"],
+  defaultValue: "tide",
+  attribute: "data-board-theme",
+  global: true,
+  storage: createLocalStorage("compositions.board-theme"),
+});
+
 export const colorScheme = createColorScheme({
   global: true,
   storage: createLocalStorage("theme"),

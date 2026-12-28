@@ -6,7 +6,7 @@ import { usePreference } from "@ui-sdk/react/preferences";
 import { afterEach, expect, it, vi } from "bun:test";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { colorScheme, gameSounds, reducedMotion } from "#/lib/preferences";
+import { boardTheme, colorScheme, gameSounds, reducedMotion } from "#/lib/preferences";
 
 vi.stubGlobal("matchMedia", (query: string) => (query.includes("color-scheme") ? dark : motion));
 const { AppPreferences } = await import("#/components/app-preferences");
@@ -42,15 +42,18 @@ afterEach(() => {
   vi.restoreAllMocks();
   dark.matches = false;
   motion.matches = false;
+  boardTheme.set("tide");
   colorScheme.set("system");
   reducedMotion.set("false");
   gameSounds.set("true");
   localStorage.clear();
+  document.documentElement.removeAttribute("data-board-theme");
   document.documentElement.removeAttribute("data-color-scheme");
   document.documentElement.removeAttribute("data-reduce-motion");
 });
 
 it("applies existing saved preferences before hydration and restores them without mismatches", async () => {
+  localStorage.setItem("compositions.board-theme", "regatta");
   localStorage.setItem("theme", "dark");
   localStorage.setItem("compositions.reduce-motion-enabled", "true");
   localStorage.setItem("compositions.game-sounds-enabled", "false");
@@ -62,12 +65,14 @@ it("applies existing saved preferences before hydration and restores them withou
     localStorage,
     window: {},
   });
+  expect(document.documentElement.dataset.boardTheme).toBe("regatta");
   expect(document.documentElement.dataset.colorScheme).toBe("dark");
   expect(document.documentElement.dataset.reduceMotion).toBe("true");
   const onRecoverableError = vi.fn();
   const root = await act(async () => hydrateRoot(container, <App />, { onRecoverableError }));
   try {
     expect(onRecoverableError).not.toHaveBeenCalled();
+    expect(document.documentElement.dataset.boardTheme).toBe("regatta");
     expect(screen.getByText("dark true false")).toBeTruthy();
     expect(screen.getAllByText("reduced")).toHaveLength(2);
     expect(shouldReduceMotion()).toBe(true);
@@ -113,6 +118,7 @@ it("syncs changes and cleared storage from another tab", () => {
   render(<App />);
   act(() => {
     for (const [key, value] of Object.entries({
+      "compositions.board-theme": "solstice",
       theme: "dark",
       "compositions.reduce-motion-enabled": "true",
       "compositions.game-sounds-enabled": "false",
@@ -121,6 +127,7 @@ it("syncs changes and cleared storage from another tab", () => {
       window.dispatchEvent(new StorageEvent("storage", { key, storageArea: localStorage }));
     }
   });
+  expect(document.documentElement.dataset.boardTheme).toBe("solstice");
   expect(screen.getByText("dark true false")).toBeTruthy();
   expect(shouldReduceMotion()).toBe(true);
   act(() => {
@@ -128,6 +135,7 @@ it("syncs changes and cleared storage from another tab", () => {
     window.dispatchEvent(new StorageEvent("storage", { key: null, storageArea: localStorage }));
   });
   expect(screen.getByText("light false true")).toBeTruthy();
+  expect(document.documentElement.dataset.boardTheme).toBe("tide");
   expect(document.documentElement.dataset.colorScheme).toBe("system");
   expect(document.documentElement.dataset.reduceMotion).toBe("false");
   expect(shouldReduceMotion()).toBe(false);

@@ -12,12 +12,21 @@ import {
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu";
-import { colorScheme } from "#/lib/preferences";
+import { boardTheme, colorScheme } from "#/lib/preferences";
 import { m } from "#/paraglide/messages.js";
 
-const themeOptions = [
+const themeNames = {
+  tide: "High Tide",
+  regatta: "Carnival Quay",
+  solstice: "Solstice",
+  coral: "Bell Reef",
+  ghostlight: "Wrecklight",
+};
+
+const colorSchemes = [
   { value: "light", label: m.theme_light, icon: Sun03Icon },
   { value: "dark", label: m.theme_dark, icon: Moon02Icon },
   { value: "system", label: m.theme_system, icon: ComputerIcon },
@@ -30,7 +39,8 @@ export function ThemeSwitcher({
   className?: string;
   align?: "start" | "center" | "end";
 }) {
-  const { value: theme } = usePreference(colorScheme);
+  const { value: theme } = usePreference(boardTheme);
+  const { value: scheme } = usePreference(colorScheme);
 
   return (
     <DropdownMenu>
@@ -47,14 +57,33 @@ export function ThemeSwitcher({
       >
         <HugeiconsIcon icon={PaletteIcon} strokeWidth={2} aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className="w-44">
+      <DropdownMenuContent align={align} className="w-60">
         <DropdownMenuGroup>
           <DropdownMenuLabel>{m.theme()}</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={theme}
-            onValueChange={(value) => colorScheme.set(value as typeof theme)}
+            onValueChange={(value) => boardTheme.set(value as typeof theme)}
           >
-            {themeOptions.map((option) => (
+            {boardTheme.values.map((value) => (
+              <DropdownMenuRadioItem key={value} value={value}>
+                <img
+                  src={value === "tide" ? "/tide/pilferer.webp" : `/themes/${value}/joker.webp`}
+                  alt=""
+                  className="size-8 shrink-0 rounded-lg bg-paper object-contain p-0.5 ring-1 ring-ink/15"
+                />
+                {themeNames[value]}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{m.color_scheme()}</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={scheme}
+            onValueChange={(value) => colorScheme.set(value as typeof scheme)}
+          >
+            {colorSchemes.map((option) => (
               <DropdownMenuRadioItem key={option.value} value={option.value}>
                 <HugeiconsIcon icon={option.icon} />
                 {option.label()}

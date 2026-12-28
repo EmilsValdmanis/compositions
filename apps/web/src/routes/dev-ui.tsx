@@ -42,18 +42,14 @@ export const Route = createFileRoute("/dev-ui")({
       .optional()
       .catch(undefined),
     state: z.enum(["empty", "placement"]).optional().catch(undefined),
-    theme: z.enum(["regatta", "solstice", "coral", "ghostlight"]).optional().catch(undefined),
   }),
   beforeLoad: () => {
     if (!import.meta.env.DEV) {
       throw redirect({ to: "/" });
     }
   },
-  head: ({ match }) => ({
+  head: () => ({
     meta: [{ title: pageTitle(m.dev_ui()) }],
-    links: match.search.theme
-      ? [{ rel: "stylesheet", href: `/themes/${match.search.theme}/theme.css` }]
-      : [],
   }),
   component: DevUiRoute,
 });

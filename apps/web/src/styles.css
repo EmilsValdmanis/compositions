@@ -5,6 +5,10 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/oxanium";
 @import "./styles/tokens.css";
+@import "./styles/themes/regatta.css";
+@import "./styles/themes/solstice.css";
+@import "./styles/themes/coral.css";
+@import "./styles/themes/ghostlight.css";
 @import "./styles/coast.css";
 @import "./components/ui/sidebar.css";
 @import "./styles/pearl.css";

@@ -1,5 +1,5 @@
 /* Wrecklight · Ghostlight */
-html:root[data-color-scheme] {
+html:root[data-board-theme="ghostlight"] {
   --ocean: light-dark(#18685e, #052731);
   --brand: light-dark(#084944, #98ffe7);
   --edge: light-dark(#082c31, #01121a);
