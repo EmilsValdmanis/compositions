@@ -1,5 +1,5 @@
 /* Solstice · Eclipse */
-html:root[data-color-scheme] {
+html:root[data-board-theme="solstice"] {
   --ocean: light-dark(#7155ad, #271b55);
   --brand: light-dark(#533287, #e9d9ff);
   --edge: light-dark(#371c62, #100b2e);

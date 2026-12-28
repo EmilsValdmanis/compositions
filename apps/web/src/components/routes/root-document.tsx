@@ -1,6 +1,7 @@
+import { useEffect, useRef } from "react";
 import { useIsMobile } from "#/hooks/use-mobile";
 import { usePreference } from "@ui-sdk/react/preferences";
-import { colorScheme } from "#/lib/preferences";
+import { boardTheme, colorScheme } from "#/lib/preferences";
 import { Coast } from "#/components/coast";
 import { HeadContent, Scripts, useLocation } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
@@ -11,8 +12,15 @@ import { Toaster } from "#/components/ui/toast";
 import { getLocale } from "#/paraglide/runtime.js";
 
 function BrowserTheme() {
+  const { value: theme } = usePreference(boardTheme);
   const { resolved } = usePreference(colorScheme);
-  return <meta name="theme-color" content={resolved === "dark" ? "#1c329a" : "#116ceb"} />;
+  const meta = useRef<HTMLMetaElement>(null);
+  useEffect(() => {
+    // Read the resolved color, since the palette token can contain light-dark().
+    if (meta.current)
+      meta.current.content = getComputedStyle(document.documentElement).backgroundColor;
+  }, [theme, resolved]);
+  return <meta ref={meta} name="theme-color" content="#116ceb" />;
 }
 
 export function RootDocument({ children }: { children: React.ReactNode }) {
@@ -24,8 +32,8 @@ export function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <div className="app-shell fixed inset-0 isolate flex h-dvh w-full flex-col overflow-clip">
-          <Coast />
           <AppPreferences>
+            <Coast />
             {children}
             <Toaster />
           </AppPreferences>

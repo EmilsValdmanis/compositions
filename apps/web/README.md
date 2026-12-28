@@ -10,22 +10,23 @@ On the table, tap to select cards and tap a highlighted target to place them. Dr
 
 The TanStack developer controls stay out of narrow viewports and focused previews. To use React Scan on desktop, set `VITE_REACT_SCAN=true` in the local web environment before starting the development server.
 
-## Previewing decks
+## Board themes
 
-The [default board](http://localhost:3000/en/dev-ui?view=board) uses High Tide with The Pilferer. The development route accepts an optional `theme` parameter for the four alternative decks. Use the palette button to switch lighting, and rotate the viewport to check the portrait artwork. Change `view=board` to `view=cards` to see every rank, the jokers and an uncovered back.
+Use the palette button on the sign-in screen or in the game to choose a theme. The browser remembers the theme separately from Light, Dark or System. High Tide is the default.
 
-| Theme | Joker | Board |
-| --- | --- | --- |
-| Carnival Quay | Harbor Fool | [regatta](http://localhost:3000/en/dev-ui?view=board&theme=regatta) |
-| Solstice | Eclipse | [solstice](http://localhost:3000/en/dev-ui?view=board&theme=solstice) |
-| Bell Reef | Eight Bells | [coral](http://localhost:3000/en/dev-ui?view=board&theme=coral) |
-| Wrecklight | Ghostlight | [ghostlight](http://localhost:3000/en/dev-ui?view=board&theme=ghostlight) |
+| Theme | Joker |
+| --- | --- |
+| High Tide | The Pilferer |
+| Carnival Quay | Harbor Fool |
+| Solstice | Eclipse |
+| Bell Reef | Eight Bells |
+| Wrecklight | Ghostlight |
 
-Each folder in [public/themes](public/themes) contains a stylesheet with light and dark colors, four board paintings and the deck artwork. Keep image URLs in the CSS variables root-relative because the browser resolves them in the stylesheet that uses the variable. The theme query only affects the development preview.
+The [theme styles](src/styles/themes) override High Tide's colors and artwork on the document root. Keep the [asset URLs](public/themes) root-relative so they resolve from the compiled stylesheet.
 
-## Checking High Tide
+## Checking the board
 
-- At `/en/dev-ui?view=board`, switch between Light and Dark. Turn on Reduce motion in a signed-in account to check the instant change. On a high-refresh display, measure the transition and card movement at the display's native refresh rate. Frame rates from a 60 Hz preview cannot confirm 120 Hz performance.
+- At `/en/dev-ui?view=board`, change the theme, switch between Light and Dark and rotate the viewport. Use `view=cards` to check the joker, suits and card backs. Turn on Reduce motion in a signed-in account to check the instant change. On a high-refresh display, measure the transition and card movement at the display's native refresh rate. Frame rates from a 60 Hz preview cannot confirm 120 Hz performance.
 - At `/lv/dev-ui?view=results`, start the next round and choose a custom order. On a phone, open Results while preparing the deal. Closing it should preserve the cut and order. The `winner` preview also shows the four-seat rematch lobby.
 - For a real game, open the sign-in preview in two independent browser profiles. Join a Quick game through Share, finish it and vote for a rematch. Check that the dealer rotates and each player sees only their own hand. The [multiplayer notes](../../README.md#playing-together) cover guest access and reconnects.
 

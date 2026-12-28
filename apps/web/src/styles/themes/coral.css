@@ -1,5 +1,5 @@
 /* Bell Reef · Eight Bells */
-html:root[data-color-scheme] {
+html:root[data-board-theme="coral"] {
   --ocean: light-dark(#4b4591, #291d56);
   --brand: light-dark(#573077, #d4fff8);
   --edge: light-dark(#401956, #190c36);

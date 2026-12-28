@@ -1,5 +1,5 @@
 /* Carnival Quay · Harbor Fool */
-html:root[data-color-scheme] {
+html:root[data-board-theme="regatta"] {
   --ocean: light-dark(#087d83, #07384a);
   --brand: light-dark(#005d63, #9df6e3);
   --edge: light-dark(#044148, #061c29);

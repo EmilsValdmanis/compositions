@@ -2,7 +2,7 @@ import { Preferences } from "@ui-sdk/react/preferences";
 import { MotionConfig } from "motion/react";
 import { useEffect, useSyncExternalStore } from "react";
 import { listenForAudioGesture } from "#/game/audio/game-sounds";
-import { colorScheme, gameHaptics, gameSounds, reducedMotion } from "#/lib/preferences";
+import { boardTheme, colorScheme, gameHaptics, gameSounds, reducedMotion } from "#/lib/preferences";
 import { shouldReduceMotion, subscribeToReducedMotion } from "#/lib/reduced-motion";
 
 export function AppPreferences({ children }: { children: React.ReactNode }) {
@@ -10,7 +10,7 @@ export function AppPreferences({ children }: { children: React.ReactNode }) {
   const reduce = useSyncExternalStore(subscribeToReducedMotion, shouldReduceMotion, () => false);
 
   return (
-    <Preferences preferences={[colorScheme, reducedMotion, gameSounds, gameHaptics]}>
+    <Preferences preferences={[boardTheme, colorScheme, reducedMotion, gameSounds, gameHaptics]}>
       <MotionConfig reducedMotion={reduce ? "always" : "never"}>{children}</MotionConfig>
     </Preferences>
   );
