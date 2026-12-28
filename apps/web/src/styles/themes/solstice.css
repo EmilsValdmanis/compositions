@@ -49,5 +49,9 @@ html:root[data-board-theme="solstice"] {
   --scene-night: url("/themes/solstice/night.webp");
   --scene-day-portrait: url("/themes/solstice/day-portrait.webp");
   --scene-night-portrait: url("/themes/solstice/night-portrait.webp");
+  --scene-day-4k: url("/themes/solstice/day-4k.avif");
+  --scene-night-4k: url("/themes/solstice/night-4k.avif");
+  --scene-day-portrait-4k: url("/themes/solstice/day-portrait-4k.avif");
+  --scene-night-portrait-4k: url("/themes/solstice/night-portrait-4k.avif");
   --scene-horizon-portrait: 32%;
 }

@@ -12,7 +12,7 @@ The TanStack developer controls stay out of narrow viewports and focused preview
 
 ## Board themes
 
-Use the palette button on the sign-in screen or in the game to choose a theme. The browser remembers the theme separately from Light, Dark or System. High Tide is the default.
+Open Appearance with the palette button on the sign-in screen or in the game. Choose Light, Dark or System to see the matching previews, then pick a board theme. The browser remembers both settings separately. High Tide is the default.
 
 | Theme | Joker |
 | --- | --- |
@@ -22,7 +22,7 @@ Use the palette button on the sign-in screen or in the game to choose a theme. T
 | Bell Reef | Eight Bells |
 | Wrecklight | Ghostlight |
 
-The [theme styles](src/styles/themes) override High Tide's colors and artwork on the document root. Keep the [asset URLs](public/themes) root-relative so they resolve from the compiled stylesheet.
+The [theme styles](src/styles/themes) override High Tide's colors and artwork on the document root. Keep the [asset URLs](public/themes) root-relative so they resolve from the compiled stylesheet. Supply day and night scenes in both orientations. The [board stylesheet](src/styles/coast.css) selects the 4K AVIFs for large or high-density screens and the smaller WebPs for phones. The picker uses separate `preview-*.webp` thumbnails.
 
 ## Checking the board
 

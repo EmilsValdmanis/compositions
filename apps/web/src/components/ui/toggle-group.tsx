@@ -10,19 +10,20 @@ import { cn } from "cn";
 
 import { toggleVariants } from "#/components/ui/toggle";
 
-const ToggleGroupContext = React.createContext<
-  VariantProps<typeof toggleVariants> & {
-    spacing?: number;
-    orientation?: "horizontal" | "vertical";
-  }
->({
+type GroupStyle = VariantProps<typeof toggleVariants> & {
+  spacing?: number;
+  orientation?: "horizontal" | "vertical";
+  layout?: "responsive" | "wrap" | "compact" | "segmented" | "list";
+};
+
+const ToggleGroupContext = React.createContext<GroupStyle>({
   size: "default",
   variant: "default",
   spacing: 2,
   orientation: "horizontal",
 });
 
-function ToggleGroup({
+function ToggleGroup<T extends string = string>({
   className,
   variant,
   size,
@@ -31,13 +32,9 @@ function ToggleGroup({
   orientation = "horizontal",
   children,
   ...props
-}: Omit<React.ComponentProps<typeof ToggleGroupPrimitive>, "children"> & {
+}: Omit<React.ComponentProps<typeof ToggleGroupPrimitive<T>>, "children"> & {
   children?: React.ReactNode;
-} & VariantProps<typeof toggleVariants> & {
-    spacing?: number;
-    orientation?: "horizontal" | "vertical";
-    layout?: "responsive" | "wrap" | "compact";
-  }) {
+} & GroupStyle) {
   return (
     <ToggleGroupPrimitive
       data-variant={variant}
@@ -52,11 +49,13 @@ function ToggleGroup({
           "@max-stats:w-full @max-stats:*:flex-1 @max-stats:*:px-[0.4rem]! @max-[25rem]:[&_svg]:hidden",
         layout === "wrap" &&
           "max-xs:*:px-1! max-xs:*:text-xs/button max-xs:*:text-balance max-xs:*:whitespace-normal",
+        layout === "segmented" && "w-auto rounded-chip bg-muted p-0.75",
+        layout === "list" && "w-full",
         className,
       )}
       {...props}
     >
-      <ToggleGroupContext.Provider value={{ variant, size, spacing, orientation }}>
+      <ToggleGroupContext.Provider value={{ variant, size, spacing, orientation, layout }}>
         {children}
       </ToggleGroupContext.Provider>
     </ToggleGroupPrimitive>
@@ -83,6 +82,10 @@ function ToggleGroupItem({
           variant: context.variant || variant,
           size: context.size || size,
         }),
+        context.layout === "segmented" &&
+          "min-w-0 flex-1 gap-1.25 rounded-lg px-1 text-(length:--text-small) font-strong text-muted-foreground hover:bg-accent aria-pressed:shadow-xs max-[18rem]:gap-0.75 max-[18rem]:text-xs",
+        context.layout === "list" &&
+          "h-auto min-h-13.5 justify-start gap-3.5 rounded-chip py-1.5 pr-3 pl-1.75 font-bold tracking-[-0.01em] whitespace-normal aria-pressed:bg-accent aria-pressed:text-accent-foreground aria-pressed:hover:bg-accent aria-pressed:hover:text-accent-foreground max-xs:min-h-12.25 max-xs:gap-2.5 max-xs:py-1 short-landscape:min-h-10 short-landscape:py-0.5",
         className,
       )}
       {...props}
