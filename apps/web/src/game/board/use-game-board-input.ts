@@ -6,7 +6,13 @@ import { useCardDrag } from "#/game/board/drag/use-card-drag";
 import { createDragStore, type DragSource } from "#/game/board/drag/drag-store";
 import { type CardSnapshot } from "@compositions/protocol";
 import { type HandEntry, FACE_DOWN_CARD } from "#/game/cards/card";
-import { DISCARD_DROP_ID, HAND_DROP_ID, DRAW_DRAG_IDS } from "#/game/board/drag/drop-targets";
+import { applyPlacement, placements } from "./drafts/placement";
+import {
+  tableIndexFromDropId,
+  DISCARD_DROP_ID,
+  HAND_DROP_ID,
+  DRAW_DRAG_IDS,
+} from "#/game/board/drag/drop-targets";
 import { draftTarget, placeDraftCard, type DraftTarget } from "#/game/board/drag/drop";
 import {
   type DraftComposition,
@@ -38,7 +44,7 @@ export function useGameBoardInput(
   const [dragStore] = useState(createDragStore);
   const [drag, setDrag] = useState<ActiveDrag | null>(null);
   const didReorder = useRef(false);
-  const board = useGameBoard(options, drag !== null);
+  const board = useGameBoard(options, drag?.baselineOrder);
   const { hand, staged, draftCompositions, moveCard, updateDraft } = board;
   const selection = useBoardSelection(options, board, boardRef);
   const menu = selection.handMenu;
@@ -62,7 +68,17 @@ export function useGameBoardInput(
         options: { enabled: canUseHand, requireReset: true },
       },
       {
-        hotkey: { default: "R", alternates: ["Mod+Z"] },
+        hotkey: "Mod+Z",
+        callback: () => menu?.undo?.(),
+        options: { enabled: () => !!menu?.undo && canUseHand() },
+      },
+      {
+        hotkey: { default: "Mod+Shift+Z", alternates: ["Mod+Y"] },
+        callback: () => menu?.redo?.(),
+        options: { enabled: () => !!menu?.redo && canUseHand() },
+      },
+      {
+        hotkey: "R",
         callback: () => menu?.reset?.(),
         options: { enabled: () => !!menu?.reset && canUseHand() },
       },
@@ -121,7 +137,11 @@ export function useGameBoardInput(
     if (preview && reordering) return false;
 
     const order = handEntryOrder(row.displayEntries);
-    if (reordering && (target.overKey ?? order.at(-1)) === key) return true;
+    if (reordering && (target.overKey ?? order.at(-1)) === key) {
+      // The card can already occupy the last slot when released over padding.
+      updateDraft((current) => current);
+      return true;
+    }
     // A joker dropped on either end of a sorted run extends that end.
     // Put the low card first when inserting before it in ascending order.
     if (
@@ -219,7 +239,27 @@ export function useGameBoardInput(
       return;
     }
     const target = draftTarget(id, staged);
-    if (!target || !board.allEntryByKey.has(key)) {
+    const tableIndex =
+      target?.type === "table"
+        ? target.target.compositionIndex
+        : (staged.get(id)?.tableIndex ?? tableIndexFromDropId(id));
+    const row = tableIndex === null ? undefined : board.table.compositions[tableIndex];
+    const entry = board.allEntryByKey.get(key);
+    // Only an edit within the same row should preserve manual placement.
+    const source = baselineDrafts.find((draft) => draft.handKeys.includes(key));
+    if (row && entry && game && source?.tableIndex !== row.tableIndex) {
+      const choices = placements(row.snapshot, row.draft, [entry]);
+      const choice = choices[0];
+      if (choices.length === 1 && choice) {
+        playGameSound("card-place");
+        const id = board.newDraftId();
+        updateDraft(() =>
+          applyPlacement(baselineDrafts, game.activeCompositions, row.tableIndex, choice, id),
+        );
+        return;
+      }
+    }
+    if (!target || !entry) {
       board.orderHand(baselineOrder);
       updateDraft(() => baselineDrafts);
       return;

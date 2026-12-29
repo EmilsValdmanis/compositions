@@ -2,7 +2,6 @@ import Cancel01Icon from "@hugeicons/core-free-icons/Cancel01Icon";
 import Cards02Icon from "@hugeicons/core-free-icons/Cards02Icon";
 import Tick02Icon from "@hugeicons/core-free-icons/Tick02Icon";
 import SkullIcon from "@hugeicons/core-free-icons/SkullIcon";
-import Sorting05Icon from "@hugeicons/core-free-icons/Sorting05Icon";
 import UndoIcon from "@hugeicons/core-free-icons/UndoIcon";
 import UserAdd01Icon from "@hugeicons/core-free-icons/UserAdd01Icon";
 import UserIcon from "@hugeicons/core-free-icons/UserIcon";
@@ -128,7 +127,7 @@ function PlayerAvatar({
     </Avatar>
   );
 
-  if (!player.userId && !hand) return avatar;
+  if (!player.userId && !hand?.clear && !hand?.reset) return avatar;
 
   return (
     <DropdownMenu>
@@ -149,12 +148,6 @@ function PlayerAvatar({
       <DropdownMenuContent align="start" className="w-52">
         <DropdownMenuGroup>
           <DropdownMenuLabel>{player.name}</DropdownMenuLabel>
-          {hand ? (
-            <DropdownMenuItem onSelect={hand.sort}>
-              <HugeiconsIcon icon={Sorting05Icon} />
-              {hand.byRank ? m.board_sort_rank() : m.board_sort_suit()}
-            </DropdownMenuItem>
-          ) : null}
           {hand?.clear ? (
             <DropdownMenuItem onSelect={hand.clear}>
               <HugeiconsIcon icon={Cancel01Icon} />

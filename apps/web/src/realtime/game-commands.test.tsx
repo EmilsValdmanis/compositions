@@ -227,39 +227,74 @@ describe("Game commands", () => {
     });
   });
 
-  it("keeps passive draft rejections silent even after an intervening state broadcast", async () => {
-    const socket = await connectHarness();
-    await act(async () => socket.open());
-
-    fireEvent.click(screen.getByRole("button", { name: "Sync drafts" }));
-
-    await act(async () => {
-      socket.message({ type: "game_state", data: { game: null } });
-      socket.message({
-        type: "error",
-        data: {
-          action: "draft_update",
-          code: "not_your_turn",
-          message: "not your turn",
-        },
-      });
-    });
-
-    expect(screen.getByTestId("last-error").textContent).toBe("");
-    expect(screen.getByTestId("last-error-code").textContent).toBe("");
+  it("keeps background sync failures silent while the socket is opening or fails to send", () => {
+    const { result } = renderHook(() => useGameWebSocket(), { wrapper: GameWebSocketProvider });
+    act(() => result.current.connect());
+    const socket = sockets[0]!;
+    const sync = () => {
+      result.current.setHandOrder(1, []);
+      result.current.updateTurnDrafts({ compositions: [] });
+    };
+    act(sync);
+    expect(result.current.state.lastErrorCode).toBeNull();
+    act(() => socket.open());
+    socket.send = () => {
+      throw new Error("send failed");
+    };
+    act(sync);
+    expect(result.current.state.lastErrorCode).toBeNull();
+    act(() => result.current.drawFromDeck());
+    expect(result.current.state.lastErrorCode).toBe("send_failed");
   });
 
-  it("still presents not-your-turn errors from explicit player actions", async () => {
-    const socket = await connectHarness();
-    await act(async () => socket.open());
+  it.each(["draft_update", "set_hand_order"])(
+    "keeps passive %s rejections silent after a state broadcast",
+    async (action) => {
+      const socket = await connectHarness();
+      await act(async () => socket.open());
 
+      fireEvent.click(screen.getByRole("button", { name: "Sync drafts" }));
+
+      await act(async () => {
+        socket.message({ type: "game_state", data: { game: null } });
+        socket.message({
+          type: "error",
+          data: {
+            action,
+            code: "not_your_turn",
+            message: "not your turn",
+          },
+        });
+      });
+
+      expect(screen.getByTestId("last-error").textContent).toBe("");
+      expect(screen.getByTestId("last-error-code").textContent).toBe("");
+    },
+  );
+
+  it("routes draft errors to the submitting board and reports unrelated errors globally", async () => {
+    const { result } = renderHook(() => useGameWebSocket(), { wrapper: GameWebSocketProvider });
+    act(() => result.current.connect());
+    const socket = sockets[0]!;
+    act(() => socket.open());
+    const play = { compositions: [], additions: [], reclaims: [] };
     await act(async () => {
+      const reply = result.current.playTableAndDiscard(play, 0, { rank: 7, suit: 2 });
+      const { requestId } = JSON.parse(socket.sent.at(-1)!);
       socket.message({
         type: "error",
-        data: { action: "discard", code: "not_your_turn", message: "not your turn" },
+        data: { action: "play_and_discard", requestId, code: "invalid_composition" },
+      });
+      await expect(reply).rejects.toThrow("invalid_composition");
+    });
+    expect(result.current.state.lastErrorCode).toBeNull();
+
+    act(() => {
+      socket.message({
+        type: "error",
+        data: { action: "play_and_discard", code: "not_your_turn" },
       });
     });
-
-    expect(screen.getByTestId("last-error-code").textContent).toBe("not_your_turn");
+    expect(result.current.state.lastErrorCode).toBe("not_your_turn");
   });
 });

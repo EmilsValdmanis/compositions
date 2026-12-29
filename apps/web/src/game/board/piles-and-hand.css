@@ -87,19 +87,13 @@
   translate: 0 calc(-1 * var(--hand-lift));
 }
 .hand-cell .pearl-card[data-required]::after {
-  content: "!";
+  content: "";
   position: absolute;
   left: 5%;
   bottom: 4%;
-  display: grid;
-  place-content: center;
-  width: clamp(1.125rem, calc(var(--card-width) * 0.28), 1.65rem);
+  width: clamp(0.5rem, calc(var(--card-width) * 0.15), 0.875rem);
   aspect-ratio: 1;
   border-radius: 50%;
-  font-size: clamp(0.85rem, calc(var(--card-width) * 0.24), 1.375rem);
-  line-height: 1;
-  font-weight: 850;
-  color: var(--action-foreground);
   background: var(--action);
   border: 1.5px solid var(--ink);
   pointer-events: none;

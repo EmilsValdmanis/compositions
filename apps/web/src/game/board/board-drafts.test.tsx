@@ -10,6 +10,7 @@ import {
   dragOver,
   dragStart,
   handOrder,
+  historyShortcut,
   pointer,
 } from "./test/gestures";
 
@@ -32,7 +33,11 @@ describe("GameBoardView draft returns", () => {
     );
 
     await act(async () => dragStart("2-0-1"));
+    await act(async () => dragOver("3-0-1"));
     await act(async () => dragEnd("new-composition-drop-zone"));
+    historyShortcut("undo");
+    expect(handOrder()).toEqual(["1-0-1", "2-0-1", "3-0-1"]);
+    historyShortcut("redo");
     await act(async () => dragStart("3-0-1"));
     await act(async () => dragEnd("2-0-1"));
 
@@ -130,9 +135,6 @@ describe("GameBoardView draft synchronization", () => {
     );
     await flushDraftSync();
     expect(onUpdateTurnDrafts).toHaveBeenCalledTimes(2);
-    fireEvent.click(view.getByRole("button", { name: "Open Avery’s menu" }));
-    expect(await view.findByRole("menuitem", { name: "Sort by rank" })).toBeTruthy();
-    expect(view.queryByRole("menuitem", { name: "Reset" })).toBeNull();
   });
 
   it("clears any stale server draft when remounting mid-turn after drawing", async () => {
@@ -198,7 +200,7 @@ describe("GameBoardView draft synchronization", () => {
   it("does not re-render hand or pile cards when hovering across table and discard drop targets", async () => {
     const game = makeGame(
       [
-        { rank: 1, suit: 0 },
+        { rank: 9, suit: 3 },
         { rank: 2, suit: 0 },
         { rank: 3, suit: 0 },
       ],
@@ -228,7 +230,7 @@ describe("GameBoardView draft synchronization", () => {
       },
     );
     render(<GameBoardView {...boardDefaults()} game={game} onUpdateTurnDrafts={vi.fn()} />);
-    await act(async () => dragStart("1-0-1"));
+    await act(async () => dragStart("9-3-1"));
     using cardRenderSpy = vi.spyOn(gameCardModule, "gameCardProps");
     for (const target of [
       "table-composition-0",

@@ -1,10 +1,7 @@
 import { use } from "react";
-import {
-  compose,
-  keyedCards,
-  isValidDraftComposition,
-  canReclaimJokerWithCard,
-} from "@compositions/game";
+import { keyedCards, canReclaimJokerWithCard } from "@compositions/game";
+import { placements, previewGroup } from "./drafts/placement";
+import { Button } from "#/components/ui/button";
 import { BoardSelection } from "./selection-context";
 import { m } from "#/paraglide/messages.js";
 import { cardName } from "#/game/cards/card-name";
@@ -14,11 +11,7 @@ import { AnimatePresence, motion } from "motion/react";
 import type { CompositionSnapshot, PlayerSnapshot } from "@compositions/protocol";
 import { GameCard, type GameCardProps } from "#/game/cards/game-card";
 import { SortableCard } from "#/game/board/drag/card-input";
-import {
-  cardsWithTableDraft,
-  planTableDraft,
-  type TableDraftPlan,
-} from "#/game/board/drafts/table-draft";
+import { type TableDraftPlan } from "#/game/board/drafts/table-draft";
 import { AddActivityLabel, NewActivityLabel, ReclaimActivityLabel } from "./activity-labels";
 import {
   spectatorCardEnter,
@@ -87,26 +80,25 @@ export function CompositionRow({
     [];
   const additionsAtStart = descending ? appended.toReversed() : prepended;
   const additionsAtEnd = descending ? prepended.toReversed() : appended;
-  const currentCards = draft ? cardsWithTableDraft(composition, draft) : composition.cards;
-  const preview = draft ? compose(currentCards, composition.type) : composition;
+  const preview = previewGroup(composition, draft);
   const complete = preview?.complete ?? false;
   // A staged third suit resolves an ambiguous set joker. Runs keep their original assignments.
   const stagedSet = draft && preview?.type === "set" ? preview : undefined;
   const jokerSource = stagedSet ?? composition;
   const replacement = draggedCard ?? selectedCard;
-  // Only surface tap shortcuts on matching groups. Drag targets stay in
-  // place so a player can still build a draft in any order.
-  const selected = selection?.selected;
-  const showAdd = Boolean(
-    dropTargetsEnabled &&
-    selected?.length &&
-    isValidDraftComposition(
-      composition.type === "set" && !draft && composition.cards.some((card) => card.isJoker)
-        ? cardsWithTableDraft(composition, planTableDraft(composition, { entries: selected }))
-        : [...currentCards, ...selected.map((entry) => entry.card)],
-      composition.type,
-    ),
-  );
+  const choices =
+    dropTargetsEnabled && selection?.selected.length
+      ? placements(composition, draft, selection.selected)
+      : [];
+  const unique = choices.length === 1 ? choices[0] : undefined;
+  const high = choices[0];
+  const low = choices.at(-1);
+  const onStart = high?.start.length ? () => selection?.placeOnTable(index, high) : undefined;
+  const onEnd = low?.end.length ? () => selection?.placeOnTable(index, low) : undefined;
+  const dragChoices =
+    draggedCard && hovering
+      ? placements(composition, draft, [{ key: "drag", card: draggedCard, sourceIndex: -1 }])
+      : [];
 
   return (
     <div
@@ -124,12 +116,22 @@ export function CompositionRow({
           <CompositionEdgeDropTarget
             compositionIndex={index}
             edge="start"
-            showButton={showAdd && composition.type === "run"}
-            visible={hovering}
-            active={startActive}
+            onPlace={onStart}
+            visible={hovering && dragChoices.some((choice) => choice.start.length)}
+            active={dragChoices.length === 1 ? Boolean(dragChoices[0]?.start.length) : startActive}
           />
         ) : null}
 
+        {unique && selection ? (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            data-place-composition=""
+            className="absolute inset-0 z-1 cursor-pointer rounded-card"
+            onClick={() => selection.placeOnTable(index, unique)}
+          />
+        ) : null}
         <div className="composition-card-track" data-complete={complete}>
           {additionsAtStart.length > 0 || !stagedEntriesInteractive ? (
             <CompositionEdgeDraftZone
@@ -252,13 +254,28 @@ export function CompositionRow({
           <CompositionEdgeDropTarget
             compositionIndex={index}
             edge="end"
-            showButton={showAdd}
-            visible={hovering}
-            active={endActive}
+            onPlace={onEnd}
+            visible={hovering && dragChoices.some((choice) => choice.end.length)}
+            active={dragChoices.length === 1 ? Boolean(dragChoices[0]?.end.length) : endActive}
           />
         ) : null}
       </div>
 
+      {choices.length > 2 ? (
+        <div className="flex items-center gap-1">
+          {choices.slice(1, -1).map((choice) => (
+            <Button
+              key={choice.start.length}
+              variant="raised"
+              size="xs"
+              aria-label={m.board_split_run({ high: choice.start.length, low: choice.end.length })}
+              onClick={() => selection?.placeOnTable(index, choice)}
+            >
+              ← {choice.start.length} · {choice.end.length} →
+            </Button>
+          ))}
+        </div>
+      ) : null}
       {addition || additionsAtStart.length > 0 || additionsAtEnd.length > 0 ? (
         <AddActivityLabel players={players} playerId={addition?.playerId ?? stagedEntryPlayerId} />
       ) : null}

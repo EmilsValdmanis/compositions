@@ -138,3 +138,14 @@ export function gameErrorMessage(code: unknown) {
       return m.error_unknown();
   }
 }
+
+export function isDraftError(code: string | undefined) {
+  return (
+    code === "invalid_composition" ||
+    code === "cards_not_in_hand" ||
+    code === "initial_points" ||
+    code === "initial_own_composition" ||
+    code === "keep_final_discard" ||
+    code === "use_drawn_discard"
+  );
+}

@@ -1,3 +1,6 @@
+import { use } from "react";
+import Sorting05Icon from "@hugeicons/core-free-icons/Sorting05Icon";
+import { BoardSelection } from "#/game/board/selection-context";
 import Flag02Icon from "@hugeicons/core-free-icons/Flag02Icon";
 import SkullIcon from "@hugeicons/core-free-icons/SkullIcon";
 import RankingIcon from "@hugeicons/core-free-icons/RankingIcon";
@@ -30,6 +33,17 @@ import {
 import { P } from "#/components/typography";
 import { getUserInitials } from "#/lib/utils";
 import { m } from "#/paraglide/messages.js";
+
+function SortHandButton() {
+  const menu = use(BoardSelection)?.handMenu;
+  if (!menu) return null;
+  const label = menu.byRank ? m.board_sort_rank() : m.board_sort_suit();
+  return (
+    <Button variant="raised" size="icon" aria-label={label} title={label} onClick={menu.sort}>
+      <HugeiconsIcon icon={Sorting05Icon} />
+    </Button>
+  );
+}
 
 function SpectatorCount({ count }: { count: number }) {
   if (count <= 0) return null;
@@ -169,19 +183,24 @@ export function GameBoardPlayers({
     <>
       <HeaderTools>
         <div className="flex w-full items-center gap-(--tool-gap)">
-          <div className="round-info flex items-center gap-(--tool-gap) @max-[17rem]/toolbar:[&>.round-chip]:px-2.5">
+          <div className="round-info flex items-center gap-(--tool-gap) @max-[17rem]/toolbar:[&>.round-chip]:px-2.5 @max-[10rem]/toolbar:[&>.round-chip]:px-1.5">
             {game ? (
               <span
                 className="round-chip inline-flex h-(--tool-size) items-center justify-center gap-1.5 rounded-full bg-card px-3.5 text-round font-extrabold text-brand shadow-tide [@media(width<=30rem)]:gap-1 [@media(width<=30rem)]:px-round [@media(width<=30rem)]:text-compact @max-[17rem]/toolbar:gap-1"
                 aria-label={m.round() + " " + game.round}
               >
-                <HugeiconsIcon icon={Flag02Icon} className="w-4.5" aria-hidden="true" />
+                <HugeiconsIcon
+                  icon={Flag02Icon}
+                  className="w-4.5 @max-[10rem]/toolbar:hidden"
+                  aria-hidden="true"
+                />
                 <span className="@max-[17rem]/toolbar:hidden">{m.round()}</span> {game.round}
               </span>
             ) : null}
             <SpectatorCount count={spectatorCount} />
           </div>
           <div className="ml-auto flex items-center gap-(--tool-gap)">
+            <SortHandButton />
             {canSendEmote ? <PlayerEmotePicker raised onSendEmote={onSendEmote} /> : null}
             {game ? <GameScoreboard game={game} players={players} /> : null}
           </div>

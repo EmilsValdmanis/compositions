@@ -11,6 +11,12 @@ export const pointer = {
   clientY: 0,
 };
 
+export function historyShortcut(action: "undo" | "redo") {
+  const keys = { key: "z", ctrlKey: true, shiftKey: action === "redo" };
+  fireEvent.keyDown(document.body, keys);
+  fireEvent.keyUp(document.body, keys);
+}
+
 export function handOrder() {
   return Array.from(
     document.querySelectorAll<HTMLElement>("[data-hand-key]"),

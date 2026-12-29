@@ -25,7 +25,7 @@ export function SortableCard({
       dragId={id}
       data-drop-id={dropTarget ? id : undefined}
       data-required={required || undefined}
-      aria-description={required ? m.error_use_drawn_discard() : undefined}
+      aria-description={required ? m.board_picked_up() : undefined}
       onClick={() => selection?.toggle(id)}
       aria-pressed={
         size === "hand" && selection?.canSelect ? selection.keys.includes(id) : undefined

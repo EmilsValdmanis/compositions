@@ -27,22 +27,34 @@ it("discards the selected card by value when its hand index is stale", async () 
   expect(board!.game!.discardPile[0]).toEqual(selected);
 });
 
-it("removes only the submitted copy of a card from the development hand", async () => {
+it("keeps the development hand intact when discarding with an incomplete group", async () => {
+  render(<DevGameUi />);
+  const game = board.game!;
+  const result = await board.onPlayTableAndDiscard(
+    { compositions: [{ cards: [game.hand[0]!, game.hand[2]!] }], additions: [], reclaims: [] },
+    game.hand.length - 3,
+    game.hand.at(-1)!,
+  );
+  expect(result?.ok).toBe(false);
+  expect(board.game).toBe(game);
+});
+
+it("removes only the submitted cards from the development hand", async () => {
   render(<DevGameUi />);
   const hand = board!.game!.hand;
-  const selected = hand[0]!;
+  const selected = hand.slice(0, 3).map((card) => ({ ...card }));
   await act(async () => {
     await board.onPlayTableAndDiscard(
       {
-        compositions: [{ cards: [{ ...selected }] }],
+        compositions: [{ cards: selected }],
         additions: [],
         reclaims: [],
       },
-      hand.length - 2,
+      hand.length - 4,
       hand.at(-1)!,
     );
   });
-  expect(board!.game!.hand).toEqual(hand.slice(1, -1));
+  expect(board!.game!.hand).toEqual(hand.slice(3, -1));
   expect(board!.game!.discardPile[0]).toEqual(hand.at(-1)!);
-  expect(board!.game!.activeCompositions.at(-1)?.cards).toEqual([selected]);
+  expect(board!.game!.activeCompositions.at(-1)?.cards).toEqual(selected);
 });

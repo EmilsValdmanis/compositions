@@ -1,6 +1,6 @@
 import { useDraftSort } from "#/game/board/drag/drag-store";
 import { draftCompositionDropId } from "#/game/board/drag/drop-targets";
-import { minimumOpeningPoints } from "@compositions/game";
+import { compose, minimumOpeningPoints } from "@compositions/game";
 import { AnimatePresence, motion } from "motion/react";
 import { use, type ReactNode, type RefObject } from "react";
 import type { DraftedCompositionView } from "./views";
@@ -141,6 +141,13 @@ function EditableNewDraft({
   const selection = use(BoardSelection);
   const dropId = draftCompositionDropId(composition.id);
   const sort = useDraftSort(dropId, composition.displayEntries);
+  const canAdd =
+    selection?.selected.length &&
+    compose(
+      [...composition.entries, ...selection.selected].map((entry) => entry.card),
+      undefined,
+      true,
+    );
   return (
     <div className="w-fit rounded-3xl">
       <GameBoardDraftDropZone
@@ -148,13 +155,13 @@ function EditableNewDraft({
         completedComposition={complete}
         className={cn(
           draftPanel,
-          "aria-invalid:border-ruby aria-invalid:bg-draft-invalid aria-invalid:ring-1 aria-invalid:ring-destructive/30",
+          "aria-invalid:border-ruby aria-invalid:bg-draft-invalid aria-invalid:border-solid aria-invalid:ring-2 aria-invalid:ring-ruby",
           "data-[over=true]:border-pearl data-[over=true]:bg-draft-hover",
         )}
         invalid={invalid}
       >
         <DraftHeader players={players} points={pointTotal}>
-          {selection?.selected.length ? (
+          {canAdd ? (
             <CompositionAction
               placement="draft"
               label={m.board_add_draft({ number })}
