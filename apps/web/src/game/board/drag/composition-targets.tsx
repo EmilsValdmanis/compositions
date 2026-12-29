@@ -1,5 +1,3 @@
-import { use } from "react";
-import { BoardSelection } from "#/game/board/selection-context";
 import { m } from "#/paraglide/messages.js";
 import type { HandEntry } from "#/game/cards/card";
 import { AnimatePresence, motion } from "motion/react";
@@ -123,7 +121,7 @@ function DropMarker({ visible, active }: { visible: boolean; active: boolean }) 
     <span
       className={cn(
         "drop-marker pointer-events-none grid aspect-square w-6.5 place-items-center rounded-circle border-2 text-(length:--text-plus)/none font-extrabold",
-        visible || active ? "opacity-100" : "scale-80 opacity-0",
+        visible ? "opacity-100" : "scale-80 opacity-0",
         active
           ? "scale-115 border-pearl bg-ink text-pearl outline-3 outline-action"
           : "border-ink bg-pearl text-ink",
@@ -140,18 +138,18 @@ function DropMarker({ visible, active }: { visible: boolean; active: boolean }) 
 export function CompositionEdgeDropTarget({
   compositionIndex,
   edge,
-  showButton,
+  onPlace,
   visible,
   active,
 }: {
   compositionIndex: number;
   edge: "start" | "end";
-  showButton: boolean;
+  onPlace: (() => void) | undefined;
   visible: boolean;
   active: boolean;
 }) {
   const edgeDropId = tableCompositionEdgeDropId(compositionIndex, edge);
-  const selection = use(BoardSelection);
+
   const label = edge === "start" ? m.board_add_start : m.board_add_end;
 
   return (
@@ -166,14 +164,14 @@ export function CompositionEdgeDropTarget({
         active ? "pointer-events-auto" : null,
       )}
     >
-      {showButton && selection ? (
+      {onPlace ? (
         <CompositionAction
           placement={edge}
           label={label({ number: compositionIndex + 1 })}
-          onClick={() => selection.place({ type: "table", target: { compositionIndex, edge } })}
+          onClick={onPlace}
         />
       ) : (
-        <DropMarker visible={visible} active={active} />
+        <DropMarker visible={visible} active={active && visible} />
       )}
     </GameBoardDraftDropZone>
   );

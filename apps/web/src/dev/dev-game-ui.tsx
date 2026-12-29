@@ -249,7 +249,9 @@ export function DevGameUi({ preview }: { preview?: DevPreview } = {}) {
       ) < minimumOpeningPoints
     )
       return { action: "play_and_discard", playerId: resolvedPerspectiveId, ok: false };
-    updateGame((current) => discardFromHand(applyTablePlay(current, play), cardIndex, card));
+    const played = game && applyTablePlay(game, play);
+    if (!played) return { action: "play_and_discard", playerId: resolvedPerspectiveId, ok: false };
+    setGameOverride(discardFromHand(played, cardIndex, card));
 
     return {
       action: "play_and_discard",

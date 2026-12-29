@@ -1,3 +1,4 @@
+import { isDraftError } from "./game-error-messages";
 import { createStore } from "@tanstack/store";
 import {
   isSocialAction,
@@ -16,6 +17,7 @@ import {
 import {
   clearError,
   initialLobbyState,
+  isBoardSync,
   reduceIncomingMessage,
   withError,
 } from "./game-lobby-state";
@@ -122,16 +124,17 @@ export function createGameConnection() {
   }
 
   function send<K extends CommandName>(type: K, data: CommandData<K>, requestId?: string) {
+    const silent = isBoardSync(type);
     if (socket?.readyState !== WebSocket.OPEN) {
-      store.setState((state) => withError(state, "connection_unavailable"));
+      if (!silent) store.setState((state) => withError(state, "connection_unavailable"));
       return "connection_unavailable";
     }
 
     try {
       socket.send(JSON.stringify({ type, data, requestId }));
-      store.setState((state) => clearError(state));
+      if (!silent) store.setState((state) => clearError(state));
     } catch (error) {
-      if (!requestId) store.setState((state) => withError(state, "send_failed"));
+      if (!silent && !requestId) store.setState((state) => withError(state, "send_failed"));
       return error instanceof Error && error.message ? error.message : "send_failed";
     }
   }
@@ -268,9 +271,15 @@ export function createGameConnection() {
             return endSession(code);
           if (action === "connect" && code === "internal_error")
             return handleConnectionLoss("connection_failed");
+          // Only the board knows whether the submitted draft is still on screen.
+          const draftError = action === "play_and_discard" && isDraftError(code);
           if (requestId && pendingActions.get(requestId)?.action === action) {
-            rejectPendingAction(requestId, message ?? code ?? "internal_error");
+            rejectPendingAction(
+              requestId,
+              draftError ? code : (message ?? code ?? "internal_error"),
+            );
           }
+          if (draftError) return;
           break;
         }
       }

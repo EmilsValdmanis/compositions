@@ -40,6 +40,12 @@ export function tableCompositionDropId(compositionIndex: number) {
   return `${TABLE_COMPOSITION_DROP_ID_PREFIX}${compositionIndex}`;
 }
 
+export function tableIndexFromDropId(id: string) {
+  if (!id.startsWith(TABLE_COMPOSITION_DROP_ID_PREFIX)) return null;
+  const value = Number(id.slice(TABLE_COMPOSITION_DROP_ID_PREFIX.length));
+  return Number.isInteger(value) && value >= 0 ? value : null;
+}
+
 export function tableCompositionEdgeDropId(compositionIndex: number, edge: TableCompositionEdge) {
   return `${TABLE_COMPOSITION_EDGE_DROP_ID_PREFIX}${compositionIndex}-${edge}`;
 }

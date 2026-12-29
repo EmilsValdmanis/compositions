@@ -110,6 +110,11 @@ export function clearError(current: LobbyState, partial?: Partial<LobbyState>): 
   };
 }
 
+// These updates happen automatically while a player arranges cards.
+export function isBoardSync(action: string | undefined) {
+  return action === "draft_update" || action === "set_hand_order";
+}
+
 export function reduceIncomingMessage(current: LobbyState, event: GameEvent): LobbyState {
   const { type, data } = event;
   switch (type) {
@@ -204,7 +209,8 @@ export function reduceIncomingMessage(current: LobbyState, event: GameEvent): Lo
       });
     case "error": {
       const code = data?.code ?? "internal_error";
-      if (data?.action === "draft_update" || isSocialAction(data?.action)) {
+      if (isBoardSync(data?.action)) return current;
+      if (isSocialAction(data?.action)) {
         return clearError(current);
       }
 

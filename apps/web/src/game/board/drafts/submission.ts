@@ -5,7 +5,8 @@ import type {
   TablePlayRequest,
 } from "@compositions/protocol";
 import { cardsWithTableDraft, planTableDraft } from "./table-draft";
-import { isValidDraftComposition } from "@compositions/game";
+import { draftIssue } from "./feedback";
+import { compose, isValidDraftComposition } from "@compositions/game";
 import type { DraftedCompositionView } from "./views";
 
 type OpeningTablePlayValidation = {
@@ -74,6 +75,7 @@ export function handIndexAfterSubmittedDrafts(
 }
 
 type DraftValidationResult = {
+  message?: string;
   invalidCompositionIds: Set<string>;
   invalidEntryKeys: Set<string>;
 };
@@ -82,12 +84,15 @@ export function validateDraftedCompositions(
   activeCompositions: CompositionSnapshot[],
   drafts: DraftedCompositionView[],
 ): DraftValidationResult {
+  let message: string | undefined;
   const invalidCompositionIds = new Set<string>();
   const invalidEntryKeys = new Set<string>();
 
   for (const draft of drafts) {
     if (draft.tableIndex === null) {
-      if (!isValidDraftComposition(draft.entries.map((entry) => entry.card))) {
+      const cards = draft.entries.map((entry) => entry.card);
+      if (!compose(cards, undefined, true)) {
+        message ??= draftIssue(cards);
         invalidCompositionIds.add(draft.id);
       }
       continue;
@@ -104,6 +109,7 @@ export function validateDraftedCompositions(
       continue;
     }
 
+    message ??= draftIssue(finalCards, composition.type);
     const individuallyResponsibleEntries = draft.entries.filter((entry) =>
       isValidDraftComposition(
         cardsWithTableDraft(
@@ -121,7 +127,7 @@ export function validateDraftedCompositions(
     entriesToMark.forEach((entry) => invalidEntryKeys.add(entry.key));
   }
 
-  return { invalidCompositionIds, invalidEntryKeys };
+  return { invalidCompositionIds, invalidEntryKeys, message };
 }
 
 export function buildTablePlayRequest(

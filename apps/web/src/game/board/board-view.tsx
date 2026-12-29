@@ -5,6 +5,7 @@ import { BoardDrag, BoardDragHelp } from "#/game/board/drag/drag-store";
 import type { GameBoardOptions } from "./board-state";
 import { useGameBoardInput } from "./use-game-board-input";
 import { BoardSelection } from "./selection-context";
+import { cn } from "#/lib/utils";
 import { GameBoardHand } from "./hand";
 import { GameBoardPiles } from "./piles";
 import { GameBoardPlayers } from "#/game/players/game-board-players";
@@ -45,6 +46,8 @@ export function GameBoardView(props: GameBoardViewProps) {
   const hasDrafts = board.draftCompositions.length > 0;
 
   const { table } = board;
+  const prompt = turnState.canDiscard ? selection.turnPrompt() : null;
+
   const tableCount = table.compositions.length;
   const draftCount = table.newCompositions.length + table.stagedNewDrafts.length;
   const spread =
@@ -116,13 +119,25 @@ export function GameBoardView(props: GameBoardViewProps) {
 
               {!isSpectating ? (
                 <div className="min-w-0 [grid-area:hand]">
-                  <span className="sr-only" role="status">
-                    {turnState.canDiscard
-                      ? selection.selected.length
-                        ? m.board_cards_selected({ count: selection.selected.length })
-                        : selection.turnPrompt()
-                      : null}
-                  </span>
+                  <div
+                    role="status"
+                    className={cn(
+                      prompt
+                        ? "mx-auto w-fit max-w-full rounded-chip px-2.5 py-0.5 text-center text-xs font-bold shadow-tide"
+                        : "sr-only",
+                      overlay && "invisible",
+                      board.validation?.message
+                        ? "bg-draft-short text-draft-short-foreground"
+                        : "bg-card text-brand",
+                    )}
+                  >
+                    {turnState.canDiscard && (prompt ?? m.board_select())}
+                    {selection.selected.length ? (
+                      <span className="sr-only">
+                        {m.board_cards_selected({ count: selection.selected.length })}
+                      </span>
+                    ) : null}
+                  </div>
                   <GameBoardHand
                     hasGame={Boolean(game)}
                     dealIn={game?.turn.number === 1 && !game.turn.hasDrawn}

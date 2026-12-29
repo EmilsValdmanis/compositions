@@ -50,21 +50,21 @@
   }
 }
 
-/* At 49% spacing a 13-card fan occupies 6.88 card widths. Scroll only below
+/* At 49% spacing a 14-card fan occupies 7.37 card widths. Scroll only below
    the smallest readable width, keeping the cards in one row. */
 @container board (width < 45rem) {
   .board-grid {
-    --hand-card-width: clamp(2.75rem, min(13.5cqw, 12.5cqh), 6.75rem);
+    --hand-card-width: clamp(2.5rem, min(13cqw, 12.5cqh), 6.75rem);
     --pile-card-width: clamp(3.125rem, min(16cqw, 12cqh), 6.5rem);
     --table-card-width: clamp(2.375rem, min(13cqw, 10.5cqh), 5.5rem);
   }
   .board-grid[data-staging] {
-    --hand-card-width: clamp(2.75rem, min(13.5cqw, 10cqh), 6.75rem);
+    --hand-card-width: clamp(2.5rem, min(13cqw, 10cqh), 6.75rem);
     --pile-card-width: clamp(2.625rem, min(16cqw, 10cqh), 6rem);
     --table-card-width: clamp(2rem, min(12cqw, 7.5cqh), 5.5rem);
   }
   .board-grid[data-busy] {
-    --hand-card-width: clamp(2.75rem, min(13.5cqw, 8.75cqh), 6rem);
+    --hand-card-width: clamp(2.5rem, min(13cqw, 8.75cqh), 6rem);
     --table-card-width: clamp(1.9375rem, min(10cqw, 5.75cqh), 4.5rem);
     --table-overlap: -0.42;
     --pile-card-width: clamp(2.625rem, min(15cqw, 8.15cqh), 5.75rem);
@@ -129,7 +129,7 @@
 }
 @container board (width < 30rem) and (height < 32rem) {
   .board-grid:not([data-busy], [data-staging]) {
-    --hand-card-width: clamp(2.75rem, min(13.5cqw, 10.75cqh), 4rem);
+    --hand-card-width: clamp(2.5rem, min(13cqw, 10.75cqh), 4rem);
     --table-card-width: clamp(1.875rem, 8cqh, 2.75rem);
     --pile-card-width: clamp(2.5rem, 10cqh, 3.125rem);
   }

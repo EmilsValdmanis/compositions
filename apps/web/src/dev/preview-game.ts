@@ -1,4 +1,4 @@
-import { handPoints, newDeck, cardsEqual, isCompleteDraftComposition } from "@compositions/game";
+import { handPoints, newDeck, cardsEqual, compose } from "@compositions/game";
 import type {
   CardSnapshot,
   CompositionSnapshot,
@@ -219,28 +219,23 @@ export function applyTablePlay(game: GameSnapshot, play: TablePlayRequest) {
     }
   }
 
-  const nextCompositions = game.activeCompositions.map(cloneComposition);
+  const nextCompositions: CompositionSnapshot[] = game.activeCompositions.map(cloneComposition);
 
   for (const composition of play.compositions) {
+    const group = compose(composition.cards, undefined, true);
+    if (!group) return null;
     composition.cards.forEach(removeCard);
-    nextCompositions.push({
-      type: "run",
-      cards: cloneCards(composition.cards),
-      points: composition.cards.length * 10,
-      complete: isCompleteDraftComposition(composition.cards),
-      jokerRepresentations: undefined,
-    });
+    nextCompositions.push(group);
   }
 
   for (const addition of play.additions) {
     addition.cards.forEach(removeCard);
     const target = nextCompositions[addition.compositionIndex];
-    if (target) {
-      const insertIndex = addition.insertIndex ?? target.cards.length;
-      target.cards.splice(insertIndex, 0, ...cloneCards(addition.cards));
-      target.points += addition.cards.length * 5;
-      target.complete = isCompleteDraftComposition(target.cards, target.type);
-    }
+    if (!target) return null;
+    const insertIndex = addition.insertIndex ?? target.cards.length;
+    const group = compose(target.cards.toSpliced(insertIndex, 0, ...addition.cards), target.type);
+    if (!group) return null;
+    nextCompositions[addition.compositionIndex] = group;
   }
 
   for (const reclaim of play.reclaims) {

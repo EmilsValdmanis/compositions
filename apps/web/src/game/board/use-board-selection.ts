@@ -1,6 +1,8 @@
+import { cardName } from "#/game/cards/card-name";
 import { vibrate } from "#/lib/haptics";
 import { minimumOpeningPoints } from "@compositions/game";
 import { m } from "#/paraglide/messages.js";
+import { applyPlacement, type Placement } from "./drafts/placement";
 import { useTapMotion } from "#/game/board/motion/use-tap-motion";
 import { useState, type RefObject } from "react";
 import type { GameBoardOptions } from "./board-state";
@@ -35,12 +37,19 @@ export function useBoardSelection(
 
   function turnPrompt() {
     if (board.readyToDiscard) return m.board_ready();
-    if (board.requiredKey) return m.board_use_discard();
+    // Only the exact draft rejected on discard may ask the player to fix it.
+    if (!board.validation) return null;
+    if (board.validation.message) return board.validation.message;
+    if (board.requiredKey) {
+      const required = board.allEntryByKey.get(board.requiredKey);
+      if (required) return m.board_play_card({ card: cardName(required.card) });
+    }
+    if (board.needsOwnGroup) return m.board_own_group();
     const total = board.table.total;
     if (total != null && total < minimumOpeningPoints) {
       return m.board_opening_remaining({ count: minimumOpeningPoints - total });
     }
-    return m.board_select();
+    return board.validation.fallback ?? null;
   }
 
   function clear() {
@@ -67,12 +76,7 @@ export function useBoardSelection(
     const id = board.newDraftId();
     board.updateDraft((current) => {
       if (target.type === "new") return [...current, { id, handKeys: keys, tableIndex: null }];
-      // Each card placed at the visible start goes before the previous one.
-      const order =
-        target.type === "table" && "edge" in target.target && target.target.edge === "start"
-          ? keys.toReversed()
-          : keys;
-      return order.reduce(
+      return keys.reduce(
         (drafts, key) => placeDraftCard(drafts, key, target, game.activeCompositions, id),
         current,
       );
@@ -89,6 +93,17 @@ export function useBoardSelection(
     else options.onDrawFromDiscard();
   }
 
+  function placeOnTable(compositionIndex: number, placement: Placement) {
+    if (!scope || !game || !keys.length) return;
+    motion.beforeReflow();
+    const id = board.newDraftId();
+    board.updateDraft((current) =>
+      applyPlacement(current, game.activeCompositions, compositionIndex, placement, id),
+    );
+    clear();
+    playGameSound("card-place");
+  }
+
   const discardable =
     !board.requiredKey && selected.length === 1 && !selected[0]?.isVirtual
       ? selected[0]
@@ -101,9 +116,13 @@ export function useBoardSelection(
     void board.discard(discardable.key);
   }
 
-  function reset() {
-    motion.beforeReflow();
-    board.resetDraft();
+  function edit(action: (() => void) | null) {
+    if (!action) return null;
+    return () => {
+      motion.beforeReflow();
+      clear();
+      action();
+    };
   }
 
   function sort() {
@@ -129,6 +148,7 @@ export function useBoardSelection(
     clear,
     toggle,
     place,
+    placeOnTable,
     draw,
     discardable,
     discard,
@@ -137,7 +157,9 @@ export function useBoardSelection(
           sort,
           byRank,
           clear: keys.length ? clear : null,
-          reset: board.draftCompositions.length ? reset : null,
+          undo: edit(board.undo),
+          redo: edit(board.redo),
+          reset: edit(board.draftCompositions.length ? board.resetDraft : null),
         }
       : null,
   };
